@@ -82,7 +82,12 @@ export function SubscriberDashboard({
     refreshUsage();
 
     const onStorage = (e: StorageEvent) => {
-      if (e.key === 'as_gemini_api_keys_v1' || e.key === 'as_used_topics_v1' || e.key === null) {
+      if (
+        e.key === 'as_gemini_api_keys_v1' ||
+        e.key === 'as_used_topics_v1' ||
+        e.key === 'as_used_img_topics_v2' ||
+        e.key === null
+      ) {
         refreshUsage();
       }
     };
@@ -131,7 +136,11 @@ export function SubscriberDashboard({
                     }`}
                   >
                     {isLive ? (
-                      <Film className="w-3.5 h-3.5 shrink-0" />
+                      tool.id === 'ai-image-generator' ? (
+                        <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Film className="w-3.5 h-3.5 shrink-0" />
+                      )
                     ) : (
                       <Lock className="w-3 h-3 text-slate-500 shrink-0" />
                     )}
@@ -231,6 +240,14 @@ export function SubscriberDashboard({
                 <strong className="text-sky-300">{usage.videosGeneratedCount}</strong>
               </span>
             </span>
+            <span aria-hidden="true" className="text-slate-700">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <ImageIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>
+                Images:{' '}
+                <strong className="text-emerald-300">{usage.imagesGeneratedCount}</strong>
+              </span>
+            </span>
           </div>
 
           {/* Mobile Tool Switcher */}
@@ -250,7 +267,11 @@ export function SubscriberDashboard({
                   }`}
                 >
                   {isLive ? (
-                    <Film className="w-3.5 h-3.5 shrink-0" />
+                    tool.id === 'ai-image-generator' ? (
+                      <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Film className="w-3.5 h-3.5 shrink-0" />
+                    )
                   ) : (
                     <Lock className="w-3 h-3 text-slate-500 shrink-0" />
                   )}

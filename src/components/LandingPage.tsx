@@ -351,7 +351,7 @@ export function LandingPage({
               মডিউলার স্টক ক্রিয়েশন টুলস ইকোসিস্টেম
             </h2>
             <p className="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
-              বর্তমান সাবস্ক্রিপশনে আপনি <strong>Vector Video Generator</strong> টুলটির পূর্ণ অ্যাক্সেস পাবেন। ভবিষ্যতে আরও নতুন টুলস আলাদা অ্যাড-অন হিসেবে যুক্ত হবে।
+              বর্তমান সাবস্ক্রিপশনে আপনি <strong>Vector Video Generator</strong> এবং <strong>Vector Image Generator (16MP)</strong> — দুটি টুলেরই পূর্ণ অ্যাক্সেস ও শেয়ার্ড Gemini API সাপোর্ট পাবেন।
             </p>
           </div>
 
@@ -368,10 +368,10 @@ export function LandingPage({
                   <div>
                     <div className="flex items-center justify-between gap-3">
                       <span className="inline-flex items-center gap-2 text-xs font-medium text-sky-400">
-                        {isLive ? (
-                          <Film className="w-4 h-4 shrink-0" />
+                        {tool.id === 'ai-image-generator' ? (
+                          <ImageIcon className={`w-4 h-4 shrink-0 ${isLive ? 'text-sky-400' : 'text-slate-400'}`} />
                         ) : (
-                          <ImageIcon className="w-4 h-4 text-slate-400 shrink-0" />
+                          <Film className={`w-4 h-4 shrink-0 ${isLive ? 'text-sky-400' : 'text-slate-400'}`} />
                         )}
                         <span className={isLive ? 'text-sky-400' : 'text-slate-400'}>
                           {tool.tagline}
@@ -413,7 +413,7 @@ export function LandingPage({
                       onClick={() => (isLoggedIn ? onOpenDashboard() : onNavigateRegister())}
                       className="w-full sm:w-fit px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
-                      <span>{isLoggedIn ? 'Launch Vector Video Generator' : 'Get Access Now'}</span>
+                      <span>{isLoggedIn ? `Launch ${tool.name}` : 'Get Access Now'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   ) : (

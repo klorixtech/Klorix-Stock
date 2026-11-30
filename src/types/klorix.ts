@@ -51,6 +51,7 @@ export interface CalculatedPlan {
 export interface StudioUsageStats {
   apiKeysCount: number;
   videosGeneratedCount: number;
+  imagesGeneratedCount: number;
 }
 
 export type AppView =
@@ -166,6 +167,7 @@ export function formatDateTime(ts?: number): string {
 export function readStudioUsageStats(): StudioUsageStats {
   let apiKeysCount = 0;
   let videosGeneratedCount = 0;
+  let imagesGeneratedCount = 0;
 
   try {
     const rawKeys = localStorage.getItem('as_gemini_api_keys_v1') || '';
@@ -187,7 +189,17 @@ export function readStudioUsageStats(): StudioUsageStats {
     videosGeneratedCount = 0;
   }
 
-  return { apiKeysCount, videosGeneratedCount };
+  try {
+    const rawImageTopics = localStorage.getItem('as_used_img_topics_v2') || '[]';
+    const parsedImages = JSON.parse(rawImageTopics);
+    if (Array.isArray(parsedImages)) {
+      imagesGeneratedCount = parsedImages.length;
+    }
+  } catch {
+    imagesGeneratedCount = 0;
+  }
+
+  return { apiKeysCount, videosGeneratedCount, imagesGeneratedCount };
 }
 
 const STUDIO_GRANT_KEY = 'klorix_studio_grant';

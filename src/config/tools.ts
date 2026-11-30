@@ -33,16 +33,18 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
   },
   {
     id: 'ai-image-generator',
-    name: 'AI Stock Image Generator',
-    shortName: 'Image Generator',
-    tagline: 'Commercial Stock Illustration & Photo Studio',
+    name: 'Vector Image Generator (16MP)',
+    shortName: 'Image Studio',
+    tagline: 'Pro 16MP Commercial Vector Illustration Studio',
     description:
-      'আসন্ন অ্যাড-অন টুল — হাই-রেজোলিউশন স্টক ইমেজ ও অটোমেটিক SEO মেটাডেটা জেনারেশনের জন্য আলাদা সাবস্ক্রিপশন মডিউল হিসেবে যুক্ত হবে।',
-    status: 'coming-soon',
+      '২১টি অফিশিয়াল Adobe Stock ক্যাটাগরি, শেয়ার্ড Gemini API কানেকশন, 16MP (5333×3000) ও 8K JPEG/SVG এক্সপোর্ট এবং অটোমেটিক XMP মেটাডেটা ও ৪৯টি কিওয়ার্ড ইনজেকশন।',
+    status: 'live',
+    iframeSrc: '/image_tool.html',
     highlights: [
-      'Commercial Stock-Ready Resolution',
-      'Auto Title & Keyword Generation',
-      'Separate Add-on Subscription',
+      '21 Official Adobe Stock Categories',
+      'Shared Gemini API Key Rotation',
+      '16MP Ultra-Sharp JPEG & Raw SVG',
+      'Auto Binary XMP & 49 Keywords',
     ],
   },
 ];
