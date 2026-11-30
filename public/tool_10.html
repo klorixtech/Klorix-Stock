@@ -53,25 +53,13 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- TOP HEADER -->
-  <header class="border-b border-slate-800 bg-slate-950/90 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <img src="logo.png" alt="Logo" class="w-10 h-10 rounded-lg object-contain" onerror="this.outerHTML='<div class=&quot;w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-blue-600 flex items-center justify-center font-black text-white&quot;>S</div>'" />
-      <div>
-        <h1 class="text-base font-bold text-white tracking-tight flex items-center gap-2">
-          Stock
-          <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">All 21 Official Categories + GPU Turbo 4K</span>
-        </h1>
-        <p class="text-xs text-slate-400">Zero-Copy Hardware Accelerated 4K 60Mbps Renderer + Auto-Category Rotation &amp; XMP Injection</p>
-      </div>
+  <!-- COMPACT STATUS BAR -->
+  <div class="border-b border-slate-800/80 bg-slate-950/70 px-4 py-2 flex flex-wrap items-center justify-end gap-2.5 text-xs">
+    <div id="webcodecsStatus" class="px-3 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-300">Checking GPU Encoder...</div>
+    <div class="px-3 py-1 rounded-md bg-slate-900 border border-slate-700 text-slate-300">
+      Active Key: <span id="activeKeyBadge" class="font-bold text-amber-400">None</span>
     </div>
-    <div class="flex items-center gap-3 text-xs">
-      <div id="webcodecsStatus" class="px-3 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-slate-300">Checking GPU Encoder...</div>
-      <div class="px-3 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-slate-300">
-        Active Key: <span id="activeKeyBadge" class="font-bold text-amber-400">None</span>
-      </div>
-    </div>
-  </header>
+  </div>
 
   <!-- MAIN 3-COLUMN WORKSPACE -->
   <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 w-full">
