@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/tool_10.html", "destination": "/tool_10.html" },
+    { "source": "/logo.png", "destination": "/logo.png" },
+    { "source": "/klorix-wordmark.png", "destination": "/klorix-wordmark.png" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

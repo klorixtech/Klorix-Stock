@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { CheckCircle2, Info, Loader2, X, XCircle } from 'lucide-react';
+import { AdminDashboard } from './components/AdminDashboard';
+import { AuthView } from './components/AuthView';
+import { LandingPage } from './components/LandingPage';
+import { SubscriberDashboard } from './components/SubscriberDashboard';
+import { SubscriptionCheckout } from './components/SubscriptionCheckout';
+import { auth, db, ensureUserDocument, isAdminEmail } from './lib/firebase';
+import {
+  DEFAULT_PAYMENT_CONFIG,
+  clearStudioGrant,
+  isSubscriptionActive,
+  type AppView,
+  type PaymentConfig,
+  type UserProfile,
+} from './types/klorix';
+
+interface ToastItem {
+  id: number;
+  message: string;
+  type: 'success' | 'error' | 'info';
+}
+
+export default function App() {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
+  const [view, setView] = useState<AppView>('landing');
+  const [selectedPlanMonths, setSelectedPlanMonths] = useState<number | null>(null);
+  const [accessNotice, setAccessNotice] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const isAdmin = isAdminEmail(user?.email);
+  const hasActiveSub = isSubscriptionActive(userProfile);
+
+  const pushToast = useCallback(
+    (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+      const id = Date.now() + Math.floor(Math.random() * 1000);
+      setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4500);
+    },
+    []
+  );
+
+  // Check if redirected from direct /tool_10.html access attempt
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('access') === 'restricted') {
+      setAccessNotice(
+        'সরাসরি Studio টুল অ্যাক্সেস ব্লক করা হয়েছে। অনুগ্রহ করে লগইন করে অ্যাক্টিভ সাবস্ক্রিপশনের মাধ্যমে ড্যাশবোর্ড থেকে টুলটি ওপেন করুন।'
+      );
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
+  // Real-time listener for settings/paymentConfig (re-subscribes on auth changes for strict rules compatibility)
+  useEffect(() => {
+    const configRef = doc(db, 'settings', 'paymentConfig');
+    const unsub = onSnapshot(
+      configRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setPaymentConfig(DEFAULT_PAYMENT_CONFIG);
+          return;
+        }
+        const d = snap.data();
+        setPaymentConfig({
+          baseMonthlyPrice:
+            typeof d.baseMonthlyPrice === 'number' && !Number.isNaN(d.baseMonthlyPrice)
+              ? d.baseMonthlyPrice
+              : DEFAULT_PAYMENT_CONFIG.baseMonthlyPrice,
+          extraMonthDiscount:
+            typeof d.extraMonthDiscount === 'number' && !Number.isNaN(d.extraMonthDiscount)
+              ? d.extraMonthDiscount
+              : DEFAULT_PAYMENT_CONFIG.extraMonthDiscount,
+          bkashNumber:
+            typeof d.bkashNumber === 'string' && d.bkashNumber.trim()
+              ? d.bkashNumber.trim()
+              : DEFAULT_PAYMENT_CONFIG.bkashNumber,
+          nagadNumber:
+            typeof d.nagadNumber === 'string' && d.nagadNumber.trim()
+              ? d.nagadNumber.trim()
+              : DEFAULT_PAYMENT_CONFIG.nagadNumber,
+          paymentNote:
+            typeof d.paymentNote === 'string' && d.paymentNote.trim()
+              ? d.paymentNote.trim()
+              : DEFAULT_PAYMENT_CONFIG.paymentNote,
+          updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : undefined,
+        });
+      },
+      () => {
+        // Gracefully fall back to defaults if pre-auth Firestore rules disallow reading settings
+        setPaymentConfig(DEFAULT_PAYMENT_CONFIG);
+      }
+    );
+
+    return () => unsub();
+  }, [user?.uid]);
+
+  // Firebase Auth state observer
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthReady(true);
+
+      if (!firebaseUser) {
+        clearStudioGrant();
+        setUserProfile(null);
+        setProfileLoading(false);
+        setView((prev) =>
+          prev === 'login' || prev === 'register' || prev === 'admin-login' ? prev : 'landing'
+        );
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Ensure users/{uid} exists & subscribe to real-time subscription status changes
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    setProfileLoading(true);
+
+    ensureUserDocument(user).catch((err) => {
+      console.error('ensureUserDocument error:', err);
+    });
+
+    const userRef = doc(db, 'users', user.uid);
+    const unsub = onSnapshot(
+      userRef,
+      (snap) => {
+        if (!active) return;
+        if (snap.exists()) {
+          const data = snap.data();
+          setUserProfile({
+            uid: String(data.uid || user.uid),
+            name: String(data.name || user.displayName || user.email?.split('@')[0] || 'Contributor'),
+            email: String(data.email || user.email || ''),
+            role: data.role === 'admin' ? 'admin' : 'user',
+            subscriptionStatus:
+              data.subscriptionStatus === 'active' ||
+              data.subscriptionStatus === 'expired' ||
+              data.subscriptionStatus === 'revoked'
+                ? data.subscriptionStatus
+                : 'none',
+            planMonths: Number(data.planMonths || 0),
+            expiresAt: Number(data.expiresAt || 0),
+            createdAt: Number(data.createdAt || Date.now()),
+          });
+        } else {
+          setUserProfile({
+            uid: user.uid,
+            name: user.displayName || user.email?.split('@')[0] || 'Contributor',
+            email: user.email || '',
+            role: 'user',
+            subscriptionStatus: 'none',
+            planMonths: 0,
+            expiresAt: 0,
+            createdAt: Date.now(),
+          });
+        }
+        setProfileLoading(false);
+      },
+      (err) => {
+        console.error('User profile snapshot error:', err);
+        if (active) setProfileLoading(false);
+      }
+    );
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [user]);
+
+  // Automatic real-time view synchronization for logged-in users
+  useEffect(() => {
+    if (!authReady || !user || profileLoading) return;
+
+    if (isAdmin) {
+      if (view === 'login' || view === 'register' || view === 'admin-login' || view === 'checkout') {
+        setView('admin');
+      }
+      return;
+    }
+
+    // Non-admin logged-in user
+    if (view === 'admin') {
+      setView(hasActiveSub ? 'dashboard' : 'checkout');
+      return;
+    }
+
+    if (hasActiveSub) {
+      if (view === 'checkout' || view === 'login' || view === 'register') {
+        setView('dashboard');
+        pushToast('আপনার সাবস্ক্রিপশন অ্যাক্টিভ হয়েছে! 4K AI Video Factory চালু হচ্ছে।', 'success');
+      }
+    } else {
+      if (view === 'dashboard' || view === 'login' || view === 'register') {
+        clearStudioGrant();
+        setView('checkout');
+      }
+    }
+  }, [authReady, user, profileLoading, isAdmin, hasActiveSub, view, pushToast]);
+
+  async function handleLogout() {
+    clearStudioGrant();
+    try {
+      await signOut(auth);
+      setUserProfile(null);
+      setSelectedPlanMonths(null);
+      setView('landing');
+      pushToast('সফলভাবে লগআউট হয়েছে।', 'info');
+    } catch {
+      pushToast('লগআউট করতে সমস্যা হয়েছে।', 'error');
+    }
+  }
+
+  function handleOpenWorkspace() {
+    if (!user) {
+      setView('login');
+      return;
+    }
+    if (isAdmin) {
+      setView('admin');
+      return;
+    }
+    setView(hasActiveSub ? 'dashboard' : 'checkout');
+  }
+
+  function handleAuthSuccess(loggedInAsAdmin: boolean) {
+    if (loggedInAsAdmin) {
+      setView('admin');
+      pushToast('Admin Panel-এ স্বাগতম!', 'success');
+    } else {
+      // Real-time effect will direct to 'dashboard' if active or 'checkout' if unpaid
+      setView(hasActiveSub ? 'dashboard' : 'checkout');
+    }
+  }
+
+  function renderView() {
+    // Wait briefly only when transitioning into a protected workspace while user doc loads
+    if (
+      user &&
+      profileLoading &&
+      (view === 'dashboard' || view === 'checkout' || view === 'admin')
+    ) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-slate-300">
+          <img
+            src="/logo.png"
+            alt="Klorix Stock"
+            referrerPolicy="no-referrer"
+            className="w-12 h-12 object-contain"
+          />
+          <div className="inline-flex items-center gap-2 text-sm">
+            <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
+            <span>আপনার অ্যাকাউন্ট লোড হচ্ছে...</span>
+          </div>
+        </div>
+      );
+    }
+
+    if (view === 'login' || view === 'register' || view === 'admin-login') {
+      return (
+        <AuthView
+          mode={view}
+          selectedPlanMonths={selectedPlanMonths}
+          onChangeMode={(next) => setView(next)}
+          onBackHome={() => setView('landing')}
+          onAuthSuccess={handleAuthSuccess}
+        />
+      );
+    }
+
+    if (view === 'admin' && user && isAdmin) {
+      return (
+        <AdminDashboard
+          user={user}
+          paymentConfig={paymentConfig}
+          onLogout={handleLogout}
+          onBackHome={() => setView('landing')}
+          onToast={pushToast}
+        />
+      );
+    }
+
+    if (view === 'dashboard' && user && (hasActiveSub || isAdmin)) {
+      return (
+        <SubscriberDashboard
+          user={user}
+          userProfile={userProfile}
+          isAdmin={isAdmin}
+          onLogout={handleLogout}
+          onBackToAdmin={isAdmin ? () => setView('admin') : undefined}
+          onSubscriptionExpired={() => {
+            setView('checkout');
+            pushToast('আপনার সাবস্ক্রিপশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে রিনিউ করুন।', 'info');
+          }}
+        />
+      );
+    }
+
+    if (view === 'checkout' && user && !isAdmin) {
+      return (
+        <SubscriptionCheckout
+          user={user}
+          userProfile={userProfile}
+          paymentConfig={paymentConfig}
+          initialMonths={selectedPlanMonths}
+          onLogout={handleLogout}
+          onBackHome={() => setView('landing')}
+          onToast={pushToast}
+        />
+      );
+    }
+
+    return (
+      <LandingPage
+        paymentConfig={paymentConfig}
+        accessNotice={accessNotice}
+        onDismissNotice={() => setAccessNotice(null)}
+        onNavigateLogin={() => setView('login')}
+        onNavigateRegister={(months) => {
+          if (months) setSelectedPlanMonths(months);
+          setView('register');
+        }}
+        onNavigateAdminLogin={() => setView('admin-login')}
+        isLoggedIn={Boolean(user)}
+        isAdmin={isAdmin}
+        onOpenDashboard={handleOpenWorkspace}
+      />
+    );
+  }
+
+  return (
+    <>
+      {renderView()}
+
+      {/* Toast Notifications */}
+      {toasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)]"
+        >
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              className={`glass-surface rounded-xl px-4 py-3 text-xs font-medium flex items-start gap-2.5 shadow-2xl border ${
+                t.type === 'success'
+                  ? 'border-emerald-500/40 text-emerald-100'
+                  : t.type === 'error'
+                    ? 'border-rose-500/40 text-rose-100'
+                    : 'border-sky-500/35 text-slate-100'
+              }`}
+            >
+              {t.type === 'success' && (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              )}
+              {t.type === 'error' && (
+                <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              )}
+              {t.type === 'info' && (
+                <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+              )}
+              <span className="flex-1 leading-relaxed">{t.message}</span>
+              <button
+                type="button"
+                onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
+                className="text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Dismiss notification"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

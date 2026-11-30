@@ -1,0 +1,220 @@
+export interface PaymentConfig {
+  baseMonthlyPrice: number;
+  extraMonthDiscount: number;
+  bkashNumber: string;
+  nagadNumber: string;
+  paymentNote: string;
+  updatedAt?: number;
+}
+
+export interface UserProfile {
+  uid: string;
+  name: string;
+  email: string;
+  role: 'user' | 'admin';
+  subscriptionStatus: 'none' | 'active' | 'expired' | 'revoked';
+  planMonths: number;
+  expiresAt: number;
+  createdAt: number;
+}
+
+export type PaymentMethod = 'bKash' | 'Nagad';
+export type PaymentStatus = 'pending' | 'approved' | 'rejected';
+
+export interface PaymentRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  months: number;
+  amount: number;
+  method: PaymentMethod;
+  senderNumber: string;
+  trxId: string;
+  status: PaymentStatus;
+  submittedAt: number;
+  reviewedAt?: number;
+  reviewedBy?: string;
+}
+
+export interface CalculatedPlan {
+  months: number;
+  regularPrice: number;
+  discount: number;
+  finalPrice: number;
+  label: string;
+  sublabel: string;
+  featured?: boolean;
+}
+
+export interface StudioUsageStats {
+  apiKeysCount: number;
+  videosGeneratedCount: number;
+}
+
+export type AppView =
+  | 'landing'
+  | 'login'
+  | 'register'
+  | 'admin-login'
+  | 'checkout'
+  | 'dashboard'
+  | 'admin';
+
+export const PLAN_MONTH_OPTIONS = [1, 2, 3, 4, 6, 12] as const;
+
+export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
+  baseMonthlyPrice: 200,
+  extraMonthDiscount: 50,
+  bkashNumber: '01XXXXXXXXX',
+  nagadNumber: '01XXXXXXXXX',
+  paymentNote:
+    'উপরের পার্সোনাল নাম্বারে Send Money (সেন্ড মানি) করে আপনার নাম্বার এবং Transaction ID নিচে সাবমিট করুন।',
+};
+
+const PLAN_DESCRIPTIONS: Record<number, { label: string; sublabel: string; featured?: boolean }> = {
+  1: { label: '১ মাস', sublabel: 'Starter Access' },
+  2: { label: '২ মাস', sublabel: 'Creator Duo' },
+  3: { label: '৩ মাস', sublabel: 'Most Popular', featured: true },
+  4: { label: '৪ মাস', sublabel: 'Growth Pack' },
+  6: { label: '৬ মাস', sublabel: 'Half-Year Pro' },
+  12: { label: '১২ মাস', sublabel: 'Annual Studio' },
+};
+
+export function calculatePlanPrice(months: number, config: PaymentConfig): CalculatedPlan {
+  const base = Number.isFinite(config.baseMonthlyPrice) && config.baseMonthlyPrice >= 0
+    ? config.baseMonthlyPrice
+    : DEFAULT_PAYMENT_CONFIG.baseMonthlyPrice;
+  const discPerExtra = Number.isFinite(config.extraMonthDiscount) && config.extraMonthDiscount >= 0
+    ? config.extraMonthDiscount
+    : DEFAULT_PAYMENT_CONFIG.extraMonthDiscount;
+
+  const regularPrice = months * base;
+  const discount = Math.max(0, (months - 1) * discPerExtra);
+  const finalPrice = Math.max(0, regularPrice - discount);
+  const meta = PLAN_DESCRIPTIONS[months] || { label: `${months} মাস`, sublabel: 'Custom Plan' };
+
+  return {
+    months,
+    regularPrice,
+    discount,
+    finalPrice,
+    label: meta.label,
+    sublabel: meta.sublabel,
+    featured: meta.featured,
+  };
+}
+
+export function isSubscriptionActive(profile: UserProfile | null, now = Date.now()): boolean {
+  if (!profile) return false;
+  return profile.subscriptionStatus === 'active' && typeof profile.expiresAt === 'number' && profile.expiresAt > now;
+}
+
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+export function toBanglaDigits(value: number | string): string {
+  return String(value).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
+}
+
+export function formatCountdownBn(expiresAt: number, now = Date.now()): {
+  expired: boolean;
+  text: string;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+} {
+  const diff = expiresAt - now;
+  if (diff <= 0) {
+    return { expired: true, text: 'মেয়াদ শেষ হয়েছে', days: 0, hours: 0, minutes: 0, seconds: 0 };
+  }
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const text = `${toBanglaDigits(days)} দিন ${toBanglaDigits(pad(hours))} ঘণ্টা ${toBanglaDigits(pad(minutes))} মিনিট ${toBanglaDigits(pad(seconds))} সেকেন্ড`;
+  return { expired: false, text, days, hours, minutes, seconds };
+}
+
+export function formatRemainingDays(expiresAt: number, now = Date.now()): string {
+  if (!expiresAt || expiresAt <= now) return '0 দিন';
+  const diff = expiresAt - now;
+  const days = Math.floor(diff / 86400000);
+  const hours = Math.floor((diff % 86400000) / 3600000);
+  if (days === 0) return `${hours} ঘণ্টা বাকি`;
+  return `${days} দিন ${hours} ঘণ্টা`;
+}
+
+export function formatDateTime(ts?: number): string {
+  if (!ts) return '—';
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(ts));
+  } catch {
+    return new Date(ts).toLocaleString();
+  }
+}
+
+export function readStudioUsageStats(): StudioUsageStats {
+  let apiKeysCount = 0;
+  let videosGeneratedCount = 0;
+
+  try {
+    const rawKeys = localStorage.getItem('as_gemini_api_keys_v1') || '';
+    apiKeysCount = rawKeys
+      .split(/[\n,]+/)
+      .map((k) => k.trim())
+      .filter((k) => k.length > 8).length;
+  } catch {
+    apiKeysCount = 0;
+  }
+
+  try {
+    const rawTopics = localStorage.getItem('as_used_topics_v1') || '[]';
+    const parsed = JSON.parse(rawTopics);
+    if (Array.isArray(parsed)) {
+      videosGeneratedCount = parsed.length;
+    }
+  } catch {
+    videosGeneratedCount = 0;
+  }
+
+  return { apiKeysCount, videosGeneratedCount };
+}
+
+const STUDIO_GRANT_KEY = 'klorix_studio_grant';
+
+export function setStudioGrant(payload: {
+  uid: string;
+  email: string;
+  expiresAt: number;
+  isAdmin: boolean;
+}): void {
+  try {
+    sessionStorage.setItem(
+      STUDIO_GRANT_KEY,
+      JSON.stringify({
+        ...payload,
+        issuedAt: Date.now(),
+      })
+    );
+  } catch {
+    // Ignore storage write errors in restricted browsing modes
+  }
+}
+
+export function clearStudioGrant(): void {
+  try {
+    sessionStorage.removeItem(STUDIO_GRANT_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}

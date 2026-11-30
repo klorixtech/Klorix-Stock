@@ -1,0 +1,95 @@
+import { initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, type User } from 'firebase/auth';
+import { doc, getDoc, getFirestore, setDoc } from 'firebase/firestore';
+import type { UserProfile } from '../types/klorix';
+
+export const firebaseConfig = {
+  apiKey: 'AIzaSyDx8CU7Y_jSeQVuh63d-nKFxPiRngezp2c',
+  authDomain: 'klorix-stock.firebaseapp.com',
+  projectId: 'klorix-stock',
+  storageBucket: 'klorix-stock.firebasestorage.app',
+  messagingSenderId: '1050434972732',
+  appId: '1:1050434972732:web:100dc730932b1b93bfa739',
+  measurementId: 'G-P85E71XE2J',
+};
+
+export const ADMIN_EMAIL = 'klorixtech@gmail.com';
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function isAdminEmail(email?: string | null): boolean {
+  return (email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+}
+
+/**
+ * Ensures users/{uid} exists on first login/register without ever modifying
+ * subscriptionStatus on existing records (Firestore Security Rules compliance).
+ */
+export async function ensureUserDocument(user: User, preferredName?: string): Promise<UserProfile> {
+  const userRef = doc(db, 'users', user.uid);
+  const existing = await getDoc(userRef);
+
+  if (existing.exists()) {
+    const data = existing.data() as Partial<UserProfile>;
+    return {
+      uid: data.uid || user.uid,
+      name: data.name || user.displayName || user.email?.split('@')[0] || 'Contributor',
+      email: data.email || user.email || '',
+      role: data.role || 'user',
+      subscriptionStatus: data.subscriptionStatus || 'none',
+      planMonths: typeof data.planMonths === 'number' ? data.planMonths : 0,
+      expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : 0,
+      createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
+    };
+  }
+
+  const fallbackName =
+    (preferredName || '').trim() ||
+    user.displayName ||
+    user.email?.split('@')[0] ||
+    'Contributor';
+
+  const newProfile: UserProfile = {
+    uid: user.uid,
+    name: fallbackName,
+    email: user.email || '',
+    role: 'user',
+    subscriptionStatus: 'none',
+    planMonths: 0,
+    expiresAt: 0,
+    createdAt: Date.now(),
+  };
+
+  await setDoc(userRef, newProfile);
+  return newProfile;
+}
+
+export function formatAuthError(error: unknown): string {
+  const code = (error as { code?: string })?.code || '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।';
+    case 'auth/email-already-in-use':
+      return 'এই ইমেইল দিয়ে আগেই একটি অ্যাকাউন্ট তৈরি করা আছে। অনুগ্রহ করে Login করুন।';
+    case 'auth/weak-password':
+      return 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।';
+    case 'auth/invalid-email':
+      return 'সঠিক ইমেইল ঠিকানা লিখুন।';
+    case 'auth/popup-closed-by-user':
+      return 'Google লগইন পপআপ বন্ধ করা হয়েছে। আবার চেষ্টা করুন।';
+    case 'auth/popup-blocked':
+      return 'ব্রাউজার পপআপ ব্লক করেছে। পপআপ অ্যালাউ করে আবার চেষ্টা করুন।';
+    case 'auth/unauthorized-domain':
+      return 'এই ডোমেইনটি Firebase Console → Authentication → Settings → Authorized domains-এ যুক্ত করতে হবে।';
+    case 'auth/too-many-requests':
+      return 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+    default:
+      return (error as { message?: string })?.message || 'লগইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+  }
+}

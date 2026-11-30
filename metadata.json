@@ -1,0 +1,6 @@
+{
+  "name": "Klorix Stock",
+  "description": "4K AI Video Factory SaaS platform for Adobe Stock Contributors with GPU Turbo WebCodecs rendering, all 21 official categories, and automated XMP metadata injection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
