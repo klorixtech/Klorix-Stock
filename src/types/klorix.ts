@@ -16,6 +16,7 @@ export interface UserProfile {
   planMonths: number;
   expiresAt: number;
   createdAt: number;
+  allowedTools?: string[];
 }
 
 export type PaymentMethod = 'bKash' | 'Nagad';
@@ -56,7 +57,6 @@ export type AppView =
   | 'landing'
   | 'login'
   | 'register'
-  | 'admin-login'
   | 'checkout'
   | 'dashboard'
   | 'admin';

@@ -60,7 +60,7 @@ export default function App() {
     }
   }, []);
 
-  // Real-time listener for settings/paymentConfig (re-subscribes on auth changes for strict rules compatibility)
+  // Real-time listener for settings/paymentConfig
   useEffect(() => {
     const configRef = doc(db, 'settings', 'paymentConfig');
     const unsub = onSnapshot(
@@ -96,7 +96,6 @@ export default function App() {
         });
       },
       () => {
-        // Gracefully fall back to defaults if pre-auth Firestore rules disallow reading settings
         setPaymentConfig(DEFAULT_PAYMENT_CONFIG);
       }
     );
@@ -114,9 +113,7 @@ export default function App() {
         clearStudioGrant();
         setUserProfile(null);
         setProfileLoading(false);
-        setView((prev) =>
-          prev === 'login' || prev === 'register' || prev === 'admin-login' ? prev : 'landing'
-        );
+        setView((prev) => (prev === 'login' || prev === 'register' ? prev : 'landing'));
       }
     });
     return () => unsub();
@@ -141,7 +138,9 @@ export default function App() {
           const data = snap.data();
           setUserProfile({
             uid: String(data.uid || user.uid),
-            name: String(data.name || user.displayName || user.email?.split('@')[0] || 'Contributor'),
+            name: String(
+              data.name || user.displayName || user.email?.split('@')[0] || 'Contributor'
+            ),
             email: String(data.email || user.email || ''),
             role: data.role === 'admin' ? 'admin' : 'user',
             subscriptionStatus:
@@ -153,6 +152,7 @@ export default function App() {
             planMonths: Number(data.planMonths || 0),
             expiresAt: Number(data.expiresAt || 0),
             createdAt: Number(data.createdAt || Date.now()),
+            allowedTools: Array.isArray(data.allowedTools) ? data.allowedTools : undefined,
           });
         } else {
           setUserProfile({
@@ -180,18 +180,17 @@ export default function App() {
     };
   }, [user]);
 
-  // Automatic real-time view synchronization for logged-in users
+  // Automatic real-time view synchronization for logged-in users (including automatic Admin detection)
   useEffect(() => {
     if (!authReady || !user || profileLoading) return;
 
     if (isAdmin) {
-      if (view === 'login' || view === 'register' || view === 'admin-login' || view === 'checkout') {
+      if (view === 'login' || view === 'register' || view === 'checkout') {
         setView('admin');
       }
       return;
     }
 
-    // Non-admin logged-in user
     if (view === 'admin') {
       setView(hasActiveSub ? 'dashboard' : 'checkout');
       return;
@@ -200,7 +199,7 @@ export default function App() {
     if (hasActiveSub) {
       if (view === 'checkout' || view === 'login' || view === 'register') {
         setView('dashboard');
-        pushToast('আপনার সাবস্ক্রিপশন অ্যাক্টিভ হয়েছে! 4K AI Video Factory চালু হচ্ছে।', 'success');
+        pushToast('আপনার সাবস্ক্রিপশন অ্যাক্টিভ হয়েছে! Vector Video Generator চালু হচ্ছে।', 'success');
       }
     } else {
       if (view === 'dashboard' || view === 'login' || view === 'register') {
@@ -240,20 +239,18 @@ export default function App() {
       setView('admin');
       pushToast('Admin Panel-এ স্বাগতম!', 'success');
     } else {
-      // Real-time effect will direct to 'dashboard' if active or 'checkout' if unpaid
       setView(hasActiveSub ? 'dashboard' : 'checkout');
     }
   }
 
   function renderView() {
-    // Wait briefly only when transitioning into a protected workspace while user doc loads
     if (
       user &&
       profileLoading &&
       (view === 'dashboard' || view === 'checkout' || view === 'admin')
     ) {
       return (
-        <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-slate-300">
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-slate-300 px-4">
           <img
             src="/logo.png"
             alt="Klorix Stock"
@@ -268,7 +265,7 @@ export default function App() {
       );
     }
 
-    if (view === 'login' || view === 'register' || view === 'admin-login') {
+    if (view === 'login' || view === 'register') {
       return (
         <AuthView
           mode={view}
@@ -332,7 +329,6 @@ export default function App() {
           if (months) setSelectedPlanMonths(months);
           setView('register');
         }}
-        onNavigateAdminLogin={() => setView('admin-login')}
         isLoggedIn={Boolean(user)}
         isAdmin={isAdmin}
         onOpenDashboard={handleOpenWorkspace}

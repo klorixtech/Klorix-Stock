@@ -3,12 +3,15 @@ import type { User } from 'firebase/auth';
 import {
   Clock,
   Film,
+  Image as ImageIcon,
   Info,
   KeyRound,
+  Lock,
   LogOut,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
+import { DEFAULT_ACTIVE_TOOL_ID, STUDIO_TOOLS } from '../config/tools';
 import {
   clearStudioGrant,
   formatCountdownBn,
@@ -40,10 +43,12 @@ export function SubscriberDashboard({
   const [usage, setUsage] = useState<StudioUsageStats>(() => readStudioUsageStats());
   const [iframeKey, setIframeKey] = useState(0);
   const [grantReady, setGrantReady] = useState(false);
+  const [activeToolId, setActiveToolId] = useState<string>(DEFAULT_ACTIVE_TOOL_ID);
 
   const expiresAt = userProfile?.expiresAt || 0;
+  const activeTool = STUDIO_TOOLS.find((t) => t.id === activeToolId) || STUDIO_TOOLS[0];
 
-  // Set sessionStorage studio grant BEFORE mounting the tool_10.html iframe
+  // Set sessionStorage studio grant BEFORE mounting tool iframe
   useEffect(() => {
     setStudioGrant({
       uid: user.uid,
@@ -71,7 +76,7 @@ export function SubscriberDashboard({
     return () => window.clearInterval(id);
   }, [isAdmin, expiresAt, onSubscriptionExpired]);
 
-  // Real-time usage tracker reading tool_10.html localStorage keys
+  // Real-time usage tracker reading tool localStorage keys
   useEffect(() => {
     const refreshUsage = () => setUsage(readStudioUsageStats());
     refreshUsage();
@@ -101,32 +106,96 @@ export function SubscriberDashboard({
   const countdown = formatCountdownBn(expiresAt, now);
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#060911] text-slate-100">
-      {/* Top Member Status Bar */}
-      <header className="shrink-0 glass-nav px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 z-30">
-        <div className="flex items-center gap-3 min-w-0">
-          <BrandLogo size="sm" />
-          {isAdmin && onBackToAdmin && (
+    <div className="min-h-screen lg:h-screen w-full flex flex-col bg-[#060911] text-slate-100 lg:overflow-hidden">
+      {/* Top Member Bar (Responsive across Mobile, Tablet, and Desktop) */}
+      <header className="shrink-0 glass-nav px-3 sm:px-5 py-2.5 z-30">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+          {/* Left: Single Brand Logo + Tool Switcher */}
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <BrandLogo size="sm" />
+
+            {/* Compact Multi-Tool Switcher */}
+            <div className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-slate-950/80 border border-white/[0.08]">
+              {STUDIO_TOOLS.map((tool) => {
+                const isSelected = activeTool.id === tool.id;
+                const isLive = tool.status === 'live';
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => setActiveToolId(tool.id)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                      isSelected
+                        ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    {isLive ? (
+                      <Film className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Lock className="w-3 h-3 text-slate-500 shrink-0" />
+                    )}
+                    <span>{tool.shortName}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {isAdmin && onBackToAdmin && (
+              <button
+                type="button"
+                onClick={onBackToAdmin}
+                className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/35 text-sky-300 hover:bg-sky-500/25 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Admin Panel</span>
+                <span className="sm:hidden">Admin</span>
+              </button>
+            )}
+          </div>
+
+          {/* Right Controls */}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden 2xl:inline text-xs text-slate-400 truncate max-w-[165px] mr-1">
+              {user.email}
+            </span>
+            {activeTool.status === 'live' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStudioGrant({
+                    uid: user.uid,
+                    email: user.email || '',
+                    expiresAt,
+                    isAdmin,
+                  });
+                  setIframeKey((k) => k + 1);
+                }}
+                title="Reload Studio"
+                aria-label="Reload Studio"
+                className="p-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 hover:text-white transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={onBackToAdmin}
-              className="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/35 text-sky-300 hover:bg-sky-500/25 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={onLogout}
+              className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Admin Panel</span>
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Logout</span>
             </button>
-          )}
+          </div>
         </div>
 
-        {/* Center Live Countdown + Usage Tracker */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+        {/* Second Compact Row: Live Countdown + Real-Time Usage + Mobile Tool Tabs */}
+        <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] sm:text-xs">
           {/* Live Countdown Timer */}
-          <div className="inline-flex items-center gap-2 text-slate-200">
-            <Clock className="w-4 h-4 text-sky-400 shrink-0" />
+          <div className="inline-flex items-center gap-1.5 text-slate-200">
+            <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
             {isAdmin ? (
-              <span className="font-semibold text-emerald-400">
-                Admin Unlimited Access
-              </span>
+              <span className="font-semibold text-emerald-400">Admin Unlimited Access</span>
             ) : (
               <span className="font-mono tabular-nums text-slate-100">
                 <span className="text-slate-400 font-sans mr-1">মেয়াদ বাকি:</span>
@@ -135,10 +204,8 @@ export function SubscriberDashboard({
             )}
           </div>
 
-          <span aria-hidden="true" className="hidden md:inline text-slate-700">|</span>
-
           {/* Real-Time Usage Tracker */}
-          <div className="inline-flex items-center gap-4 font-mono tabular-nums text-slate-200">
+          <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-200">
             <span className="inline-flex items-center gap-1.5">
               <KeyRound
                 className={`w-3.5 h-3.5 shrink-0 ${
@@ -160,67 +227,95 @@ export function SubscriberDashboard({
             <span className="inline-flex items-center gap-1.5">
               <Film className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span>
-                Videos Generated:{' '}
+                Videos:{' '}
                 <strong className="text-sky-300">{usage.videosGeneratedCount}</strong>
               </span>
             </span>
           </div>
-        </div>
 
-        {/* Right Controls */}
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden xl:inline text-xs text-slate-400 truncate max-w-[170px] mr-1">
-            {user.email}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setStudioGrant({
-                uid: user.uid,
-                email: user.email || '',
-                expiresAt,
-                isAdmin,
-              });
-              setIframeKey((k) => k + 1);
-            }}
-            title="Reload Studio"
-            className="p-2 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 hover:text-white transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Logout</span>
-          </button>
+          {/* Mobile Tool Switcher */}
+          <div className="flex md:hidden items-center gap-1.5 w-full pt-1">
+            {STUDIO_TOOLS.map((tool) => {
+              const isSelected = activeTool.id === tool.id;
+              const isLive = tool.status === 'live';
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => setActiveToolId(tool.id)}
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
+                      : 'bg-slate-950/70 text-slate-400 border border-white/[0.08]'
+                  }`}
+                >
+                  {isLive ? (
+                    <Film className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Lock className="w-3 h-3 text-slate-500 shrink-0" />
+                  )}
+                  <span className="truncate">{tool.shortName}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </header>
 
-      {/* First-Time API Key Setup Hint (only when 0 keys connected) */}
-      {usage.apiKeysCount === 0 && (
-        <div className="shrink-0 bg-sky-500/10 border-b border-sky-400/20 px-4 py-1.5 text-xs text-sky-200 flex items-center justify-center gap-2 text-center">
-          <Info className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+      {/* First-Time API Key Setup Hint (only when 0 keys connected & live video tool selected) */}
+      {activeTool.status === 'live' && usage.apiKeysCount === 0 && (
+        <div className="shrink-0 bg-sky-500/10 border-b border-sky-400/20 px-4 py-1.5 text-[11px] sm:text-xs text-sky-200 flex items-center justify-center gap-2 text-center">
+          <Info className="w-3.5 h-3.5 text-sky-400 shrink-0 hidden sm:inline" />
           <span>
-            শুরু করতে নিচের টুলের বাম পাশের <strong>১ নম্বর বক্সে (Google AI Studio API Keys)</strong> আপনার Gemini API Key পেস্ট করে <strong>Save API Keys</strong> বাটনে ক্লিক করুন।
+            শুরু করতে নিচের <strong>১ নম্বর বক্সে (Google AI Studio API Keys)</strong> আপনার Gemini API Key পেস্ট করে <strong>Save API Keys</strong> বাটনে ক্লিক করুন।
           </span>
         </div>
       )}
 
-      {/* Full-Screen Studio Workspace (tool_10.html unmodified core) */}
-      <div className="flex-1 min-h-0 w-full relative bg-[#070a12]">
-        {grantReady && (
-          <iframe
-            key={iframeKey}
-            src="/tool_10.html"
-            title="Klorix Stock — 4K AI Video Factory"
-            className="w-full h-full border-0 block"
-            allow="clipboard-read; clipboard-write"
-          />
-        )}
-      </div>
+      {/* Workspace Viewport */}
+      {activeTool.status === 'live' && activeTool.iframeSrc ? (
+        <div className="flex-1 min-h-[78vh] lg:min-h-0 w-full relative bg-[#060911]">
+          {grantReady && (
+            <iframe
+              key={`${activeTool.id}-${iframeKey}`}
+              src={activeTool.iframeSrc}
+              title={activeTool.name}
+              className="w-full h-full min-h-[78vh] lg:min-h-0 border-0 block"
+              allow="clipboard-read; clipboard-write"
+            />
+          )}
+        </div>
+      ) : (
+        /* Future Add-on Tool Preview Card (e.g., AI Stock Image Generator) */
+        <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
+          <div className="max-w-lg w-full glass-surface rounded-2xl p-7 sm:p-8 text-center space-y-5">
+            <div className="w-12 h-12 rounded-xl bg-sky-500/12 border border-sky-400/25 flex items-center justify-center mx-auto">
+              <ImageIcon className="w-6 h-6 text-sky-400" />
+            </div>
+            <div>
+              <div className="text-xs font-mono text-sky-400 mb-1.5">
+                Upcoming Add-on Module
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-white">{activeTool.name}</h2>
+              <p className="mt-2.5 text-sm text-slate-300 leading-relaxed">
+                {activeTool.description}
+              </p>
+            </div>
+            <div className="pt-4 border-t border-white/10 space-y-2 text-xs text-slate-400">
+              {activeTool.highlights.map((h) => (
+                <div key={h}>{h}</div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveToolId(DEFAULT_ACTIVE_TOOL_ID)}
+              className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+            >
+              Back to Vector Video Generator
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

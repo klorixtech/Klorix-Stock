@@ -405,14 +405,14 @@ export function AdminDashboard({
     { id: 'history', label: 'Payment History', icon: History },
     { id: 'users', label: 'All Users Control', count: users.length, icon: Users },
     { id: 'settings', label: 'Price & Payment Settings', icon: Settings },
-    { id: 'studio', label: 'Use Studio Tool', icon: Film },
+    { id: 'studio', label: 'Vector Video Generator', icon: Film },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col text-slate-100">
+    <div className="min-h-screen flex flex-col text-slate-100 overflow-x-hidden">
       {/* Admin Top Bar */}
       <header className="sticky top-0 z-30 glass-nav">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <BrandLogo onClick={onBackHome} />
             <span aria-hidden="true" className="hidden sm:inline text-slate-600">/</span>
@@ -421,14 +421,15 @@ export function AdminDashboard({
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('studio')}
-              className="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="px-3 sm:px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <Film className="w-3.5 h-3.5" />
-              <span>Use Studio Tool</span>
+              <span className="hidden sm:inline">Vector Video Generator</span>
+              <span className="sm:hidden">Studio</span>
             </button>
             <button
               type="button"

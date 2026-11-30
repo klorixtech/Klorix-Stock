@@ -229,7 +229,7 @@ export function SubscriptionCheckout({
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             {wasExpired
               ? 'আপনার সাবস্ক্রিপশনের মেয়াদ শেষ হয়েছে — রিনিউ করুন'
-              : 'Klorix Stock 4K AI Video Factory সাবস্ক্রিপশন'}
+              : 'Vector Video Generator সাবস্ক্রিপশন'}
           </h1>
           <p className="mt-1.5 text-sm text-slate-400">
             পছন্দের প্ল্যান সিলেক্ট করে bKash অথবা Nagad-এ Send Money করুন এবং নিচে আপনার TrxID সাবমিট করুন।
