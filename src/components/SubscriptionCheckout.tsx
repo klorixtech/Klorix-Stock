@@ -195,8 +195,8 @@ export function SubscriptionCheckout({
   return (
     <div className="min-h-screen flex flex-col text-slate-100">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 glass-nav">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 w-full glass-nav">
+        <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 h-16 flex items-center justify-between gap-4">
           <BrandLogo onClick={onBackHome} />
 
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -220,7 +220,7 @@ export function SubscriptionCheckout({
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+      <main className="flex-1 w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 py-8 sm:py-10 space-y-8">
         {/* Status Header */}
         <div>
           <p className="text-xs font-semibold text-sky-400 mb-1.5">

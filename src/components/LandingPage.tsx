@@ -57,10 +57,10 @@ export function LandingPage({
   const plans = PLAN_MONTH_OPTIONS.map((m) => calculatePlanPrice(m, paymentConfig));
 
   return (
-    <div className="min-h-screen flex flex-col text-slate-100 overflow-x-hidden">
+    <div className="min-h-screen w-full flex flex-col text-slate-100 overflow-x-clip">
       {/* Top Navbar (Clean 3-Zone Contract — Zero Admin Login Exposure) */}
-      <header className="sticky top-0 z-40 glass-nav">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
+      <header className="sticky top-0 z-40 w-full glass-nav">
+        <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 h-16 flex items-center justify-between gap-4 sm:gap-8">
           <BrandLogo
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           />
@@ -194,7 +194,7 @@ export function LandingPage({
 
       {/* Access Restricted Banner */}
       {accessNotice && (
-        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 pt-4">
           <div className="glass-surface rounded-xl px-4 py-3 border border-amber-500/30 flex items-center justify-between gap-4 text-xs sm:text-sm text-amber-200">
             <span>{accessNotice}</span>
             {onDismissNotice && (
@@ -211,23 +211,23 @@ export function LandingPage({
         </div>
       )}
 
-      <main className="flex-1">
+      <main className="flex-1 w-full">
         {/* Hero Section */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 sm:pt-14 sm:pb-20 lg:pt-20 lg:pb-28">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+        <section className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 pt-10 pb-16 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24 xl:pt-20 xl:pb-28">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-16 items-center">
             {/* Hero Left Copy */}
-            <div className="lg:col-span-7 flex flex-col justify-center">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-sky-400 mb-4">
-                <span>Vector Video Generator</span>
+            <div className="lg:col-span-6 xl:col-span-6 flex flex-col justify-center">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm font-medium text-sky-400 mb-4">
+                <span>Vector Video &amp; Image Studio</span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
                 <span className="text-slate-400">21 Official Adobe Stock Categories</span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="text-slate-400">4K 60 Mbps MP4</span>
+                <span className="text-slate-400">4K MP4 &amp; 16MP Vector</span>
               </div>
 
               <h1
-                className="font-extrabold tracking-tight text-white leading-[1.15] text-balance"
-                style={{ fontSize: 'clamp(1.95rem, 4.1vw, 3.55rem)' }}
+                className="font-extrabold tracking-tight text-white leading-[1.13] text-balance"
+                style={{ fontSize: 'clamp(2rem, 3.8vw, 4.25rem)' }}
               >
                 Adobe Stock Contributors-দের জন্য{' '}
                 <span className="bg-gradient-to-r from-slate-100 via-sky-300 to-blue-500 bg-clip-text text-transparent">
@@ -235,8 +235,8 @@ export function LandingPage({
                 </span>
               </h1>
 
-              <p className="mt-5 text-sm sm:text-base lg:text-lg text-slate-300/90 leading-relaxed max-w-2xl">
-                Klorix Stock-এর <strong>Vector Video Generator</strong> দিয়ে এক ক্লিকে ২১টি অফিশিয়াল Adobe Stock ক্যাটাগরির জন্য ক্লিন 2D ফ্ল্যাট অ্যানিমেশন, Chroma Key Green/Blue Screen ভিডিও এবং অটোমেটিক XMP ও Keyword মেটাডেটা যুক্ত 4K 60Mbps MP4 সরাসরি ব্রাউজার থেকেই রেন্ডার করুন।
+              <p className="mt-5 text-sm sm:text-base lg:text-lg xl:text-xl text-slate-300/90 leading-relaxed max-w-3xl">
+                Klorix Stock-এর <strong>Vector Video Generator</strong> এবং <strong>16MP Image Studio</strong> দিয়ে এক ক্লিকে ২১টি অফিশিয়াল Adobe Stock ক্যাটাগরির জন্য ক্লিন 2D ফ্ল্যাট অ্যানিমেশন, Chroma Key Green/Blue Screen ভিডিও, 16MP ভেক্টর ইমেজ এবং অটোমেটিক XMP ও Keyword মেটাডেটা সরাসরি ব্রাউজার থেকেই রেন্ডার করুন।
               </p>
 
               <div className="mt-7 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -257,21 +257,21 @@ export function LandingPage({
               </div>
 
               {/* Clean unboxed spec summary */}
-              <div className="mt-9 pt-6 border-t border-white/10 grid grid-cols-3 gap-4 sm:gap-6 max-w-xl">
+              <div className="mt-9 pt-6 border-t border-white/10 grid grid-cols-3 gap-3 sm:gap-6 max-w-2xl">
                 <div>
-                  <div className="text-lg sm:text-2xl font-bold text-white font-mono tabular-nums">
+                  <div className="text-base sm:text-xl lg:text-2xl xl:text-3xl font-bold text-white font-mono tabular-nums">
                     3840×2160
                   </div>
                   <div className="text-[11px] sm:text-xs text-slate-400 mt-1">4K UHD · 60 Mbps</div>
                 </div>
                 <div>
-                  <div className="text-lg sm:text-2xl font-bold text-white font-mono tabular-nums">
+                  <div className="text-base sm:text-xl lg:text-2xl xl:text-3xl font-bold text-white font-mono tabular-nums">
                     21 + 12
                   </div>
                   <div className="text-[11px] sm:text-xs text-slate-400 mt-1">Categories & Presets</div>
                 </div>
                 <div>
-                  <div className="text-lg sm:text-2xl font-bold text-white font-mono tabular-nums">
+                  <div className="text-base sm:text-xl lg:text-2xl xl:text-3xl font-bold text-white font-mono tabular-nums">
                     XMP + UDTA
                   </div>
                   <div className="text-[11px] sm:text-xs text-slate-400 mt-1">Auto SEO Metadata</div>
@@ -280,8 +280,8 @@ export function LandingPage({
             </div>
 
             {/* Hero Right Visual Workspace Card */}
-            <div className="lg:col-span-5 flex flex-col">
-              <div className="glass-surface rounded-2xl p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
+            <div className="lg:col-span-6 xl:col-span-6 flex flex-col">
+              <div className="glass-surface rounded-2xl p-5 sm:p-6 xl:p-7 flex-1 flex flex-col justify-between gap-5">
                 <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Film className="w-4 h-4 text-sky-400 shrink-0" />
@@ -344,18 +344,19 @@ export function LandingPage({
         </section>
 
         {/* Studio Tools Ecosystem Section (Prepared for Multi-Tool Expansion) */}
-        <section id="tools" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-white/[0.07]">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-sky-400 mb-2">Klorix Creator Suite</p>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white text-balance">
-              মডিউলার স্টক ক্রিয়েশন টুলস ইকোসিস্টেম
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
-              বর্তমান সাবস্ক্রিপশনে আপনি <strong>Vector Video Generator</strong> এবং <strong>Vector Image Generator (16MP)</strong> — দুটি টুলেরই পূর্ণ অ্যাক্সেস ও শেয়ার্ড Gemini API সাপোর্ট পাবেন।
-            </p>
-          </div>
+        <section id="tools" className="w-full border-t border-white/[0.07]">
+          <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 py-16 sm:py-20">
+            <div className="max-w-3xl">
+              <p className="text-xs font-semibold text-sky-400 mb-2">Klorix Creator Suite</p>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white text-balance">
+                মডিউলার স্টক ক্রিয়েশন টুলস ইকোসিস্টেম
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
+                বর্তমান সাবস্ক্রিপশনে আপনি <strong>Vector Video Generator</strong> এবং <strong>Vector Image Generator (16MP)</strong> — দুটি টুলেরই পূর্ণ অ্যাক্সেস ও শেয়ার্ড Gemini API সাপোর্ট পাবেন।
+              </p>
+            </div>
 
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 xl:gap-8">
             {STUDIO_TOOLS.map((tool) => {
               const isLive = tool.status === 'live';
               return (
@@ -424,22 +425,24 @@ export function LandingPage({
                 </div>
               );
             })}
+            </div>
           </div>
         </section>
 
         {/* Features Section (Asymmetric Bento Grid) */}
-        <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-white/[0.07]">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-sky-400 mb-2">Vector Video Generator Capabilities</p>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white text-balance">
-              কন্ট্রিবিউটরদের প্রোডাকশন স্পিড বাড়ানোর সম্পূর্ণ অটোমেটেড ইঞ্জিন
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
-              আইডিয়া জেনারেশন থেকে শুরু করে 4K এক্সপোর্ট ও XMP মেটাডেটা ভেরিফিকেশন — সবকিছু এক ওয়ার্কস্পেসে।
-            </p>
-          </div>
+        <section id="features" className="w-full border-t border-white/[0.07]">
+          <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 py-16 sm:py-20">
+            <div className="max-w-3xl">
+              <p className="text-xs font-semibold text-sky-400 mb-2">Creator Suite Capabilities</p>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white text-balance">
+                কন্ট্রিবিউটরদের প্রোডাকশন স্পিড বাড়ানোর সম্পূর্ণ অটোমেটেড ইঞ্জিন
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
+                আইডিয়া জেনারেশন থেকে শুরু করে 4K এক্সপোর্ট ও XMP মেটাডেটা ভেরিফিকেশন — সবকিছু এক ওয়ার্কস্পেসে।
+              </p>
+            </div>
 
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+            <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 xl:gap-8">
             {/* Feature 01 — Wide 2-col */}
             <div className="md:col-span-2 glass-surface rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
               <div>
@@ -539,30 +542,32 @@ export function LandingPage({
                 </span>
               </div>
             </div>
+            </div>
           </div>
         </section>
 
         {/* Live Pricing Section */}
-        <section id="pricing" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-white/[0.07]">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-sky-400 mb-2">Vector Video Generator Plans</p>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white text-balance">
-              সহজ ও সাশ্রয়ী সাবস্ক্রিপশন — bKash ও Nagad-এ দ্রুত অ্যাক্টিভেশন
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-slate-400">
-              প্রতি মাসে বেস প্রাইস{' '}
-              <span className="text-white font-mono font-semibold tabular-nums">
-                ৳{paymentConfig.baseMonthlyPrice}
-              </span>{' '}
-              এবং প্রতি অতিরিক্ত মাসে{' '}
-              <span className="text-emerald-400 font-mono font-semibold tabular-nums">
-                ৳{paymentConfig.extraMonthDiscount} ছাড়
-              </span>
-              । যেকোনো প্ল্যানে ক্লিক করে এখনই শুরু করুন।
-            </p>
-          </div>
+        <section id="pricing" className="w-full border-t border-white/[0.07]">
+          <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 py-16 sm:py-20">
+            <div className="max-w-3xl">
+              <p className="text-xs font-semibold text-sky-400 mb-2">Klorix Studio Subscription Plans</p>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white text-balance">
+                সহজ ও সাশ্রয়ী সাবস্ক্রিপশন — bKash ও Nagad-এ দ্রুত অ্যাক্টিভেশন
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-slate-400">
+                প্রতি মাসে বেস প্রাইস{' '}
+                <span className="text-white font-mono font-semibold tabular-nums">
+                  ৳{paymentConfig.baseMonthlyPrice}
+                </span>{' '}
+                এবং প্রতি অতিরিক্ত মাসে{' '}
+                <span className="text-emerald-400 font-mono font-semibold tabular-nums">
+                  ৳{paymentConfig.extraMonthDiscount} ছাড়
+                </span>
+                । যেকোনো প্ল্যানে ক্লিক করে এখনই শুরু করুন।
+              </p>
+            </div>
 
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+            <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 xl:gap-8">
             {plans.map((plan) => (
               <div
                 key={plan.months}
@@ -640,13 +645,14 @@ export function LandingPage({
                 </button>
               </div>
             ))}
+            </div>
           </div>
         </section>
       </main>
 
       {/* Quiet Footer (No Admin Link Exposed) */}
-      <footer className="border-t border-white/[0.07] bg-[#05080f]/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+      <footer className="w-full border-t border-white/[0.07] bg-[#05080f]/80">
+        <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
             <BrandLogo size="sm" />
             <span aria-hidden="true" className="text-slate-600">·</span>

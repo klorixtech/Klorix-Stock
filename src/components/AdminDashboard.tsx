@@ -411,8 +411,8 @@ export function AdminDashboard({
   return (
     <div className="min-h-screen flex flex-col text-slate-100 overflow-x-hidden">
       {/* Admin Top Bar */}
-      <header className="sticky top-0 z-30 glass-nav">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 w-full glass-nav">
+        <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <BrandLogo onClick={onBackHome} />
             <span aria-hidden="true" className="hidden sm:inline text-slate-600">/</span>
@@ -443,7 +443,7 @@ export function AdminDashboard({
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-6">
+      <main className="flex-1 w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 py-7 space-y-6">
         {/* Top Summary KPI Strip */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="glass-surface rounded-xl p-5">

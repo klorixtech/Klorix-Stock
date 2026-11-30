@@ -105,8 +105,8 @@ export function AuthView({
   return (
     <div className="min-h-screen flex flex-col">
       {/* Minimal Header */}
-      <header className="glass-nav">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <header className="w-full glass-nav">
+        <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 h-16 flex items-center justify-between gap-4">
           <BrandLogo onClick={onBackHome} />
           <button
             type="button"
