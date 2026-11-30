@@ -88,14 +88,14 @@
           <div>
             <label class="text-[10px] uppercase text-slate-400 font-semibold">Preferred AI Model</label>
             <select id="geminiModelSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-emerald-300 font-mono">
-              <option value="AUTO_35_36">⚡ Smart 3.5 &amp; 3.6 Priority (3.5-flash-lite → 3.6-flash → latest)</option>
-              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra Fast)</option>
-              <option value="gemini-3.6-flash">gemini-3.6-flash (Max Detail Vector Object)</option>
+              <option value="AUTO_FAST_PRO">⚡ Smart Fast-Pro (2.5-flash → 2.5-flash-lite → latest)</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Best Adobe Stock Vector Quality)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra Fast 3–6s)</option>
+              <option value="gemini-flash-latest">gemini-flash-latest</option>
               <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
-              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
               <option value="CUSTOM">Custom Model Name...</option>
             </select>
-            <input id="customModelInput" type="text" placeholder="Type model e.g. gemini-3.6-flash"
+            <input id="customModelInput" type="text" placeholder="Type model e.g. gemini-2.5-flash"
               class="hidden w-full mt-1.5 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white" />
           </div>
 
@@ -152,29 +152,44 @@
           </select>
         </div>
 
+        <!-- Commercial Art Style Selector -->
+        <div>
+          <label class="text-[11px] text-slate-300 font-medium">Adobe Stock Vector Art Style:</label>
+          <select id="artStyleSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-cyan-200 font-semibold">
+            <option value="AUTO_STYLE">🎨 Auto Best-Seller Style (Rotates Editorial, Isometric &amp; Flat-3D)</option>
+            <option value="Modern Commercial Flat-3D Vector">Modern Commercial Flat-3D Vector (Clean Soft Gradients)</option>
+            <option value="Isometric Commercial Scene Vector">Isometric Commercial Scene Vector (30° Architectural Depth)</option>
+            <option value="Clean Editorial Illustrator Vector">Clean Editorial Illustrator Vector (Lineless Layered Planes)</option>
+            <option value="Minimal Luxury Gradient Vector">Minimal Luxury Gradient Vector (Premium Soft Shading)</option>
+          </select>
+        </div>
+
         <!-- Optional Manual Topic Input -->
         <div>
           <label class="text-[11px] text-slate-300 font-medium">Manual Topic (ঐচ্ছিক):</label>
-          <input id="manualTopicInput" type="text" placeholder="যেমন: Hot Espresso Coffee Cup / POS Payment Terminal..."
+          <input id="manualTopicInput" type="text" placeholder="যেমন: Organic Matcha Latte Cup / EV Fast Charger / Smart Home..."
             class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500" />
         </div>
 
         <!-- MAIN GENERATE BUTTON -->
-        <button id="autoGenerateBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2">
-          <span>✨ GENERATE NEW MEANINGFUL VECTOR IMAGE</span>
+        <button id="autoGenerateBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2 cursor-pointer">
+          <span>✨ GENERATE ADOBE STOCK VECTOR IMAGE</span>
         </button>
+
+        <!-- INLINE ERROR BANNER (Iframe-Safe, No window.alert) -->
+        <div id="aiErrorBox" class="hidden rounded-lg bg-rose-950/80 border border-rose-500/50 p-2.5 text-[11px] text-rose-200 leading-relaxed"></div>
 
         <!-- LIVE GENERATION PERCENTAGE HUD -->
         <div id="aiProgressBox" class="hidden rounded-lg bg-slate-950/95 border border-cyan-500/40 p-3 text-xs text-slate-300 space-y-2">
           <div class="flex items-center justify-between">
-            <span id="aiStepText" class="text-cyan-300 font-semibold truncate">Drawing Recognizable Vector Object...</span>
+            <span id="aiStepText" class="text-cyan-300 font-semibold truncate">Designing Commercial Vector Illustration...</span>
             <span id="aiPctBadge" class="text-sm font-black font-mono text-emerald-400">0%</span>
           </div>
           <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
             <div id="aiProgressBar" class="bg-gradient-to-r from-emerald-500 to-cyan-400 h-full w-0 transition-all duration-150"></div>
           </div>
           <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
-            <span id="aiCodeSizeText">Vector Ops: 0</span>
+            <span id="aiCodeSizeText">Vector Shapes: 0</span>
             <span id="aiTimerText">Elapsed: 0.0s</span>
           </div>
         </div>
@@ -260,9 +275,9 @@
             <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
               <div class="flex justify-between text-[11px] text-slate-300 mb-1">
                 <span>🔍 ছোট / বড় (Scale)</span>
-                <span id="scaleVal" class="font-mono text-emerald-400">108%</span>
+                <span id="scaleVal" class="font-mono text-emerald-400">100%</span>
               </div>
-              <input id="scaleSlider" type="range" min="60" max="155" value="108" class="w-full accent-emerald-500 cursor-pointer" />
+              <input id="scaleSlider" type="range" min="60" max="155" value="100" class="w-full accent-emerald-500 cursor-pointer" />
             </div>
 
             <!-- Flip X / Y -->
@@ -277,8 +292,8 @@
             <!-- Glass Plate Medallion Toggle -->
             <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800 flex flex-col justify-between">
               <span class="text-[11px] text-slate-300">3D Studio Pedestal Card:</span>
-              <button id="glassPlateBtn" class="mt-1 py-1 px-2 rounded bg-emerald-600/30 border border-emerald-500/60 text-emerald-300 text-[11px] font-bold">
-                ✨ Studio Card: ON
+              <button id="glassPlateBtn" class="mt-1 py-1 px-2 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[11px] font-semibold">
+                Studio Card: OFF
               </button>
             </div>
           </div>
@@ -289,9 +304,9 @@
           <div class="bg-slate-950/75 p-3 rounded-xl border border-slate-800">
             <label class="text-[11px] font-bold uppercase text-slate-400 block mb-2">Commercial Stock Background Style</label>
             <div class="grid grid-cols-2 gap-1.5">
-              <button data-bg="darkSlate" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Dark Studio (#0B1120)</button>
-              <button data-bg="white" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300">Isolated White (#FFFFFF)</button>
-              <button data-bg="softLight" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300">Corporate Soft (#F1F5F9)</button>
+              <button data-bg="white" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Isolated White (#FFFFFF)</button>
+              <button data-bg="softLight" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300">Corporate Soft (#F8FAFC)</button>
+              <button data-bg="darkSlate" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300">Dark Studio (#0B1120)</button>
               <button data-bg="green" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300">Chroma Green (#00FF00)</button>
             </div>
           </div>
@@ -432,27 +447,27 @@
      *    REAL-WORLD COMMERCIAL OBJECTS (ZERO MEANINGLESS BLOBS!)
      ********************************************************************/
     const OFFICIAL_21_CATEGORIES = [
-      { id: "1",  name: "Animals", ideas: "Veterinary Pet Care Medallion with 3D cushioned dog/cat paw pad, pet food bowl with bone emblem, heart-pulse stethoscope badge, or cute geometric honeybee & honeycomb jar" },
-      { id: "2",  name: "Buildings and Architecture", ideas: "Modern Smart Home House with pitched solar-panel roof, glowing windows, garage door, Wi-Fi automation dome & security shield badge, or luxury retail shopping mall storefront with striped awning" },
-      { id: "3",  name: "Business", ideas: "Contactless POS Payment Terminal Machine with screen, keypad, printed paper receipt & verified checkmark badge (zero brand logos), or executive briefcase & golden winner trophy cup" },
-      { id: "4",  name: "Drinks", ideas: "Artisan Hot Espresso Coffee Cup on porcelain saucer with latte foam art, roasted coffee beans & rising aromatic steam ribbons, or chilled tropical cocktail glass with citrus wheel slice, ice cubes & straw" },
-      { id: "5",  name: "The Environment", ideas: "Clean Renewable Energy Station with 3-blade wind turbine, angled solar photovoltaic panel grid, green battery charge meter & water droplet leaf shield" },
-      { id: "6",  name: "States of Mind", ideas: "Zen Spa Mindfulness Stacked River Stones on bamboo mat with blooming lotus flower & warm candle flame, or Customer Satisfaction Mood Feedback Gauge with 5-star pointer dial" },
-      { id: "7",  name: "Food", ideas: "Silver Restaurant Cloche Platter lifting to reveal gourmet meal with chef toque hat & 5-star culinary seal, or multi-layer gourmet burger & crispy fries meal tray" },
-      { id: "8",  name: "Graphic Resources", ideas: "3D Tactile App UI Control Deck with ON/OFF toggle switches, search bar with magnifying glass, volume equalizer sliders & verified checkmark seal" },
-      { id: "9",  name: "Hobbies and Leisure", ideas: "Ergonomic Pro Gaming Controller with dual analog sticks, directional pad, action buttons & studio headphones, or DSLR camera body with multi-coated telephoto lens ring" },
-      { id: "10", name: "Industry", ideas: "Articulated Industrial Robotic Assembly Arm on turntable base with precision claw, interlocking titanium gear cogs & hydraulic pressure gauge" },
-      { id: "11", name: "Landscapes", ideas: "Scenic Mountain Sunrise & Pine Forest Camping Emblem inside a bold circular compass frame with winding river, sun rays & tent" },
-      { id: "12", name: "Lifestyle", ideas: "Luxury Retail Shopping Tote Bags with silk handles alongside a wrapped gift box with bow ribbon & discount price tag badge" },
-      { id: "13", name: "People", ideas: "Executive Team Verification Hub with stylized faceless geometric avatar bust cards, organizational connection nodes & gold verified checkmark shield" },
-      { id: "14", name: "Plants and Flowers", ideas: "Botanical Potted Houseplant in terracotta ceramic pot with lush layered leaves, blooming lotus flower & golden watering can" },
-      { id: "15", name: "Culture and Religion", ideas: "Ornate Hanging Golden Festival Lantern with filigree dome, warm glowing candle core, tassels, crescent moon & celebration stars" },
-      { id: "16", name: "Science", ideas: "Precision Laboratory Microscope alongside a bubbling Erlenmeyer chemical flask, double-helix DNA strand & atomic orbital emblem" },
-      { id: "17", name: "Social Issues", ideas: "Golden Balance Scales of Justice on a tiered marble pedestal with suspended weighing pans & law gavel emblem" },
-      { id: "18", name: "Sports", ideas: "Championship Golden Trophy Cup on winner podium with curved handles, #1 star medallion ribbon, laurel wreath & gym dumbbell" },
-      { id: "19", name: "Technology", ideas: "4K Streaming OTT Media Player Console with equalizer display, play/pause control bar, wireless cast signal & cloud server shield" },
-      { id: "20", name: "Transport", ideas: "Express Delivery Cargo Truck with container box, wheels, headlights, cardboard parcel package & verified fast-shipping badge" },
-      { id: "21", name: "Travel", ideas: "Hardshell Rolling Travel Suitcase with telescoping handle, luggage tag, boarding pass ticket, navigation compass & airplane icon" }
+      { id: "1",  name: "Animals", concepts: ["Stylized Sitting Golden Retriever Puppy with Pet Bowl and Bone", "Cute Ginger Tabby Cat Curled on Cushion with Yarn Ball", "Veterinary Pet Care Stethoscope and Heart Paw Clinic Emblem", "Golden Honeybee Hovering Over Hexagonal Honeycomb and Wildflowers", "Geometric Origami Blue Whale Breaching Over Stylized Ocean Waves", "Colorful Tropical Toucan Perched on Monstera Branch", "Fluffy Red Fox Resting Under Autumn Maple Leaves", "Graceful Hummingbird Drinking Nectar from Blooming Hibiscus"] },
+      { id: "2",  name: "Buildings and Architecture", concepts: ["Isometric Modern Smart Home with Solar Roof Panels and Garden", "Boutique Bakery Cafe Storefront with Striped Awning and Bistro Table", "Minimalist Glass Skyscraper Office Tower with Sky Terrace", "Cozy Nordic A-Frame Timber Cabin Surrounded by Pine Trees", "Isometric Eco-Friendly Green Apartment Complex with Rooftop Park", "Classic European Lighthouse on Rocky Cliff at Golden Sunset", "Modern Architectural Bridge Spanning Calm River Reflections", "Luxury Minimalist Villa with Infinity Pool and Palm Silhouettes"] },
+      { id: "3",  name: "Business", concepts: ["Isometric Financial Analytics Dashboard with Rising 3D Growth Charts and Coins", "Contactless POS Payment Terminal Printing Receipt with Verified Shield", "Executive Leather Briefcase with Golden Growth Arrow and Target Bullseye", "Startup Rocket Launching Above Isometric Laptop and Analytics Graphs", "Digital Contract Document with Fountain Pen and Wax Approval Seal", "Global Supply Chain Isometric Warehouse with Delivery Boxes and Globe", "Team Collaboration Strategy Board with Pie Charts and Lightbulb Idea", "Modern Banking Vault Shield Protecting Stacked Gold Bars and Savings Piggybank"] },
+      { id: "4",  name: "Drinks", concepts: ["Artisan Hot Espresso Coffee Cup on Porcelain Saucer with Latte Foam Art and Roasted Beans", "Chilled Iced Matcha Green Tea Latte in Tall Glass with Bamboo Straw and Mint Leaf", "Freshly Squeezed Orange Juice Carafe with Sliced Citrus Halves and Ice Cubes", "Tropical Pineapple and Berry Mocktail in Hurricane Glass with Paper Umbrella", "Japanese Ceramic Teapot Pouring Herbal Green Tea into Matching Cups", "Craft Boba Bubble Milk Tea Cup with Tapioca Pearls and Cream Swirl", "Berry Antioxidant Smoothie Glass with Fresh Strawberries, Blueberries and Chia", "Warm Golden Turmeric Chai Mug with Cinnamon Sticks and Star Anise"] },
+      { id: "5",  name: "The Environment", concepts: ["Isometric Renewable Energy Island with Wind Turbines, Solar Array and EV Battery", "Clean Water Droplet Containing Lush Green Forest Sprout and Sun Rays", "Circular Recycling Ecosystem with Eco Leaf Arrows and Sorted Glass Bottles", "Electric Vehicle Charging Hub Powered by Photovoltaic Solar Canopy", "Earth Globe Cradled by Stylized Botanical Leaves and Flying Doves", "Hydroelectric Clean Mountain Dam with Flowing Turquoise Waterfalls", "Zero-Waste Composting Garden Terrarium inside Clear Glass Dome", "Reforestation Seedling Growing from Rich Soil with Watering Can"] },
+      { id: "6",  name: "States of Mind", concepts: ["Zen Mindfulness Stacked River Stones on Bamboo Tray with Blooming Lotus and Candle", "Creative Brain Lightbulb Blooming with Stylized Botanical Flowers and Sparkles", "Peaceful Meditation Lotus Silhouette with Concentric Calm Aura Waves", "Emotional Wellness Balance Scale Weighing Heart and Mind Harmony", "Customer Satisfaction 5-Star Feedback Dial Gauge with Glowing Checkmark", "Serene Aromatherapy Essential Oil Diffuser with Lavender Sprigs and Mist", "Journaling Gratitude Notebook with Feather Pen and Warm Herbal Tea", "Sleep Wellness Crescent Moon Cushion with Dreamy Clouds and Twinkling Stars"] },
+      { id: "7",  name: "Food", concepts: ["Gourmet Layered Cheeseburger with Sesame Bun, Lettuce, Tomato and Crispy Fries", "Artisan Wood-Fired Neapolitan Pizza Slice Lifting with Melted Cheese and Basil", "Fresh Japanese Salmon Sushi Nigiri and Maki Roll Platter on Bamboo Board", "Fluffy Stack of Buttermilk Pancakes with Melting Butter, Maple Syrup and Berries", "Fresh Bakery Croissant and Sourdough Bread Basket with Wheat Stalks", "Healthy Mediterranean Avocado Poke Bowl with Quinoa, Egg and Vegetables", "Silver Restaurant Cloche Platter Revealing Chef Dish with Five-Star Culinary Seal", "Colorful French Macaron Tower with Pastel Cream Fillings and Mint Garnish"] },
+      { id: "8",  name: "Graphic Resources", concepts: ["Isometric 3D Tactile App UI Control Deck with Toggle Switches and Audio Sliders", "Abstract Layered Fluid Silk Wave Ribbon Background Composition with Soft Gradients", "Geometric Isometric Floating Glass Prism Cards and Verified Notification Badges", "Modern Modular Search Bar, Notification Bell and Cloud Upload UI Widgets", "Minimalist Bauhaus Geometric Arch and Circle Architectural Balance Composition", "3D Glossy Ribbon Award Banner with Five-Star Seal and Sparkle Accents", "Isometric Creative Design Toolkit with Pen Tool Nib, Color Swatches and Ruler", "Soft Organic Liquid Gradient Mesh Blob Composition with Floating Botanical Silhouettes"] },
+      { id: "9",  name: "Hobbies and Leisure", concepts: ["Pro Ergonomic Wireless Gaming Controller with Studio Headphones and Neon Accents", "Vintage Mirrorless Camera with Multi-Coated Telephoto Lens and Polaroid Prints", "Acoustic Wooden Guitar Resting Next to Vinyl Record Player and Musical Notes", "Artist Wooden Palette with Vibrant Paint Swatches, Brushes and Canvas Easel", "Cozy Reading Stack of Hardcover Books with Warm Reading Lamp and Glasses", "Outdoor Camping Lantern, Enamel Mug and Hiking Backpack Scene", "Home Gardening Hand Trowel, Terracotta Pots, Seed Packets and Watering Can", "Precision Ceramic Chess King and Queen Pieces on Isometric Checkered Board"] },
+      { id: "10", name: "Industry", concepts: ["Isometric Automated Robotic Assembly Arm on Factory Conveyor Belt with Gears", "Precision Interlocking Metallic Industrial Cogwheels and Hydraulic Pressure Gauge", "Modern Clean Logistics Distribution Warehouse with Forklift and Pallets", "3D Printer Extruder Head Crafting Isometric Geometric Prototype Model", "Heavy Construction Tower Crane Lifting Steel Beam Over Blueprint Plan", "Industrial Quality Control Microscope and Circuit Board Inspection Station", "Offshore Wind Power Engineering Platform with Substation Transformer", "CNC Milling Machine Head Shaping Brushed Aluminum Aerospace Component"] },
+      { id: "11", name: "Landscapes", concepts: ["Minimalist Layered Mountain Peaks at Golden Sunrise Reflected in Calm Alpine Lake", "Scenic Pine Forest Camping Valley with Winding River and Glowing Tent", "Warm Desert Sand Dunes at Sunset with Stylized Cacti and Crescent Moon", "Tropical Island Cove with Turquoise Lagoon, Palm Trees and Sailboat", "Autumn Rolling Hills with Winding Country Road and Golden Maple Trees", "Northern Lights Aurora Borealis Ribbons Glowing Over Snowy Nordic Fjord", "Terraced Green Tea Plantation Hills Under Soft Morning Mist and Sunbeams", "Coastal Cliffside Lighthouse Overlooking Stylized Deep Blue Ocean Waves"] },
+      { id: "12", name: "Lifestyle", concepts: ["Luxury Retail Shopping Tote Bags with Wrapped Gift Box, Ribbon Bow and Tag", "Smart Fitness Watch Displaying Heart Rate Wave Alongside Yoga Mat and Water Bottle", "Minimalist Home Office Desk Setup with Laptop, Potted Succulent and Desk Lamp", "Spa Skincare Glass Serum Dropper Bottle with Gua Sha Stone and Eucalyptus Leaves", "Cozy Autumn Knit Sweater Folded Next to Ceramic Mug and Scented Candle", "Modern Bicycle with Wicker Basket Filled with Fresh Baguettes and Flowers", "Weekend Farmers Market Canvas Tote Overflowing with Organic Vegetables", "Luxury Travel Perfume Flacon on Marble Pedestal with Golden Sunbeam"] },
+      { id: "13", name: "People", concepts: ["Stylized Faceless Remote Team Collaboration Nodes Around Shared Cloud Workspace", "Minimalist Editorial Silhouette of Person Practicing Morning Yoga on Mat", "Verified Digital Profile Card with Abstract Geometric Avatar and Security Shield", "Diverse Stylized Community Hands Lifting Growing Green Sapling Together", "Abstract Geometric Mentoring Icon Showing Two Stylized Figures Sharing Lightbulb", "Minimalist Runner Silhouette Crossing Ribbon Finish Line with Dynamic Motion Trails", "Stylized Cyclist Commuting Through Green Eco Cityscape Path", "Modern Customer Support Headset Avatar with Floating Five-Star Rating Cards"] },
+      { id: "14", name: "Plants and Flowers", concepts: ["Lush Monstera Deliciosa Houseplant in Ribbed Terracotta Ceramic Pot", "Blooming Pink Sacred Lotus Flower Floating on Emerald Lily Pads", "Botanical Bouquet of Peonies, Eucalyptus Sprigs and Golden Wildflowers in Glass Vase", "Artisan Japanese Bonsai Pine Tree in Glazed Ceramic Tray with River Pebbles", "Collection of Geometric Desert Succulents and Cactus in Pastel Planters", "Golden Sunflower Head in Full Bloom with Layered Petals and Green Leaves", "Delicate Cherry Blossom Sakura Branch with Drifting Pink Petals", "Botanical Lavender Bundle Tied with Twine and Floating Essential Oil Drops"] },
+      { id: "15", name: "Culture and Religion", concepts: ["Ornate Hanging Golden Moroccan Festival Lantern with Crescent Moon and Glowing Stars", "Traditional Red and Gold Paper Festival Lanterns with Stylized Cloud Swirls", "Decorative Festive Rangoli Mandala Blossom Pattern with Glowing Clay Diya Lamp", "Elegant Japanese Torii Gate Framed by Soft Rising Sun and Sakura Petals", "Golden Celebration Gift Box with Festive Ribbons, Fireworks and Confetti", "Ornate Ceramic Tea Ceremony Set on Lacquered Tray with Bamboo Whisk", "Minimalist Stained Glass Rose Window Medallion with Radiant Geometric Symmetry", "Artisan Wooden Acoustic Oud Instrument Surrounded by Ornamental Floral Scrolls"] },
+      { id: "16", name: "Science", concepts: ["Precision Laboratory Microscope with Glass Slides, Petri Dish and Molecule Icons", "Glowing Double-Helix DNA Strand Floating Above Bubbling Erlenmeyer Chemistry Flask", "Stylized Solar System Planetary Orbit with Ringed Saturn, Rocket and Stars", "Modern Quantum Atom Orbital Core Surrounded by Glowing Electron Trails", "Medical Biotechnology Test Tube Rack with Pipette and Verified Lab Shield", "Astronomical Brass Refractor Telescope Pointed Toward Crescent Moon and Constellations", "Isometric Clean Research Laboratory Bench with Centrifuge and Monitor Graphs", "Futuristic Holographic Neural Network Brain Circuit and Data Nodes"] },
+      { id: "17", name: "Social Issues", concepts: ["Golden Balance Scales of Justice on Tiered Marble Pedestal with Law Gavel", "Community Charity Donation Box Overflowing with Hearts, Food Parcel and Care Ribbon", "Global Peace White Origami Dove Carrying Olive Branch Above Earth", "Accessibility and Inclusion Interlocking Puzzle Hearts with Warm Supportive Hands", "Education Equality Stack of Textbooks Supporting Graduation Cap and Golden Torch", "Clean Drinking Water Relief Hand Pump Filling Crystal Clear Pitcher", "Digital Privacy Padlock Shield Protecting Encrypted User Data Vault", "Community Healthcare Medical Cross Emblem Wrapped in Protective Green Leaves"] },
+      { id: "18", name: "Sports", concepts: ["Championship Golden Trophy Cup on Winner Podium with Laurel Wreath and Star", "Modern Home Gym Dumbbell Pair, Kettlebell and Stopwatch Fitness Composition", "Dynamic Soccer Ball Stripping Through Net with Geometric Motion Trail", "Professional Tennis Racket, Ball and Championship Court Emblem", "Sleek Road Racing Bicycle with Aerodynamic Helmet and Water Bottle", "Olympic First-Place Gold Winner Medal Suspended from Striped Ribbon", "Basketball Swishing Through Orange Rim with Backboard and Sparkles", "Mountain Trail Hiking Boots, Trekking Poles and Summit Flag Emblem"] },
+      { id: "19", name: "Technology", concepts: ["Isometric Cloud Computing Server Rack Protected by Glowing Cybersecurity Shield", "Sleek Modern Laptop Displaying Analytics Charts Surrounded by Floating UI Cards", "Next-Gen AI Microchip Processor on Isometric Circuit Board with Glowing Traces", "Wireless Noise-Canceling Over-Ear Headphones with Floating Soundwave Equalizer", "Isometric Smart Home IoT Hub Connecting Thermostat, Security Camera and Lighting", "4K Streaming Media Console with Play Button, Wireless Cast Waves and Speaker", "Modern Smartphone Showing Contactless Wallet Payment and Verified Lock Badge", "Autonomous Delivery Drone Carrying Sealed Package with Radar Signal Rings"] },
+      { id: "20", name: "Transport", concepts: ["Isometric Express Logistics Delivery Van with Stacked Cardboard Parcels and Route Pin", "Sleek Electric Car Plugged into Fast Charging Station with Green Battery Meter", "Modern High-Speed Bullet Train Gliding Over Elevated Viaduct Bridge", "Commercial Cargo Container Ship Sailing Across Stylized Deep Blue Ocean Waves", "Jet Airliner Ascending Above Soft Clouds with Curved Navigation Route Trail", "Urban Electric Scooter Parked Beside City Bike Lane Sign and Charging Dock", "Heavy Freight Semi-Truck Hauling Clean White Trailer Along Highway Curve", "Vintage Classic Hot Air Balloon Floating Above Layered Clouds"] },
+      { id: "21", name: "Travel", concepts: ["Hardshell Rolling Travel Suitcase with Luggage Tag, Passport, Boarding Pass and Compass", "Scenic Beach Vacation Sun Lounger, Striped Umbrella, Sunglasses and Coconut Drink", "Vintage World Globe on Brass Stand with Paper Airplane and Location Pins", "Alpine Adventure Hiking Backpack with Rolled Sleeping Mat, Map and Camera", "Tropical Cruise Yacht Anchored in Turquoise Bay with Island Palm Silhouette", "European Train Ticket, Leather Travel Journal, Compass and Vintage Postcard", "Road Trip Retro Camper Van with Surfboard on Roof Under Palm Trees", "Luxury Boutique Hotel Keycard, Luggage Bell and Five-Star Concierge Emblem"] }
     ];
 
     let categoryRotationIndex = parseInt(localStorage.getItem("as_img_cat_rot_v2") || "0", 10) % OFFICIAL_21_CATEGORIES.length;
@@ -548,34 +563,47 @@
     async function pingSingleKeyFast(apiKey, keyIndex) {
       const t0 = performance.now();
       const shortK = `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      const pingModels = ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-lite-latest"];
 
-      try {
-        const pingModel = "gemini-3.5-flash-lite";
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${pingModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const resp = await fetch(url, {
-          method: "POST",
-          signal: controller.signal,
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey
-          },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: "1" }] }],
-            generationConfig: { maxOutputTokens: 1, temperature: 0 }
-          })
-        });
-        clearTimeout(timeoutId);
-        const ms = Math.round(performance.now() - t0);
-        if (resp.ok) {
-          return { ok: true, idx: keyIndex, html: `<div class="text-emerald-400">✓ Key #${keyIndex + 1} (${shortK}): Online (${ms}ms)</div>` };
+      for (const pingModel of pingModels) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${pingModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const resp = await fetch(url, {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: "ok" }] }],
+              generationConfig: {
+                maxOutputTokens: 2,
+                temperature: 0,
+                ...(pingModel.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+              }
+            })
+          });
+          clearTimeout(timeoutId);
+          const ms = Math.round(performance.now() - t0);
+          if (resp.ok) {
+            return { ok: true, idx: keyIndex, html: `<div class="text-emerald-400">✓ Key #${keyIndex + 1} (${shortK}): Online via ${pingModel} (${ms}ms)</div>` };
+          }
+          if (resp.status === 404) continue;
+          if (resp.status === 429) {
+            return { ok: false, idx: keyIndex, html: `<div class="text-amber-400">⚠ Key #${keyIndex + 1} (${shortK}): Rate Limited (429) — try another key</div>` };
+          }
+          return { ok: false, idx: keyIndex, html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): HTTP ${resp.status}</div>` };
+        } catch (e) {
+          clearTimeout(timeoutId);
+          if (pingModel === pingModels[pingModels.length - 1]) {
+            return { ok: false, idx: keyIndex, html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): Timeout/Network Error</div>` };
+          }
         }
-        return { ok: false, idx: keyIndex, html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): HTTP ${resp.status}</div>` };
-      } catch (e) {
-        clearTimeout(timeoutId);
-        return { ok: false, idx: keyIndex, html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): Timeout/Auth Error</div>` };
       }
+      return { ok: false, idx: keyIndex, html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): No compatible model responded</div>` };
     }
 
     document.getElementById("testKeysBtn").addEventListener("click", async () => {
@@ -606,242 +634,239 @@
     const canvas = document.getElementById("stageCanvas");
     const ctx = canvas.getContext("2d");
 
+    const DEFAULT_ADOBE_STOCK_SVG_INNER = `
+      <defs>
+        <radialGradient id="softShadowGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#0f172a" stop-opacity="0.22"/>
+          <stop offset="65%" stop-color="#0f172a" stop-opacity="0.08"/>
+          <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="saucerBody" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="55%" stop-color="#e2e8f0"/>
+          <stop offset="100%" stop-color="#cbd5e1"/>
+        </linearGradient>
+        <linearGradient id="cupShell" x1="0%" y1="0%" x2="100%" y2="85%">
+          <stop offset="0%" stop-color="#1e293b"/>
+          <stop offset="55%" stop-color="#1e293b"/>
+          <stop offset="100%" stop-color="#0f172a"/>
+        </linearGradient>
+        <linearGradient id="cupAccentBand" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#f59e0b"/>
+          <stop offset="55%" stop-color="#fbbf24"/>
+          <stop offset="100%" stop-color="#d97706"/>
+        </linearGradient>
+        <radialGradient id="cremaSurface" cx="42%" cy="42%" r="58%">
+          <stop offset="0%" stop-color="#d97706"/>
+          <stop offset="60%" stop-color="#92400e"/>
+          <stop offset="100%" stop-color="#451a03"/>
+        </radialGradient>
+        <linearGradient id="steamGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+          <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.72"/>
+          <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#ec4899" stop-opacity="0.08"/>
+        </linearGradient>
+        <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ec4899"/>
+          <stop offset="100%" stop-color="#be185d"/>
+        </linearGradient>
+        <linearGradient id="beanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#92400e"/>
+          <stop offset="100%" stop-color="#451a03"/>
+        </linearGradient>
+        <clipPath id="cupClip">
+          <path d="M448,275 L732,275 C728,430 676,490 590,490 C504,490 452,430 448,275 Z"/>
+        </clipPath>
+      </defs>
+      <!-- Ambient soft decorative background halo -->
+      <circle cx="590" cy="350" r="245" fill="#f59e0b" opacity="0.08"/>
+      <circle cx="770" cy="220" r="68" fill="#ec4899" opacity="0.09"/>
+      <circle cx="385" cy="415" r="54" fill="#1e293b" opacity="0.07"/>
+      <!-- Soft Studio Contact Shadow -->
+      <ellipse cx="595" cy="524" rx="260" ry="42" fill="url(#softShadowGrad)"/>
+      <!-- Porcelain Saucer -->
+      <ellipse cx="590" cy="496" rx="236" ry="50" fill="#cbd5e1"/>
+      <ellipse cx="590" cy="486" rx="232" ry="46" fill="url(#saucerBody)"/>
+      <ellipse cx="590" cy="488" rx="146" ry="26" fill="#cbd5e1" opacity="0.65"/>
+      <ellipse cx="590" cy="486" rx="132" ry="22" fill="#e2e8f0"/>
+      <!-- Cup Handle -->
+      <path d="M726,310 C802,310 806,416 716,422" fill="none" stroke="#1e293b" stroke-width="28" stroke-linecap="round"/>
+      <path d="M728,310 C790,310 794,404 718,414" fill="none" stroke="#f59e0b" stroke-width="11" stroke-linecap="round"/>
+      <!-- Main Ceramic Cup Body -->
+      <path d="M448,275 L732,275 C728,430 676,490 590,490 C504,490 452,430 448,275 Z" fill="url(#cupShell)"/>
+      <g clip-path="url(#cupClip)">
+        <rect x="440" y="340" width="305" height="44" fill="url(#cupAccentBand)"/>
+        <rect x="440" y="340" width="305" height="6" fill="#fef3c7" opacity="0.55"/>
+        <ellipse cx="496" cy="378" rx="26" ry="96" fill="#ffffff" opacity="0.14" transform="rotate(-8 496 378)"/>
+        <ellipse cx="695" cy="390" rx="34" ry="105" fill="#020617" opacity="0.22" transform="rotate(8 695 390)"/>
+      </g>
+      <!-- Cup Rim & Crema -->
+      <ellipse cx="590" cy="275" rx="142" ry="38" fill="#f8fafc"/>
+      <ellipse cx="590" cy="277" rx="126" ry="30" fill="url(#cremaSurface)"/>
+      <!-- Latte Foam Heart -->
+      <path d="M590,290 C566,277 564,264 579,264 C586,264 590,270 590,272 C590,270 594,264 601,264 C616,264 614,277 590,290 Z" fill="#fef3c7"/>
+      <ellipse cx="545" cy="272" rx="18" ry="4" fill="#fef3c7" opacity="0.45" transform="rotate(-12 545 272)"/>
+      <!-- Smooth Rising Aromatic Steam Ribbons -->
+      <path d="M532,226 C508,196 552,162 528,128" fill="none" stroke="url(#steamGrad)" stroke-width="11" stroke-linecap="round"/>
+      <path d="M590,218 C562,182 618,144 590,104" fill="none" stroke="url(#steamGrad)" stroke-width="13" stroke-linecap="round"/>
+      <path d="M648,226 C624,196 668,162 644,128" fill="none" stroke="url(#steamGrad)" stroke-width="11" stroke-linecap="round"/>
+      <!-- Roasted Coffee Beans on Saucer -->
+      <g transform="translate(432 486) rotate(-22)">
+        <ellipse cx="0" cy="0" rx="22" ry="14" fill="url(#beanGrad)"/>
+        <path d="M-17,1 Q0,-5 17,1" fill="none" stroke="#fef3c7" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+      </g>
+      <g transform="translate(476 502) rotate(16)">
+        <ellipse cx="0" cy="0" rx="20" ry="13" fill="url(#beanGrad)"/>
+        <path d="M-15,0 Q0,-5 15,0" fill="none" stroke="#fef3c7" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+      </g>
+      <!-- Subtle Floating Quality Seal & Minimal Sparkles -->
+      <g transform="translate(768 446)">
+        <circle cx="0" cy="6" r="42" fill="#0f172a" opacity="0.14"/>
+        <circle cx="0" cy="0" r="42" fill="url(#badgeGrad)"/>
+        <circle cx="0" cy="0" r="34" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.35"/>
+        <polygon points="0,-19 5,-6 19,-6 8,2 12,16 0,8 -12,16 -8,2 -19,-6 -5,-6" fill="#ffffff"/>
+      </g>
+      <path d="M405,212 L410,224 L422,229 L410,234 L405,246 L400,234 L388,229 L400,224 Z" fill="#f59e0b" opacity="0.85"/>
+      <path d="M785,205 L789,215 L799,219 L789,223 L785,233 L781,223 L771,219 L781,215 Z" fill="#ec4899" opacity="0.8"/>
+      <circle cx="378" cy="316" r="6" fill="#f59e0b" opacity="0.7"/>
+      <circle cx="818" cy="336" r="5" fill="#1e293b" opacity="0.35"/>
+    `;
+
     const state = {
-      bgMode: "darkSlate", // 'darkSlate' | 'white' | 'softLight' | 'green'
+      bgMode: "white", // 'white' | 'softLight' | 'darkSlate' | 'green'
       primaryColor: "#1e293b",
       secondaryColor: "#f59e0b",
       accentColor: "#ec4899",
-      scale: 1.08,
+      origPrimaryColor: "#1e293b",
+      origSecondaryColor: "#f59e0b",
+      origAccentColor: "#ec4899",
+      scale: 1.0,
       posX: 0,
       posY: 0,
       rotationDeg: 0,
       flipX: 1,
       flipY: 1,
-      showStudioCard: true,
+      showStudioCard: false,
       exportW: 5120,
       exportH: 2880,
-      conceptTitleBase: "Hot Espresso Coffee Cup on Saucer with Roasted Beans Illustration",
+      currentSvgInner: DEFAULT_ADOBE_STOCK_SVG_INNER,
+      svgViewBoxW: 1200,
+      svgViewBoxH: 675,
+      conceptTitleBase: "Artisan Hot Espresso Coffee Cup on Saucer with Roasted Beans",
       baseKeywords: [
         "coffee", "espresso", "coffee cup", "cafe", "drink", "beverage", "hot drink", "cappuccino",
         "latte", "morning", "mug", "saucer", "coffee bean", "steam", "aroma", "roast", "barista",
         "restaurant", "menu", "breakfast", "break", "energy", "fresh", "organic", "cup", "icon",
-        "badge", "emblem", "illustration", "isolated", "graphic", "design", "modern", "clean",
-        "commercial", "3d", "glossy", "symbol", "shop", "bakery"
+        "emblem", "illustration", "isolated", "graphic", "design", "modern", "clean",
+        "commercial", "flat", "minimalist", "symbol", "shop", "bakery"
       ]
     };
 
-    // Built-in Meaningful Real-World Commercial Object for Category #4 (Drinks):
-    // Artisan Hot Espresso Coffee Cup on Porcelain Saucer with Latte Art, Coffee Beans, Steam & Star Seal!
-    let customObjectDrawFunction = function(ctx, W, H, palette) {
-      const u = Math.min(W, H) / 1080;
-      const strokeDark = "#0f172a";
+    let cachedSvgKey = "";
+    let cachedSvgImg = null;
+    let renderRequestCounter = 0;
 
-      // 1. Porcelain Saucer Plate Base under Cup
-      ctx.fillStyle = strokeDark;
-      ctx.beginPath();
-      ctx.ellipse(0, 175 * u, 285 * u, 62 * u, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const saucerGrad = ctx.createLinearGradient(-260 * u, 130 * u, 260 * u, 210 * u);
-      saucerGrad.addColorStop(0, "#f8fafc");
-      saucerGrad.addColorStop(0.5, "#e2e8f0");
-      saucerGrad.addColorStop(1, "#94a3b8");
-      ctx.fillStyle = saucerGrad;
-      ctx.strokeStyle = strokeDark;
-      ctx.lineWidth = 8 * u;
-      ctx.beginPath();
-      ctx.ellipse(0, 162 * u, 272 * u, 54 * u, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Saucer inner recess ring
-      ctx.fillStyle = "#cbd5e1";
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 3 * u;
-      ctx.beginPath();
-      ctx.ellipse(0, 164 * u, 155 * u, 28 * u, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // 2. Ergonomic Cup Handle (Right Side)
-      ctx.save();
-      ctx.strokeStyle = strokeDark;
-      ctx.lineWidth = 42 * u;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(175 * u, 10 * u, 72 * u, -Math.PI * 0.45, Math.PI * 0.48);
-      ctx.stroke();
-
-      ctx.strokeStyle = palette.secondary;
-      ctx.lineWidth = 24 * u;
-      ctx.beginPath();
-      ctx.arc(175 * u, 10 * u, 72 * u, -Math.PI * 0.45, Math.PI * 0.48);
-      ctx.stroke();
-      ctx.restore();
-
-      // 3. Main Coffee Cup Body
-      ctx.fillStyle = strokeDark;
-      ctx.beginPath();
-      ctx.moveTo(-188 * u, -95 * u);
-      ctx.lineTo(188 * u, -95 * u);
-      ctx.bezierCurveTo(185 * u, 110 * u, 115 * u, 172 * u, 0, 172 * u);
-      ctx.bezierCurveTo(-115 * u, 172 * u, -185 * u, 110 * u, -188 * u, -95 * u);
-      ctx.closePath();
-      ctx.fill();
-
-      const cupGrad = ctx.createLinearGradient(-180 * u, -95 * u, 180 * u, 150 * u);
-      cupGrad.addColorStop(0, palette.primary);
-      cupGrad.addColorStop(0.6, "#1e293b");
-      cupGrad.addColorStop(1, "#0f172a");
-      ctx.fillStyle = cupGrad;
-      ctx.strokeStyle = strokeDark;
-      ctx.lineWidth = 9 * u;
-      ctx.beginPath();
-      ctx.moveTo(-178 * u, -95 * u);
-      ctx.lineTo(178 * u, -95 * u);
-      ctx.bezierCurveTo(174 * u, 102 * u, 108 * u, 160 * u, 0, 160 * u);
-      ctx.bezierCurveTo(-108 * u, 160 * u, -174 * u, 102 * u, -178 * u, -95 * u);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Golden Decorative Band & Specular Gloss Clipped Inside Cup Body
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(-178 * u, -95 * u);
-      ctx.lineTo(178 * u, -95 * u);
-      ctx.bezierCurveTo(174 * u, 102 * u, 108 * u, 160 * u, 0, 160 * u);
-      ctx.bezierCurveTo(-108 * u, 160 * u, -174 * u, 102 * u, -178 * u, -95 * u);
-      ctx.closePath();
-      ctx.clip();
-
-      // Decorative Warm Sleeve Stripe
-      ctx.fillStyle = palette.secondary;
-      ctx.fillRect(-190 * u, -15 * u, 380 * u, 42 * u);
-      ctx.strokeStyle = strokeDark;
-      ctx.lineWidth = 5 * u;
-      ctx.strokeRect(-190 * u, -15 * u, 380 * u, 42 * u);
-
-      // Left Specular Glass Highlight
-      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-      ctx.beginPath();
-      ctx.ellipse(-105 * u, 10 * u, 28 * u, 115 * u, -0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // 4. Top Rim & Rich Espresso Crema Surface
-      ctx.fillStyle = "#f8fafc";
-      ctx.strokeStyle = strokeDark;
-      ctx.lineWidth = 8 * u;
-      ctx.beginPath();
-      ctx.ellipse(0, -95 * u, 178 * u, 46 * u, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      const cremaGrad = ctx.createRadialGradient(-25 * u, -98 * u, 10 * u, 0, -95 * u, 155 * u);
-      cremaGrad.addColorStop(0, "#d97706");
-      cremaGrad.addColorStop(0.65, "#92400e");
-      cremaGrad.addColorStop(1, "#451a03");
-      ctx.fillStyle = cremaGrad;
-      ctx.strokeStyle = strokeDark;
-      ctx.lineWidth = 5 * u;
-      ctx.beginPath();
-      ctx.ellipse(0, -95 * u, 156 * u, 36 * u, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Latte Foam Heart Art inside Crema
-      ctx.fillStyle = "#fef3c7";
-      ctx.beginPath();
-      ctx.moveTo(0, -83 * u);
-      ctx.bezierCurveTo(-28 * u, -96 * u, -32 * u, -112 * u, -14 * u, -112 * u);
-      ctx.bezierCurveTo(-4 * u, -112 * u, 0, -104 * u, 0, -102 * u);
-      ctx.bezierCurveTo(0, -104 * u, 4 * u, -112 * u, 14 * u, -112 * u);
-      ctx.bezierCurveTo(32 * u, -112 * u, 28 * u, -96 * u, 0, -83 * u);
-      ctx.closePath();
-      ctx.fill();
-
-      // 5. Three Crisp Rising Aromatic Steam Ribbons above Cup
-      const steamX = [-65 * u, 0, 65 * u];
-      for (let i = 0; i < 3; i++) {
-        const sx = steamX[i];
-        const syTop = (-285 - (i === 1 ? 35 : 0)) * u;
-        ctx.save();
-        ctx.strokeStyle = strokeDark;
-        ctx.lineWidth = 20 * u;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(sx, -155 * u);
-        ctx.bezierCurveTo(sx - 35 * u, -195 * u, sx + 35 * u, -240 * u, sx, syTop);
-        ctx.stroke();
-
-        ctx.strokeStyle = i === 1 ? palette.secondary : "#ffffff";
-        ctx.lineWidth = 10 * u;
-        ctx.beginPath();
-        ctx.moveTo(sx, -155 * u);
-        ctx.bezierCurveTo(sx - 35 * u, -195 * u, sx + 35 * u, -240 * u, sx, syTop);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 6. Detailed Roasted Coffee Beans on Saucer (Left Side)
-      const beans = [
-        { x: -175 * u, y: 158 * u, rot: -0.35 },
-        { x: -125 * u, y: 174 * u, rot: 0.25 }
+    function applyPaletteReplacementToSvg(svgInner) {
+      let out = svgInner || "";
+      const pairs = [
+        [state.origPrimaryColor, state.primaryColor, "__KLX_P1__"],
+        [state.origSecondaryColor, state.secondaryColor, "__KLX_P2__"],
+        [state.origAccentColor, state.accentColor, "__KLX_P3__"]
       ];
-      for (const b of beans) {
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        ctx.rotate(b.rot);
-        ctx.fillStyle = "#78350f";
-        ctx.strokeStyle = strokeDark;
-        ctx.lineWidth = 6 * u;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 28 * u, 19 * u, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+      // Two-pass token swap avoids collision if user swaps two colors
+      for (const [origHex, targetHex, token] of pairs) {
+        if (!origHex || !targetHex || origHex.toLowerCase() === targetHex.toLowerCase()) continue;
+        const safeRegex = new RegExp(origHex.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+        out = out.replace(safeRegex, token);
+      }
+      for (const [origHex, targetHex, token] of pairs) {
+        if (!origHex || !targetHex || origHex.toLowerCase() === targetHex.toLowerCase()) continue;
+        out = out.split(token).join(targetHex);
+      }
+      return out;
+    }
 
-        // Bean center crease
-        ctx.strokeStyle = strokeDark;
-        ctx.lineWidth = 4 * u;
-        ctx.beginPath();
-        ctx.moveTo(-22 * u, 0);
-        ctx.quadraticCurveTo(0, -7 * u, 22 * u, 0);
-        ctx.stroke();
-        ctx.restore();
+    function buildThemedSvgMarkup(W, H, includeBackground, includeTransform, xmpPacket) {
+      const vbW = state.svgViewBoxW || 1200;
+      const vbH = state.svgViewBoxH || 675;
+      const themedInner = applyPaletteReplacementToSvg(state.currentSvgInner);
+
+      let bgSvg = "";
+      if (includeBackground) {
+        if (state.bgMode === "white") {
+          bgSvg = `<rect width="${W}" height="${H}" fill="#FFFFFF"/>`;
+        } else if (state.bgMode === "softLight") {
+          bgSvg = `<defs><linearGradient id="klxBgGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#e2e8f0"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#klxBgGrad)"/>`;
+        } else if (state.bgMode === "green") {
+          bgSvg = `<rect width="${W}" height="${H}" fill="#00FF00"/>`;
+        } else {
+          bgSvg = `<defs><radialGradient id="klxBgGrad" cx="50%" cy="45%" r="72%"><stop offset="0%" stop-color="#172554"/><stop offset="55%" stop-color="#0b1120"/><stop offset="100%" stop-color="#050811"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#klxBgGrad)"/>`;
+        }
       }
 
-      // 7. Premium Star Quality Badge on Bottom-Right
-      const bx = 215 * u;
-      const by = 125 * u;
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.fillStyle = palette.accent;
-      ctx.strokeStyle = strokeDark;
-      ctx.lineWidth = 8 * u;
-      ctx.beginPath();
-      ctx.arc(0, 0, 56 * u, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const u = Math.min(W, H) / 1080;
+      const baseFitScale = Math.min((W * 0.92) / vbW, (H * 0.92) / vbH);
+      const sx = baseFitScale * state.scale * state.flipX;
+      const sy = baseFitScale * state.scale * state.flipY;
+      const tx = W * 0.5 + state.posX * u;
+      const ty = H * 0.5 + state.posY * u;
 
-      // 5-Pointed Star inside Badge
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      for (let p = 0; p < 10; p++) {
-        const rad = (p % 2 === 0 ? 28 : 13) * u;
-        const ang = (p * Math.PI) / 5 - Math.PI / 2;
-        const px = Math.cos(ang) * rad;
-        const py = Math.sin(ang) * rad;
-        if (p === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      const artTransform = includeTransform
+        ? `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(${state.rotationDeg}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(${(-vbW / 2).toFixed(2)} ${(-vbH / 2).toFixed(2)})`
+        : `translate(${(W / 2).toFixed(2)} ${(H / 2).toFixed(2)}) scale(${baseFitScale.toFixed(4)}) translate(${(-vbW / 2).toFixed(2)} ${(-vbH / 2).toFixed(2)})`;
+
+      const metadataBlock = xmpPacket
+        ? `<metadata>\n${xmpPacket}\n</metadata>`
+        : "";
+
+      const titleTag = xmpPacket
+        ? `<title>${xmlEscape(document.getElementById("seoTitleInput").value.trim() || state.conceptTitleBase)}</title>`
+        : "";
+
+      return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+  ${titleTag}
+  ${metadataBlock}
+  ${bgSvg}
+  <g transform="${artTransform}">
+    ${themedInner}
+  </g>
+</svg>`;
+    }
+
+    function loadSvgArtworkImage(targetW, targetH) {
+      const vbW = state.svgViewBoxW || 1200;
+      const vbH = state.svgViewBoxH || 675;
+      const themedInner = applyPaletteReplacementToSvg(state.currentSvgInner);
+      const renderW = Math.max(1200, Math.min(targetW, 5333));
+      const renderH = Math.round(renderW * (vbH / vbW));
+      const cacheKey = `${renderW}x${renderH}|${state.primaryColor}|${state.secondaryColor}|${state.accentColor}|${themedInner.length}|${themedInner.slice(0, 80)}`;
+
+      if (cachedSvgImg && cachedSvgKey === cacheKey) {
+        return Promise.resolve(cachedSvgImg);
       }
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    };
+
+      const standaloneSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="${renderW}" height="${renderH}">${themedInner}</svg>`;
+      return new Promise((resolve, reject) => {
+        const blob = new Blob([standaloneSvg], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          cachedSvgKey = cacheKey;
+          cachedSvgImg = img;
+          resolve(img);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("SVG vector rasterization failed"));
+        };
+        img.src = url;
+      });
+    }
 
     /********************************************************************
-     * 4. STUDIO PEDESTAL CARD & FULL SCENE RENDERER
+     * 4. STUDIO PEDESTAL CARD & FULL SCENE RENDERER (NATIVE SVG TO 16MP)
      ********************************************************************/
     function drawStudioPedestalCard(targetCtx, u, palette) {
       targetCtx.save();
@@ -851,69 +876,30 @@
       const px = -plateW / 2;
       const py = -plateH / 2;
 
-      // 3D Base Rim
       targetCtx.fillStyle = strokeDark;
       targetCtx.beginPath();
-      targetCtx.roundRect(px - 8 * u, py - 8 * u, plateW + 16 * u, plateH + 22 * u, 68 * u);
+      targetCtx.roundRect(px - 6 * u, py - 6 * u, plateW + 12 * u, plateH + 18 * u, 56 * u);
       targetCtx.fill();
 
-      // Rich Dark Studio Card Gradient
       const bgGrad = targetCtx.createLinearGradient(px, py, px + plateW, py + plateH);
       bgGrad.addColorStop(0, "#131c31");
       bgGrad.addColorStop(0.5, "#0f172a");
       bgGrad.addColorStop(1, "#090d16");
       targetCtx.fillStyle = bgGrad;
       targetCtx.beginPath();
-      targetCtx.roundRect(px, py, plateW, plateH, 60 * u);
+      targetCtx.roundRect(px, py, plateW, plateH, 50 * u);
       targetCtx.fill();
 
-      // Clipped Inner Glassmorphic Frame & Soft Radial Spotlight
-      targetCtx.save();
-      targetCtx.beginPath();
-      targetCtx.roundRect(px, py, plateW, plateH, 60 * u);
-      targetCtx.clip();
-
-      const spot = targetCtx.createRadialGradient(0, -40 * u, 10 * u, 0, 0, 420 * u);
-      spot.addColorStop(0, "rgba(255,255,255,0.10)");
-      spot.addColorStop(1, "rgba(255,255,255,0)");
-      targetCtx.fillStyle = spot;
-      targetCtx.fillRect(px, py, plateW, plateH);
-
-      targetCtx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-      targetCtx.lineWidth = 3 * u;
-      targetCtx.beginPath();
-      targetCtx.roundRect(px + 26 * u, py + 26 * u, plateW - 52 * u, plateH - 52 * u, 44 * u);
-      targetCtx.stroke();
-      targetCtx.restore();
-
-      // Crisp Accent Border
       targetCtx.strokeStyle = palette.secondary;
-      targetCtx.lineWidth = 4.5 * u;
+      targetCtx.lineWidth = 3.5 * u;
       targetCtx.beginPath();
-      targetCtx.roundRect(px + 4 * u, py + 4 * u, plateW - 8 * u, plateH - 8 * u, 56 * u);
+      targetCtx.roundRect(px + 4 * u, py + 4 * u, plateW - 8 * u, plateH - 8 * u, 46 * u);
       targetCtx.stroke();
-
-      // Decorative Corner Sparkle Stars inside Studio Card
-      const corners = [
-        { x: -335 * u, y: -225 * u, r: 12 * u },
-        { x:  335 * u, y: -225 * u, r: 10 * u },
-        { x: -335 * u, y:  225 * u, r: 10 * u }
-      ];
-      for (let i = 0; i < corners.length; i++) {
-        const c = corners[i];
-        targetCtx.fillStyle = i % 2 === 0 ? palette.secondary : palette.accent;
-        targetCtx.strokeStyle = strokeDark;
-        targetCtx.lineWidth = 4 * u;
-        targetCtx.beginPath();
-        targetCtx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-        targetCtx.fill();
-        targetCtx.stroke();
-      }
-
       targetCtx.restore();
     }
 
-    function renderFullVectorScene(targetCtx, W, H) {
+    async function renderFullVectorSceneAsync(targetCtx, W, H) {
+      const svgImg = await loadSvgArtworkImage(W, H);
       targetCtx.save();
       targetCtx.imageSmoothingEnabled = true;
       targetCtx.imageSmoothingQuality = "high";
@@ -934,7 +920,6 @@
         targetCtx.fillStyle = "#00FF00";
         targetCtx.fillRect(0, 0, W, H);
       } else {
-        // Default Dark Studio Slate with subtle radial spotlight
         const g = targetCtx.createRadialGradient(W * 0.5, H * 0.45, W * 0.05, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
         g.addColorStop(0, "#172554");
         g.addColorStop(0.55, "#0b1120");
@@ -957,16 +942,16 @@
         accent: state.accentColor
       };
 
-      // Optional 3D Studio Pedestal Card behind Object
       if (state.showStudioCard) {
         drawStudioPedestalCard(targetCtx, u, palette);
       }
 
-      try {
-        customObjectDrawFunction(targetCtx, W, H, palette);
-      } catch (err) {
-        console.error("Object Draw Error:", err);
-      }
+      const vbW = state.svgViewBoxW || 1200;
+      const vbH = state.svgViewBoxH || 675;
+      const fitScale = Math.min((W * 0.92) / vbW, (H * 0.92) / vbH);
+      const drawW = vbW * fitScale;
+      const drawH = vbH * fitScale;
+      targetCtx.drawImage(svgImg, -drawW / 2, -drawH / 2, drawW, drawH);
 
       targetCtx.restore();
       targetCtx.restore();
@@ -984,7 +969,12 @@
         canvas.width = 1920;
         canvas.height = 1080;
       }
-      renderFullVectorScene(ctx, canvas.width, canvas.height);
+      const reqId = ++renderRequestCounter;
+      renderFullVectorSceneAsync(ctx, canvas.width, canvas.height).catch(err => {
+        if (reqId === renderRequestCounter) {
+          console.error("Preview Render Error:", err);
+        }
+      });
     }
 
     /********************************************************************
@@ -1091,17 +1081,17 @@
       state.posX = 0;
       state.posY = 0;
       state.rotationDeg = 0;
-      state.scale = 1.08;
+      state.scale = 1.0;
       state.flipX = 1;
       state.flipY = 1;
       document.getElementById("posXSlider").value = 0;
       document.getElementById("posYSlider").value = 0;
       document.getElementById("rotSlider").value = 0;
-      document.getElementById("scaleSlider").value = 108;
+      document.getElementById("scaleSlider").value = 100;
       document.getElementById("posXVal").textContent = "0px";
       document.getElementById("posYVal").textContent = "0px";
       document.getElementById("rotVal").textContent = "0°";
-      document.getElementById("scaleVal").textContent = "108%";
+      document.getElementById("scaleVal").textContent = "100%";
       refreshPreviewCanvas();
     });
 
@@ -1150,74 +1140,114 @@
     });
 
     /********************************************************************
-     * 7. BOX 1: AI MEANINGFUL VECTOR OBJECT GENERATOR WITH LIVE %
+     * 7. BOX 1: ADOBE STOCK COMMERCIAL VECTOR SVG GENERATOR (FAST + PRO)
      ********************************************************************/
+    const ART_STYLES = [
+      "Modern Commercial Flat-3D Vector (clean lineless shaded vector planes with smooth linear gradients, subtle rim highlights and soft contact shadow)",
+      "Isometric Commercial Scene Vector (crisp 30-degree isometric geometry, layered architectural depth, rich directional gradient faces and clean highlights)",
+      "Clean Editorial Illustrator Vector (Adobe Illustrator bestseller editorial style, expressive smooth cubic Bezier curves, harmonious 3-color palette and refined depth)",
+      "Minimal Luxury Gradient Vector (sleek studio-lit commercial illustration, velvety multi-stop gradients, balanced negative space and delicate sparkle accents)"
+    ];
+    let styleRotationIndex = 0;
+
     function extractJsonFromText(rawText) {
       if (!rawText || !rawText.trim()) throw new Error("Empty model output");
       const cleaned = rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
       const firstBrace = cleaned.indexOf("{");
       const lastBrace = cleaned.lastIndexOf("}");
       if (firstBrace === -1 || lastBrace === -1) {
-        throw new Error("No JSON object found in output");
+        throw new Error("No JSON object found in model response");
       }
       return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
     }
 
-    // Allows AI code written either with (ctx, W, H, palette) OR (ctx, W, H, t, duration, palette, Easing) to execute cleanly!
-    function validateAndCompileObjectCode(rawCode) {
-      const EasingStub = {
-        clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
-        easeOutBack: () => 1.0,
-        easeInBack: () => 1.0,
-        easeInOutCubic: () => 1.0
-      };
-      const wrappedBody = `
-        ctx.save();
-        try {
-          const t = 0.5;
-          const duration = 8;
-          const Easing = {
-            clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
-            easeOutBack: () => 1.0,
-            easeInBack: () => 1.0,
-            easeInOutCubic: () => 1.0
-          };
-          ${rawCode}
-        } finally {
-          ctx.restore();
+    function sanitizeAndValidateVectorSvg(rawSvg) {
+      if (!rawSvg || typeof rawSvg !== "string") {
+        throw new Error("Model returned empty SVG markup");
+      }
+      let cleaned = rawSvg
+        .replace(/```svg|```xml|```/gi, "")
+        .replace(/<script[\s\S]*?<\/script>/gi, "")
+        .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+        .replace(/<text[\s\S]*?<\/text>/gi, "")
+        .replace(/<tspan[\s\S]*?<\/tspan>/gi, "")
+        .replace(/<image[^>]*\/?>(?:<\/image>)?/gi, "")
+        .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, "")
+        .replace(/javascript:/gi, "")
+        .trim();
+
+      let vbW = 1200;
+      let vbH = 675;
+      let inner = cleaned;
+
+      const svgOpenMatch = cleaned.match(/<svg[^>]*>/i);
+      if (svgOpenMatch) {
+        const vbMatch = svgOpenMatch[0].match(/viewBox\s*=\s*["']([^"']+)["']/i);
+        if (vbMatch) {
+          const nums = vbMatch[1].trim().split(/[\s,]+/).map(Number);
+          if (nums.length === 4 && nums[2] > 0 && nums[3] > 0) {
+            vbW = nums[2];
+            vbH = nums[3];
+          }
         }
-      `;
-      const fn = new Function("ctx", "W", "H", "palette", wrappedBody);
-      const testCanvas = document.createElement("canvas");
-      testCanvas.width = 640;
-      testCanvas.height = 360;
-      const testCtx = testCanvas.getContext("2d");
-      testCtx.save();
-      testCtx.translate(320, 180);
-      fn(testCtx, 640, 360, { primary: "#1e293b", secondary: "#f59e0b", accent: "#ec4899" });
-      testCtx.restore();
-      return fn;
+        inner = cleaned
+          .replace(/^[\s\S]*?<svg[^>]*>/i, "")
+          .replace(/<\/svg>[\s\S]*$/i, "")
+          .trim();
+      }
+
+      // Remove any accidental full-bleed background rect so studio background modes work cleanly
+      inner = inner.replace(
+        /<rect\b[^>]*width\s*=\s*["'](100%|1200|1920)["'][^>]*height\s*=\s*["'](100%|675|1080)["'][^>]*\/?>(?:<\/rect>)?/gi,
+        ""
+      );
+
+      // Parse with browser XML/SVG parser to guarantee 100% valid vector markup
+      const testSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}">${inner}</svg>`;
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(testSvg, "image/svg+xml");
+      if (doc.querySelector("parsererror")) {
+        throw new Error("Invalid SVG XML syntax — retrying cleanly");
+      }
+
+      const shapeCount = doc.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, line").length;
+      if (shapeCount < 14) {
+        throw new Error(`Too simple (${shapeCount} shapes) — need commercial Adobe Stock detail`);
+      }
+
+      return { inner, vbW, vbH, shapeCount };
+    }
+
+    function pickFreshConceptSeed(catObj) {
+      const list = Array.isArray(catObj.concepts) && catObj.concepts.length > 0 ? catObj.concepts : [catObj.name];
+      const usedLower = usedImageTopics.map(t => t.toLowerCase());
+      const freshPool = list.filter(idea => {
+        const keyWords = idea.toLowerCase().split(/\s+/).filter(w => w.length > 4).slice(0, 3);
+        return !usedLower.some(u => keyWords.every(kw => u.includes(kw)));
+      });
+      const pool = freshPool.length > 0 ? freshPool : list;
+      return pool[Math.floor(Math.random() * pool.length)];
     }
 
     async function callGeminiStreamingWithPct(promptText, onProgress) {
       const keys = getApiKeysArray();
       if (keys.length === 0) {
-        throw new Error("বাম পাশের ১ নম্বর বক্সে আপনার Gemini API Key (AQ. বা AIza) পেস্ট করে Save করুন!");
+        throw new Error("বাম পাশের ১ নম্বর বক্সে আপনার Gemini API Key (AIza...) পেস্ট করে Save Keys করুন!");
       }
 
       const selectedVal = modelSelect.value;
       let modelCandidates = [];
-      if (selectedVal === "AUTO_35_36") {
+      if (selectedVal === "AUTO_FAST_PRO") {
         modelCandidates = [
-          "gemini-3.5-flash-lite",
-          "gemini-3.6-flash",
-          "gemini-flash-lite-latest",
-          "gemini-2.5-flash"
+          "gemini-2.5-flash",
+          "gemini-2.5-flash-lite",
+          "gemini-flash-latest",
+          "gemini-flash-lite-latest"
         ];
       } else if (selectedVal === "CUSTOM") {
-        modelCandidates = [customModelInput.value.trim() || "gemini-3.5-flash-lite"];
+        modelCandidates = [customModelInput.value.trim() || "gemini-2.5-flash"];
       } else {
-        modelCandidates = [selectedVal, "gemini-3.5-flash-lite", "gemini-3.6-flash"];
+        modelCandidates = [selectedVal, "gemini-2.5-flash", "gemini-2.5-flash-lite"];
       }
 
       let lastError = null;
@@ -1229,31 +1259,46 @@
         updateKeyBadges();
 
         for (const modelName of modelCandidates) {
+          const controller = new AbortController();
+          const hardTimeoutId = setTimeout(() => controller.abort(new Error("Request timeout (28s)")), 28000);
+          let firstByteTimer = setTimeout(() => controller.abort(new Error("Model stall timeout (12s)")), 12000);
+
           try {
             onProgress(12, `Connecting to ${modelName} (Key #${keyIdx + 1})...`, 0);
 
             const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+            const genConfig = {
+              temperature: 0.72,
+              maxOutputTokens: 6144,
+              responseMimeType: "application/json"
+            };
+            // Disable slow silent thinking tokens on 2.5 Flash models for fast 6-12s generation
+            if (modelName.startsWith("gemini-2.5")) {
+              genConfig.thinkingConfig = { thinkingBudget: 0 };
+            }
+
             const resp = await fetch(streamUrl, {
               method: "POST",
+              signal: controller.signal,
               headers: {
                 "Content-Type": "application/json",
                 "x-goog-api-key": apiKey
               },
               body: JSON.stringify({
                 contents: [{ parts: [{ text: promptText }] }],
-                generationConfig: {
-                  temperature: 0.75,
-                  maxOutputTokens: 8192
-                }
+                generationConfig: genConfig
               })
             });
+
+            clearTimeout(firstByteTimer);
+            firstByteTimer = null;
 
             if (!resp.ok) {
               const errText = await resp.text();
               if (resp.status === 401 || resp.status === 403) {
-                throw new Error(`AUTH_ERROR_${resp.status}: ${errText.slice(0, 90)}`);
+                throw new Error(`AUTH_ERROR_${resp.status}: Invalid or restricted API key`);
               }
-              throw new Error(`HTTP_${resp.status} on ${modelName}`);
+              throw new Error(`HTTP_${resp.status} on ${modelName}: ${errText.slice(0, 80)}`);
             }
 
             const reader = resp.body.getReader();
@@ -1277,42 +1322,53 @@
                     const chunkObj = JSON.parse(jsonStr);
                     const chunkText = chunkObj?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
                     accumulatedText += chunkText;
-                    const approxLines = accumulatedText.split(/;|\\n|\n/).length;
-                    const pct = Math.min(95, Math.round(16 + (accumulatedText.length / 3800) * 79));
-                    onProgress(pct, `Drawing Recognizable 3D Vector Object (${modelName})...`, approxLines);
+                    const approxShapes = (accumulatedText.match(/<(path|rect|circle|ellipse|polygon|polyline)/gi) || []).length;
+                    const pct = Math.min(94, Math.round(18 + (accumulatedText.length / 4200) * 76));
+                    onProgress(pct, `Crafting Commercial Vector SVG (${modelName})...`, approxShapes);
                   } catch (_) {}
                 }
               }
             }
 
+            clearTimeout(hardTimeoutId);
+
             if (!accumulatedText.trim()) {
               throw new Error(`Empty output from ${modelName}, switching model...`);
             }
 
-            onProgress(98, "Compiling & Validating 16MP Vector Object...", accumulatedText.split(/;|\\n|\n/).length);
-            return extractJsonFromText(accumulatedText);
+            onProgress(96, "Validating Adobe Stock Vector SVG & Quality...", 0);
+            const parsed = extractJsonFromText(accumulatedText);
+            const validatedSvg = sanitizeAndValidateVectorSvg(parsed.svgMarkup);
+            return { parsed, validatedSvg, modelName };
           } catch (err) {
+            clearTimeout(hardTimeoutId);
+            if (firstByteTimer) clearTimeout(firstByteTimer);
             console.warn(`[Key #${keyIdx + 1} | ${modelName}] failed:`, err.message);
             lastError = err;
             if (String(err.message).startsWith("AUTH_ERROR_")) break;
           }
         }
       }
-      throw lastError || new Error("সবগুলো API Key এবং মডেলে চেষ্টা ব্যর্থ হয়েছে।");
+      throw lastError || new Error("সবগুলো API Key এবং মডেলে চেষ্টা ব্যর্থ হয়েছে। নতুন ফ্রি API Key দিয়ে চেষ্টা করুন।");
     }
 
     document.getElementById("autoGenerateBtn").addEventListener("click", async () => {
       const btn = document.getElementById("autoGenerateBtn");
       const progBox = document.getElementById("aiProgressBox");
+      const errorBox = document.getElementById("aiErrorBox");
       const stepText = document.getElementById("aiStepText");
       const pctBadge = document.getElementById("aiPctBadge");
       const progBar = document.getElementById("aiProgressBar");
       const codeSizeText = document.getElementById("aiCodeSizeText");
       const statusBadge = document.getElementById("genStatusBadge");
 
+      errorBox.classList.add("hidden");
+      errorBox.textContent = "";
+
       const manualTopic = document.getElementById("manualTopicInput").value.trim();
       const modeVal = document.getElementById("genCategoryModeSelect").value;
-      const bannedList = usedImageTopics.slice(-35).join("; ");
+      const artStyleChoice = document.getElementById("artStyleSelect").value;
+      const bannedList = usedImageTopics.slice(-40).join("; ");
 
       let targetCatObj;
       if (modeVal === "AUTO_ROTATE_21") {
@@ -1324,6 +1380,11 @@
         const [cid] = modeVal.split("|");
         targetCatObj = OFFICIAL_21_CATEGORIES.find(c => c.id === cid) || OFFICIAL_21_CATEGORIES[3];
       }
+
+      const freshConceptSeed = manualTopic || pickFreshConceptSeed(targetCatObj);
+      const chosenArtStyle = artStyleChoice === "AUTO_STYLE"
+        ? ART_STYLES[(styleRotationIndex++) % ART_STYLES.length]
+        : artStyleChoice;
 
       const exactCategoryValue = `${targetCatObj.id}|${targetCatObj.name}`;
 
@@ -1337,80 +1398,96 @@
         document.getElementById("aiTimerText").textContent = `Elapsed: ${elapsed}s`;
       }, 200);
 
-      function updateGenUI(pct, msg, linesCount) {
+      function updateGenUI(pct, msg, shapeCount) {
         pctBadge.textContent = `${pct}%`;
         statusBadge.textContent = `${pct}%`;
         progBar.style.width = `${pct}%`;
         stepText.textContent = msg;
-        if (linesCount > 0) {
-          codeSizeText.textContent = `Vector Ops: ~${linesCount}`;
+        if (shapeCount > 0) {
+          codeSizeText.textContent = `Vector Shapes: ${shapeCount}`;
         }
       }
 
-      updateGenUI(6, `Selecting recognizable subject for #${targetCatObj.id} ${targetCatObj.name}...`, 0);
+      updateGenUI(8, `Preparing fresh Adobe Stock concept (#${targetCatObj.id} ${targetCatObj.name})...`, 0);
 
-      // EXACT SAME HIGH-CONTRAST 3D VECTOR OBJECT STYLE AS THE VIDEO TOOL!
-      const systemPrompt = `You are a Senior Commercial Vector Illustrator for Adobe Stock.
-Draw a 100% RECOGNIZABLE, MEANINGFUL, TANGIBLE REAL-WORLD 3D-STYLED VECTOR OBJECT for:
-OFFICIAL ADOBE STOCK CATEGORY #${targetCatObj.id}: "${targetCatObj.name}"
-Proven high-selling recognizable subjects for this category: ${targetCatObj.ideas}
+      const systemPrompt = `You are a Top-Selling Commercial Vector Illustrator for Adobe Stock.
+Create a clean, balanced, buyer-ready standalone SVG vector illustration ready for direct Adobe Stock Contributor submission.
 
-RECENTLY USED TOPICS TO AVOID (DO NOT REPEAT):
+TARGET OFFICIAL ADOBE STOCK CATEGORY: #${targetCatObj.id} "${targetCatObj.name}"
+FRESH CONCEPT TO ILLUSTRATE: "${freshConceptSeed}"
+VISUAL ART STYLE: ${chosenArtStyle}
+
+ALREADY USED TOPICS (DO NOT REPEAT ANY OF THESE):
 [${bannedList}]
 
-USER MANUAL TOPIC OVERRIDE (if empty, pick a recognizable real-world object from "${targetCatObj.name}"): "${manualTopic}"
+ADOBE STOCK COMMERCIAL QUALITY RULES (CRITICAL):
+1. RECOGNIZABLE, POLISHED COMMERCIAL SUBJECT:
+   - Draw the exact concept "${freshConceptSeed}" clearly and recognizably with professional Adobe Illustrator proportions and clean cubic Bezier curves (<path d="M... C...">).
+   - Compose the hero subject centered around (600, 340) inside viewBox="0 0 1200 675", occupying ~58%–72% of canvas height with clean balanced whitespace on all sides.
+2. STUDIO-GRADE VECTOR SHADING (NO CRUDE CARTOON OUTLINES!):
+   - NEVER use thick heavy black cartoon outlines (no 6px–10px black borders). Use refined lineless shaded vector planes, layered depth forms, and soft inner highlights.
+   - Define 4 to 7 rich <linearGradient> and <radialGradient> fills inside <defs> for authentic light-to-shadow 3D volume and studio polish.
+   - Ground the illustration with a soft translucent contact shadow ellipse at the base (fill-opacity="0.14").
+   - Add 2–3 complementary storytelling props + 3–5 subtle minimal ambient accents (soft pastel circles or delicate 4-point sparkles) for agency-grade visual balance.
+3. FAST & RELIABLE COMPLEXITY SWEET SPOT:
+   - Build the artwork using 35 to 68 clean, purposeful SVG vector primitives (<path>, <ellipse>, <rect>, <circle>, <polygon>). Not too bare, not bloated.
+   - Transparent background ONLY (do NOT draw a full-canvas background <rect>).
+4. LIVE COLOR PALETTE HARMONY:
+   - Choose a cohesive, modern Adobe Stock 3-color palette: "primaryColor", "secondaryColor", "accentColor" (6-digit hex codes) and USE those exact 3 hex codes prominently in your <defs> gradients/fills.
+5. 100% ADOBE STOCK LEGAL & TECHNICAL COMPLIANCE:
+   - ZERO <text>, ZERO <tspan>, ZERO letters or numbers anywhere in the SVG.
+   - ZERO brand logos, trademarks, watermarks, or realistic human faces.
+   - ZERO <image>, <script>, or external URLs.
 
-CRITICAL VISUAL RULES — NO MEANINGLESS ABSTRACT ART!
-1. NEVER DRAW MEANINGLESS ABSTRACT BLOBS, PRISMS, OR RANDOM FLOATING CUBES! A human buyer looking at your illustration for 1 second MUST immediately recognize the real-world object (e.g. a realistic-proportioned coffee cup on a saucer, a delivery truck with wheels and parcel box, a POS payment machine with printed receipt, a gaming controller with buttons, a microscope, a house with solar roof, a burger, a trophy cup, a suitcase).
-2. USE BOLD, CRISP VECTOR OUTLINES & 3D GLOSSY SHADING (100+ statements):
-   - Every part of the object MUST have a bold dark outer vector stroke: strokeStyle = "#0f172a"; lineWidth = 7 * u;
-   - Fill shapes with rich linearGradient / radialGradient using palette.primary, palette.secondary, palette.accent, white (#f8fafc), and slate (#1e293b).
-   - Add clipped inner specular glass highlights (rgba(255,255,255,0.16) inside ctx.save(); ctx.clip(); ... ctx.restore();).
-   - Include a secondary companion badge (such as a golden 5-star seal, a verified checkmark circle, or a heart/lightning emblem) + 4 to 6 crisp star/circle accents around the object.
-3. 100% TRADEMARK & TEXT SAFE:
-   - NEVER draw brand logos (no Mastercard overlapping circles, Apple, YouTube, Visa).
-   - NEVER call ctx.fillText() or ctx.strokeText(). Use rounded geometric pill bars for receipt/screen lines.
-   - NEVER draw realistic human faces.
-4. Function signature: (ctx, W, H, palette)
-   - Origin (0,0) is ALREADY at the center of the canvas!
-   - Define: const u = Math.min(W, H) / 1080;
-   - Fit the main object nicely within a 550*u by 480*u area around (0,0).
-   - Always balance every ctx.save() with ctx.restore().
-
-Return ONLY a valid raw JSON object (no markdown fences) matching this exact schema:
+Return ONLY valid raw JSON matching this schema:
 {
-  "topicName": "Clear recognizable object name (e.g. Gourmet Burger and Fries Meal Icon)",
-  "primaryColor": "#1e293b",
+  "topicName": "Clear commercial English subject name (different from banned list)",
+  "primaryColor": "#1e3a8a",
   "secondaryColor": "#f59e0b",
-  "accentColor": "#ec4899",
+  "accentColor": "#10b981",
   "categoryValue": "${exactCategoryValue}",
-  "titleBase": "Clear buyer-focused English title describing the object (42 to 55 chars, NO words like AI, SVG, 8K, Abstract, Prism)",
-  "keywords": ["45", "relevant", "lowercase", "english", "keywords"],
-  "drawCode": "const u = Math.min(W, H) / 1080; const strokeDark = '#0f172a'; ... [DETAILED RECOGNIZABLE VECTOR OBJECT CODE] ..."
+  "titleBase": "Buyer-focused Adobe Stock English title (42 to 58 chars, NO words: AI, SVG, 8K, 4K, Generated, Vector)",
+  "keywords": ["46", "relevant", "single-or-two-word", "lowercase", "commercial", "adobe", "stock", "keywords"],
+  "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 675'><defs>...</defs>...</svg>"
 }`;
 
       try {
-        const result = await callGeminiStreamingWithPct(systemPrompt, updateGenUI);
+        const { parsed, validatedSvg, modelName } = await callGeminiStreamingWithPct(systemPrompt, updateGenUI);
 
-        const validatedFn = validateAndCompileObjectCode(result.drawCode);
-        customObjectDrawFunction = validatedFn;
+        state.currentSvgInner = validatedSvg.inner;
+        state.svgViewBoxW = validatedSvg.vbW;
+        state.svgViewBoxH = validatedSvg.vbH;
+        cachedSvgKey = "";
+        cachedSvgImg = null;
 
-        const stmtCount = result.drawCode.split(/;|\n/).filter(s => s.trim().length > 3).length;
-        document.getElementById("codeLinesBadge").textContent = `${stmtCount} Vector Ops ✓`;
+        document.getElementById("codeLinesBadge").textContent = `${validatedSvg.shapeCount} Vector Shapes · ${modelName} ✓`;
 
-        state.conceptTitleBase = (result.titleBase || result.topicName || "Commercial 3D Vector Object").trim();
-        state.baseKeywords = Array.isArray(result.keywords) ? result.keywords : state.baseKeywords;
+        state.conceptTitleBase = (parsed.titleBase || parsed.topicName || freshConceptSeed).trim();
+        state.baseKeywords = Array.isArray(parsed.keywords) && parsed.keywords.length >= 10 ? parsed.keywords : state.baseKeywords;
 
-        if (result.primaryColor) { state.primaryColor = result.primaryColor; document.getElementById("colPrimary").value = result.primaryColor; }
-        if (result.secondaryColor) { state.secondaryColor = result.secondaryColor; document.getElementById("colSecondary").value = result.secondaryColor; }
-        if (result.accentColor) { state.accentColor = result.accentColor; document.getElementById("colAccent").value = result.accentColor; }
+        if (parsed.primaryColor && /^#[0-9a-f]{6}$/i.test(parsed.primaryColor)) {
+          state.primaryColor = parsed.primaryColor;
+          state.origPrimaryColor = parsed.primaryColor;
+          document.getElementById("colPrimary").value = parsed.primaryColor;
+        }
+        if (parsed.secondaryColor && /^#[0-9a-f]{6}$/i.test(parsed.secondaryColor)) {
+          state.secondaryColor = parsed.secondaryColor;
+          state.origSecondaryColor = parsed.secondaryColor;
+          document.getElementById("colSecondary").value = parsed.secondaryColor;
+        }
+        if (parsed.accentColor && /^#[0-9a-f]{6}$/i.test(parsed.accentColor)) {
+          state.accentColor = parsed.accentColor;
+          state.origAccentColor = parsed.accentColor;
+          document.getElementById("colAccent").value = parsed.accentColor;
+        }
 
         document.getElementById("categorySelect").value = exactCategoryValue;
         document.getElementById("activeCategoryPill").textContent = `Category #${targetCatObj.id}: ${targetCatObj.name}`;
-        document.getElementById("activeConceptName").textContent = result.topicName || state.conceptTitleBase;
+        document.getElementById("activeConceptName").textContent = parsed.topicName || state.conceptTitleBase;
 
-        if (result.topicName && !usedImageTopics.includes(result.topicName)) {
-          usedImageTopics.push(result.topicName);
+        const recordedTopic = (parsed.topicName || freshConceptSeed).trim();
+        if (recordedTopic && !usedImageTopics.includes(recordedTopic)) {
+          usedImageTopics.push(recordedTopic);
           localStorage.setItem("as_used_img_topics_v2", JSON.stringify(usedImageTopics));
           renderUsedTopicsList();
         }
@@ -1418,15 +1495,16 @@ Return ONLY a valid raw JSON object (no markdown fences) matching this exact sch
         document.getElementById("manualTopicInput").value = "";
         syncSeoMetadata();
         refreshPreviewCanvas();
-        updateGenUI(100, "100% Complete — Vector Object Ready!", stmtCount);
+        updateGenUI(100, "100% Complete — Adobe Stock Vector Ready!", validatedSvg.shapeCount);
         statusBadge.textContent = "100% Ready ✓";
       } catch (err) {
-        alert("AI Image Generation Error: " + err.message);
-        statusBadge.textContent = "Error";
+        errorBox.textContent = `Generation Error: ${err.message}`;
+        errorBox.classList.remove("hidden");
+        statusBadge.textContent = "Retry";
       } finally {
         clearInterval(timerId);
         btn.disabled = false;
-        setTimeout(() => progBox.classList.add("hidden"), 1200);
+        setTimeout(() => progBox.classList.add("hidden"), 1300);
       }
     });
 
@@ -1646,9 +1724,9 @@ ${kwItems}
         offCanvas.height = H;
         const offCtx = offCanvas.getContext("2d", { alpha: false });
 
-        setProg(45, `Rendering Vector Object at ${W}×${H}...`);
+        setProg(45, `Rasterizing Native Vector Artwork at ${W}×${H}...`);
         await new Promise(r => setTimeout(r, 30));
-        renderFullVectorScene(offCtx, W, H);
+        await renderFullVectorSceneAsync(offCtx, W, H);
 
         setProg(70, "Applying Anti-Banding Micro-Dither Pass...");
         await new Promise(r => setTimeout(r, 30));
@@ -1678,11 +1756,10 @@ ${kwItems}
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 15000);
       } catch (err) {
-        alert("Export Error: " + err.message);
-        setProg(0, "Export Failed");
+        setProg(0, `Export Error: ${err.message}`);
       } finally {
         btn.disabled = false;
-        setTimeout(() => hud.classList.add("hidden"), 1800);
+        setTimeout(() => hud.classList.add("hidden"), 2200);
       }
     });
 
@@ -1697,17 +1774,8 @@ ${kwItems}
       const [categoryId, categoryName] = document.getElementById("categorySelect").value.split("|");
 
       const xmpPacket = buildAdobeXmpPacket(title, keywordsArray, categoryName, categoryId);
-      const dataUrl = canvas.toDataURL("image/png");
-
-      const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-  <title>${xmlEscape(title)}</title>
-  <desc>${xmlEscape(title)} — Category: ${xmlEscape(categoryName)} (#${xmlEscape(categoryId)})</desc>
-  <metadata>
-${xmpPacket}
-  </metadata>
-  <image width="${W}" height="${H}" xlink:href="${dataUrl}" />
-</svg>`;
+      // 100% TRUE SCALABLE NATIVE VECTOR SVG (ZERO embedded raster PNG!)
+      const svgContent = buildThemedSvgMarkup(W, H, true, true, xmpPacket);
 
       const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
