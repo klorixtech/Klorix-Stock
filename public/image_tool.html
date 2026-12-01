@@ -164,16 +164,24 @@
           </select>
         </div>
 
-        <!-- Optional Manual Topic Input -->
+        <!-- Optional Manual Topic Input + Quick Examples -->
         <div>
-          <label class="text-[11px] text-slate-300 font-medium">Manual Topic (ঐচ্ছিক):</label>
-          <input id="manualTopicInput" type="text" placeholder="যেমন: Organic Matcha Latte Cup / EV Fast Charger / Smart Home..."
+          <label class="text-[11px] text-slate-300 font-medium">Manual Topic (খালি রাখলে AI নিজেই বেস্ট-সেলিং টপিক ঠিক করবে):</label>
+          <input id="manualTopicInput" type="text" placeholder="যেমন: Colorful Bird, Cute Robot, Water Bottle, Potted Plant..."
             class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500" />
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <button type="button" data-quick-topic="Colorful Tropical Bird Perched on Leafy Branch" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🐦 Bird</button>
+            <button type="button" data-quick-topic="Friendly Cute Modern White and Blue Standing Robot" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🤖 Robot</button>
+            <button type="button" data-quick-topic="Reusable Insulated Stainless Steel Water Bottle with Water Drops" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🧴 Water Bottle</button>
+            <button type="button" data-quick-topic="Lush Potted Monstera Plant in Ceramic Planter" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🪴 Plant</button>
+            <button type="button" data-quick-topic="Stylized Person Meditating in Peaceful Lotus Yoga Pose" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🧘 Human</button>
+            <button type="button" data-quick-topic="Red Vintage Space Rocket Launching with Flame" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🚀 Rocket</button>
+          </div>
         </div>
 
         <!-- MAIN GENERATE BUTTON -->
         <button id="autoGenerateBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2 cursor-pointer">
-          <span>✨ GENERATE ADOBE STOCK VECTOR IMAGE</span>
+          <span>✨ AI PLAN &amp; GENERATE STOCK VECTOR</span>
         </button>
 
         <!-- INLINE ERROR BANNER (Iframe-Safe, No window.alert) -->
@@ -230,6 +238,15 @@
         <!-- Live Preview Canvas Container -->
         <div class="relative w-full aspect-video rounded-xl overflow-hidden border-2 border-slate-800 shadow-2xl bg-slate-950 flex items-center justify-center">
           <canvas id="stageCanvas" width="1920" height="1080" class="max-w-full max-h-full object-contain block"></canvas>
+        </div>
+
+        <!-- AI COMMERCIAL SUBJECT DECISION & ANATOMY BLUEPRINT STRIP -->
+        <div id="aiPlanCard" class="hidden rounded-xl bg-slate-950/85 border border-emerald-500/30 px-3.5 py-2.5 text-[11px] space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-emerald-400">🎯 AI Commercial Selection:</span>
+            <span id="aiPlanPartsCount" class="font-mono text-[10px] text-cyan-300">0 Connected Parts</span>
+          </div>
+          <p id="aiPlanReasonText" class="text-slate-300 leading-relaxed"></p>
         </div>
 
         <!-- OBJECT TRANSFORM & FINE-TUNE EDITOR (Same as Video Tool!) -->
@@ -447,27 +464,27 @@
      *    REAL-WORLD COMMERCIAL OBJECTS (ZERO MEANINGLESS BLOBS!)
      ********************************************************************/
     const OFFICIAL_21_CATEGORIES = [
-      { id: "1",  name: "Animals", concepts: ["Stylized Sitting Golden Retriever Puppy with Pet Bowl and Bone", "Cute Ginger Tabby Cat Curled on Cushion with Yarn Ball", "Veterinary Pet Care Stethoscope and Heart Paw Clinic Emblem", "Golden Honeybee Hovering Over Hexagonal Honeycomb and Wildflowers", "Geometric Origami Blue Whale Breaching Over Stylized Ocean Waves", "Colorful Tropical Toucan Perched on Monstera Branch", "Fluffy Red Fox Resting Under Autumn Maple Leaves", "Graceful Hummingbird Drinking Nectar from Blooming Hibiscus"] },
-      { id: "2",  name: "Buildings and Architecture", concepts: ["Isometric Modern Smart Home with Solar Roof Panels and Garden", "Boutique Bakery Cafe Storefront with Striped Awning and Bistro Table", "Minimalist Glass Skyscraper Office Tower with Sky Terrace", "Cozy Nordic A-Frame Timber Cabin Surrounded by Pine Trees", "Isometric Eco-Friendly Green Apartment Complex with Rooftop Park", "Classic European Lighthouse on Rocky Cliff at Golden Sunset", "Modern Architectural Bridge Spanning Calm River Reflections", "Luxury Minimalist Villa with Infinity Pool and Palm Silhouettes"] },
-      { id: "3",  name: "Business", concepts: ["Isometric Financial Analytics Dashboard with Rising 3D Growth Charts and Coins", "Contactless POS Payment Terminal Printing Receipt with Verified Shield", "Executive Leather Briefcase with Golden Growth Arrow and Target Bullseye", "Startup Rocket Launching Above Isometric Laptop and Analytics Graphs", "Digital Contract Document with Fountain Pen and Wax Approval Seal", "Global Supply Chain Isometric Warehouse with Delivery Boxes and Globe", "Team Collaboration Strategy Board with Pie Charts and Lightbulb Idea", "Modern Banking Vault Shield Protecting Stacked Gold Bars and Savings Piggybank"] },
-      { id: "4",  name: "Drinks", concepts: ["Artisan Hot Espresso Coffee Cup on Porcelain Saucer with Latte Foam Art and Roasted Beans", "Chilled Iced Matcha Green Tea Latte in Tall Glass with Bamboo Straw and Mint Leaf", "Freshly Squeezed Orange Juice Carafe with Sliced Citrus Halves and Ice Cubes", "Tropical Pineapple and Berry Mocktail in Hurricane Glass with Paper Umbrella", "Japanese Ceramic Teapot Pouring Herbal Green Tea into Matching Cups", "Craft Boba Bubble Milk Tea Cup with Tapioca Pearls and Cream Swirl", "Berry Antioxidant Smoothie Glass with Fresh Strawberries, Blueberries and Chia", "Warm Golden Turmeric Chai Mug with Cinnamon Sticks and Star Anise"] },
-      { id: "5",  name: "The Environment", concepts: ["Isometric Renewable Energy Island with Wind Turbines, Solar Array and EV Battery", "Clean Water Droplet Containing Lush Green Forest Sprout and Sun Rays", "Circular Recycling Ecosystem with Eco Leaf Arrows and Sorted Glass Bottles", "Electric Vehicle Charging Hub Powered by Photovoltaic Solar Canopy", "Earth Globe Cradled by Stylized Botanical Leaves and Flying Doves", "Hydroelectric Clean Mountain Dam with Flowing Turquoise Waterfalls", "Zero-Waste Composting Garden Terrarium inside Clear Glass Dome", "Reforestation Seedling Growing from Rich Soil with Watering Can"] },
-      { id: "6",  name: "States of Mind", concepts: ["Zen Mindfulness Stacked River Stones on Bamboo Tray with Blooming Lotus and Candle", "Creative Brain Lightbulb Blooming with Stylized Botanical Flowers and Sparkles", "Peaceful Meditation Lotus Silhouette with Concentric Calm Aura Waves", "Emotional Wellness Balance Scale Weighing Heart and Mind Harmony", "Customer Satisfaction 5-Star Feedback Dial Gauge with Glowing Checkmark", "Serene Aromatherapy Essential Oil Diffuser with Lavender Sprigs and Mist", "Journaling Gratitude Notebook with Feather Pen and Warm Herbal Tea", "Sleep Wellness Crescent Moon Cushion with Dreamy Clouds and Twinkling Stars"] },
-      { id: "7",  name: "Food", concepts: ["Gourmet Layered Cheeseburger with Sesame Bun, Lettuce, Tomato and Crispy Fries", "Artisan Wood-Fired Neapolitan Pizza Slice Lifting with Melted Cheese and Basil", "Fresh Japanese Salmon Sushi Nigiri and Maki Roll Platter on Bamboo Board", "Fluffy Stack of Buttermilk Pancakes with Melting Butter, Maple Syrup and Berries", "Fresh Bakery Croissant and Sourdough Bread Basket with Wheat Stalks", "Healthy Mediterranean Avocado Poke Bowl with Quinoa, Egg and Vegetables", "Silver Restaurant Cloche Platter Revealing Chef Dish with Five-Star Culinary Seal", "Colorful French Macaron Tower with Pastel Cream Fillings and Mint Garnish"] },
-      { id: "8",  name: "Graphic Resources", concepts: ["Isometric 3D Tactile App UI Control Deck with Toggle Switches and Audio Sliders", "Abstract Layered Fluid Silk Wave Ribbon Background Composition with Soft Gradients", "Geometric Isometric Floating Glass Prism Cards and Verified Notification Badges", "Modern Modular Search Bar, Notification Bell and Cloud Upload UI Widgets", "Minimalist Bauhaus Geometric Arch and Circle Architectural Balance Composition", "3D Glossy Ribbon Award Banner with Five-Star Seal and Sparkle Accents", "Isometric Creative Design Toolkit with Pen Tool Nib, Color Swatches and Ruler", "Soft Organic Liquid Gradient Mesh Blob Composition with Floating Botanical Silhouettes"] },
-      { id: "9",  name: "Hobbies and Leisure", concepts: ["Pro Ergonomic Wireless Gaming Controller with Studio Headphones and Neon Accents", "Vintage Mirrorless Camera with Multi-Coated Telephoto Lens and Polaroid Prints", "Acoustic Wooden Guitar Resting Next to Vinyl Record Player and Musical Notes", "Artist Wooden Palette with Vibrant Paint Swatches, Brushes and Canvas Easel", "Cozy Reading Stack of Hardcover Books with Warm Reading Lamp and Glasses", "Outdoor Camping Lantern, Enamel Mug and Hiking Backpack Scene", "Home Gardening Hand Trowel, Terracotta Pots, Seed Packets and Watering Can", "Precision Ceramic Chess King and Queen Pieces on Isometric Checkered Board"] },
-      { id: "10", name: "Industry", concepts: ["Isometric Automated Robotic Assembly Arm on Factory Conveyor Belt with Gears", "Precision Interlocking Metallic Industrial Cogwheels and Hydraulic Pressure Gauge", "Modern Clean Logistics Distribution Warehouse with Forklift and Pallets", "3D Printer Extruder Head Crafting Isometric Geometric Prototype Model", "Heavy Construction Tower Crane Lifting Steel Beam Over Blueprint Plan", "Industrial Quality Control Microscope and Circuit Board Inspection Station", "Offshore Wind Power Engineering Platform with Substation Transformer", "CNC Milling Machine Head Shaping Brushed Aluminum Aerospace Component"] },
-      { id: "11", name: "Landscapes", concepts: ["Minimalist Layered Mountain Peaks at Golden Sunrise Reflected in Calm Alpine Lake", "Scenic Pine Forest Camping Valley with Winding River and Glowing Tent", "Warm Desert Sand Dunes at Sunset with Stylized Cacti and Crescent Moon", "Tropical Island Cove with Turquoise Lagoon, Palm Trees and Sailboat", "Autumn Rolling Hills with Winding Country Road and Golden Maple Trees", "Northern Lights Aurora Borealis Ribbons Glowing Over Snowy Nordic Fjord", "Terraced Green Tea Plantation Hills Under Soft Morning Mist and Sunbeams", "Coastal Cliffside Lighthouse Overlooking Stylized Deep Blue Ocean Waves"] },
-      { id: "12", name: "Lifestyle", concepts: ["Luxury Retail Shopping Tote Bags with Wrapped Gift Box, Ribbon Bow and Tag", "Smart Fitness Watch Displaying Heart Rate Wave Alongside Yoga Mat and Water Bottle", "Minimalist Home Office Desk Setup with Laptop, Potted Succulent and Desk Lamp", "Spa Skincare Glass Serum Dropper Bottle with Gua Sha Stone and Eucalyptus Leaves", "Cozy Autumn Knit Sweater Folded Next to Ceramic Mug and Scented Candle", "Modern Bicycle with Wicker Basket Filled with Fresh Baguettes and Flowers", "Weekend Farmers Market Canvas Tote Overflowing with Organic Vegetables", "Luxury Travel Perfume Flacon on Marble Pedestal with Golden Sunbeam"] },
-      { id: "13", name: "People", concepts: ["Stylized Faceless Remote Team Collaboration Nodes Around Shared Cloud Workspace", "Minimalist Editorial Silhouette of Person Practicing Morning Yoga on Mat", "Verified Digital Profile Card with Abstract Geometric Avatar and Security Shield", "Diverse Stylized Community Hands Lifting Growing Green Sapling Together", "Abstract Geometric Mentoring Icon Showing Two Stylized Figures Sharing Lightbulb", "Minimalist Runner Silhouette Crossing Ribbon Finish Line with Dynamic Motion Trails", "Stylized Cyclist Commuting Through Green Eco Cityscape Path", "Modern Customer Support Headset Avatar with Floating Five-Star Rating Cards"] },
-      { id: "14", name: "Plants and Flowers", concepts: ["Lush Monstera Deliciosa Houseplant in Ribbed Terracotta Ceramic Pot", "Blooming Pink Sacred Lotus Flower Floating on Emerald Lily Pads", "Botanical Bouquet of Peonies, Eucalyptus Sprigs and Golden Wildflowers in Glass Vase", "Artisan Japanese Bonsai Pine Tree in Glazed Ceramic Tray with River Pebbles", "Collection of Geometric Desert Succulents and Cactus in Pastel Planters", "Golden Sunflower Head in Full Bloom with Layered Petals and Green Leaves", "Delicate Cherry Blossom Sakura Branch with Drifting Pink Petals", "Botanical Lavender Bundle Tied with Twine and Floating Essential Oil Drops"] },
-      { id: "15", name: "Culture and Religion", concepts: ["Ornate Hanging Golden Moroccan Festival Lantern with Crescent Moon and Glowing Stars", "Traditional Red and Gold Paper Festival Lanterns with Stylized Cloud Swirls", "Decorative Festive Rangoli Mandala Blossom Pattern with Glowing Clay Diya Lamp", "Elegant Japanese Torii Gate Framed by Soft Rising Sun and Sakura Petals", "Golden Celebration Gift Box with Festive Ribbons, Fireworks and Confetti", "Ornate Ceramic Tea Ceremony Set on Lacquered Tray with Bamboo Whisk", "Minimalist Stained Glass Rose Window Medallion with Radiant Geometric Symmetry", "Artisan Wooden Acoustic Oud Instrument Surrounded by Ornamental Floral Scrolls"] },
-      { id: "16", name: "Science", concepts: ["Precision Laboratory Microscope with Glass Slides, Petri Dish and Molecule Icons", "Glowing Double-Helix DNA Strand Floating Above Bubbling Erlenmeyer Chemistry Flask", "Stylized Solar System Planetary Orbit with Ringed Saturn, Rocket and Stars", "Modern Quantum Atom Orbital Core Surrounded by Glowing Electron Trails", "Medical Biotechnology Test Tube Rack with Pipette and Verified Lab Shield", "Astronomical Brass Refractor Telescope Pointed Toward Crescent Moon and Constellations", "Isometric Clean Research Laboratory Bench with Centrifuge and Monitor Graphs", "Futuristic Holographic Neural Network Brain Circuit and Data Nodes"] },
-      { id: "17", name: "Social Issues", concepts: ["Golden Balance Scales of Justice on Tiered Marble Pedestal with Law Gavel", "Community Charity Donation Box Overflowing with Hearts, Food Parcel and Care Ribbon", "Global Peace White Origami Dove Carrying Olive Branch Above Earth", "Accessibility and Inclusion Interlocking Puzzle Hearts with Warm Supportive Hands", "Education Equality Stack of Textbooks Supporting Graduation Cap and Golden Torch", "Clean Drinking Water Relief Hand Pump Filling Crystal Clear Pitcher", "Digital Privacy Padlock Shield Protecting Encrypted User Data Vault", "Community Healthcare Medical Cross Emblem Wrapped in Protective Green Leaves"] },
-      { id: "18", name: "Sports", concepts: ["Championship Golden Trophy Cup on Winner Podium with Laurel Wreath and Star", "Modern Home Gym Dumbbell Pair, Kettlebell and Stopwatch Fitness Composition", "Dynamic Soccer Ball Stripping Through Net with Geometric Motion Trail", "Professional Tennis Racket, Ball and Championship Court Emblem", "Sleek Road Racing Bicycle with Aerodynamic Helmet and Water Bottle", "Olympic First-Place Gold Winner Medal Suspended from Striped Ribbon", "Basketball Swishing Through Orange Rim with Backboard and Sparkles", "Mountain Trail Hiking Boots, Trekking Poles and Summit Flag Emblem"] },
-      { id: "19", name: "Technology", concepts: ["Isometric Cloud Computing Server Rack Protected by Glowing Cybersecurity Shield", "Sleek Modern Laptop Displaying Analytics Charts Surrounded by Floating UI Cards", "Next-Gen AI Microchip Processor on Isometric Circuit Board with Glowing Traces", "Wireless Noise-Canceling Over-Ear Headphones with Floating Soundwave Equalizer", "Isometric Smart Home IoT Hub Connecting Thermostat, Security Camera and Lighting", "4K Streaming Media Console with Play Button, Wireless Cast Waves and Speaker", "Modern Smartphone Showing Contactless Wallet Payment and Verified Lock Badge", "Autonomous Delivery Drone Carrying Sealed Package with Radar Signal Rings"] },
-      { id: "20", name: "Transport", concepts: ["Isometric Express Logistics Delivery Van with Stacked Cardboard Parcels and Route Pin", "Sleek Electric Car Plugged into Fast Charging Station with Green Battery Meter", "Modern High-Speed Bullet Train Gliding Over Elevated Viaduct Bridge", "Commercial Cargo Container Ship Sailing Across Stylized Deep Blue Ocean Waves", "Jet Airliner Ascending Above Soft Clouds with Curved Navigation Route Trail", "Urban Electric Scooter Parked Beside City Bike Lane Sign and Charging Dock", "Heavy Freight Semi-Truck Hauling Clean White Trailer Along Highway Curve", "Vintage Classic Hot Air Balloon Floating Above Layered Clouds"] },
-      { id: "21", name: "Travel", concepts: ["Hardshell Rolling Travel Suitcase with Luggage Tag, Passport, Boarding Pass and Compass", "Scenic Beach Vacation Sun Lounger, Striped Umbrella, Sunglasses and Coconut Drink", "Vintage World Globe on Brass Stand with Paper Airplane and Location Pins", "Alpine Adventure Hiking Backpack with Rolled Sleeping Mat, Map and Camera", "Tropical Cruise Yacht Anchored in Turquoise Bay with Island Palm Silhouette", "European Train Ticket, Leather Travel Journal, Compass and Vintage Postcard", "Road Trip Retro Camper Van with Surfboard on Roof Under Palm Trees", "Luxury Boutique Hotel Keycard, Luggage Bell and Five-Star Concierge Emblem"] }
+      { id: "1",  name: "Animals", concepts: ["Colorful Tropical Toucan Bird Perched on Green Branch", "Blue Kingfisher Bird Perched on Leafy Twig", "Cute Sitting Golden Retriever Puppy with Collar", "Sleeping Ginger Tabby Cat Curled on Soft Cushion", "Cute Sitting Red Fox with Fluffy Tail", "Golden Honeybee Flying Beside Honeycomb", "Cute Perched Barn Owl on Tree Branch", "Colorful Hummingbird Hovering Beside Pink Flower"] },
+      { id: "2",  name: "Buildings and Architecture", concepts: ["Cozy Modern Family House with Solar Roof and Chimney", "Charming Red and White Coastal Lighthouse", "Cozy Wooden A-Frame Mountain Cabin with Pine Trees", "Cute Boutique Bakery Storefront with Striped Awning", "Modern Glass City Skyscraper Building", "Classic Windmill House on Green Hill", "Minimalist Wooden Birdhouse Hanging on Branch", "Traditional Japanese Pagoda Temple"] },
+      { id: "3",  name: "Business", concepts: ["Executive Leather Briefcase with Brass Clasps", "Golden Piggy Bank with Falling Gold Coin", "Classic Rising Bar Chart with Upward Growth Arrow", "Glowing Yellow Idea Lightbulb with Gear Core", "Red Target Bullseye with Golden Arrow in Center", "Contactless POS Card Terminal with Paper Receipt", "Fountain Pen Signing Approved Contract Document", "Stacked Gold Coins with Sprouting Green Leaf"] },
+      { id: "4",  name: "Drinks", concepts: ["Reusable Insulated Stainless Steel Water Bottle with Water Drops", "Artisan Hot Espresso Coffee Cup on Porcelain Saucer", "Iced Matcha Green Tea Latte in Tall Glass with Straw", "Fresh Orange Juice Glass with Citrus Slice and Ice", "Japanese Ceramic Teapot with Leaf Emblem", "Craft Boba Bubble Milk Tea Cup with Tapioca Pearls", "Tropical Coconut Drink with Paper Umbrella and Straw", "Warm Ceramic Cocoa Mug with Marshmallows"] },
+      { id: "5",  name: "The Environment", concepts: ["Clean White Wind Turbine Spinning on Green Hill", "Green Earth Globe with Sprouting Leaf on Top", "Clear Blue Water Droplet with Green Leaf Inside", "Solar Photovoltaic Panel Tilted Toward Sun", "Electric Car Charging Station Pillar with Green Plug", "Cute Green Recycling Bin with Three Leaf Arrows", "Young Green Sapling Tree Growing from Soil Mound", "Reusable Eco Canvas Shopping Tote with Leaf Emblem"] },
+      { id: "6",  name: "States of Mind", concepts: ["Stacked Zen Spa River Stones with Pink Lotus Blossom", "Glowing Scented Aromatherapy Candle on Wooden Coaster", "Creative Lightbulb Filled with Blooming Flowers", "Peaceful Crescent Moon Resting on Fluffy Cloud with Stars", "Smiling Sun Character Radiating Warm Rays", "Essential Oil Glass Diffuser Bottle with Lavender Sprigs", "Open Gratitude Diary Notebook with Feather Quill", "Heart-Shaped Hot Air Balloon Floating Gently"] },
+      { id: "7",  name: "Food", concepts: ["Gourmet Layered Cheeseburger with Sesame Bun and Lettuce", "Fresh Slice of Pepperoni and Basil Pizza", "Fluffy Stack of Pancakes with Melting Butter and Berries", "Fresh Golden French Croissant Pastry", "Sliced Ripe Green Avocado Half with Pit", "Colorful Sprinkled Pink Frosted Donut", "Fresh Japanese Salmon Sushi Nigiri Piece", "Juicy Red Strawberry with Green Leaf Crown"] },
+      { id: "8",  name: "Graphic Resources", concepts: ["Golden First-Place Award Ribbon Rosette Seal", "3D Glossy Red Heart Badge with Soft Highlight", "Classic Brass Magnifying Glass with Gleaming Lens", "Vintage Red Megaphone Speaker with Sound Waves", "Golden Five-Pointed Star Trophy Emblem", "Shield Security Badge with White Checkmark", "Colorful Artist Paint Brush and Palette Emblem", "Shiny Gold Bell Notification Icon"] },
+      { id: "9",  name: "Hobbies and Leisure", concepts: ["Vintage Mirrorless Camera with Glass Lens", "Ergonomic Wireless Video Game Controller", "Classic Acoustic Wooden Guitar", "Wooden Artist Paint Palette with Brushes", "Cozy Stack of Colorful Hardcover Books with Bookmark", "Vintage Brass Camping Lantern Glowing Warmly", "White Porcelain Chess Knight Piece on Stand", "Classic Vinyl Record Spinning on Turntable"] },
+      { id: "10", name: "Industry", concepts: ["Friendly Yellow Industrial Robotic Assembly Arm", "Pair of Interlocking Metallic Steel Gear Cogwheels", "Yellow Safety Hard Hat Helmet for Engineering", "Classic Heavy Steel Monkey Wrench Tool", "Bright Yellow Construction Excavator Machine", "Industrial Pressure Gauge Meter with Red Needle", "Blue Shipping Cargo Container Box", "Modern 3D Printer Nozzle Printing Cube"] },
+      { id: "11", name: "Landscapes", concepts: ["Snow-Capped Mountain Peaks with Golden Rising Sun", "Cozy Orange Camping Tent Beside Pine Trees", "Tropical Sandy Island with Two Palm Trees", "Warm Desert Saguaro Cactus Under Sunset Sun", "Wooden Rowboat Floating on Calm Blue Lake", "Rolling Green Hills with Winding Country Path", "Red Barn Farmhouse Under Fluffy Clouds", "Snowy Pine Forest Under Glowing Crescent Moon"] },
+      { id: "12", name: "Lifestyle", concepts: ["Stylish Shopping Tote Bag with Ribbon Gift Box", "Modern Smart Fitness Watch with Heart Icon", "Minimalist Table Desk Lamp Glowing Warmly", "Glass Skincare Dropper Serum Bottle with Leaf", "Cute Retro Bicycle with Front Wicker Basket", "Stylish Pair of Classic Sunglasses", "Cozy Folded Knit Scarf and Ceramic Tea Mug", "Luxury Glass Perfume Bottle with Golden Cap"] },
+      { id: "13", name: "People", concepts: ["Stylized Person Meditating in Peaceful Lotus Yoga Pose", "Dynamic Minimalist Runner Sprinting Forward", "Stylized Person Working Comfortably at Laptop Desk", "Friendly Stylized Doctor Character with Stethoscope", "Cute Stylized Astronaut Floating in White Space Suit", "Stylized Cyclist Riding Modern City Bicycle", "Friendly Chef Character Wearing White Toque Hat", "Stylized Person Watering Potted Houseplant"] },
+      { id: "14", name: "Plants and Flowers", concepts: ["Lush Potted Monstera Plant in Terracotta Ceramic Pot", "Blooming Pink Lotus Flower on Green Lily Pad", "Tall Potted Snake Plant in Minimalist White Planter", "Bright Golden Sunflower Head with Green Leaves", "Cute Potted Desert Cactus with Pink Flower on Top", "Artisan Miniature Bonsai Tree in Glazed Ceramic Pot", "Full Leafy Green Oak Tree with Curved Trunk", "Bouquet of Colorful Tulips in Clear Glass Vase"] },
+      { id: "15", name: "Culture and Religion", concepts: ["Ornate Hanging Golden Festival Lantern with Crescent Moon", "Festive Red and Gold Paper Lantern with Tassel", "Glowing Clay Diya Oil Lamp on Lotus Petal Base", "Traditional Red Japanese Torii Gate Arch", "Wrapped Festive Celebration Gift Box with Golden Bow", "Decorative Golden Mandala Blossom Medallion", "Ceramic Tea Bowl with Bamboo Whisk", "Classic Wooden Acoustic Oud Instrument"] },
+      { id: "16", name: "Science", concepts: ["Classic Laboratory Optical Microscope", "Bubbling Green Erlenmeyer Chemistry Flask", "Glowing Double-Helix DNA Strand", "Ringed Planet Saturn with Orbiting Moon and Stars", "Brass Astronomical Telescope on Wooden Tripod", "Modern Atomic Nucleus with Three Electron Orbits", "Laboratory Test Tube Rack with Colorful Liquids", "Classic Horseshoe Magnet with Energy Sparks"] },
+      { id: "17", name: "Social Issues", concepts: ["Golden Balance Scales of Justice on Marble Base", "White Peace Dove Carrying Green Olive Branch", "Cardboard Charity Donation Box with Red Heart", "Stack of Textbooks Topped with Graduation Cap", "Hands Cradling Growing Green Plant Sprout", "Blue Security Padlock Shield for Privacy", "Medical Red Cross First Aid Kit Box", "Warm Wooden Judge Gavel on Sound Block"] },
+      { id: "18", name: "Sports", concepts: ["Shiny Golden Championship Trophy Cup on Base", "Pair of Modern Hexagonal Gym Dumbbells", "Classic Black and White Soccer Football", "Bright Orange Basketball with Clean Seams", "First-Place Gold Winner Medal on Striped Ribbon", "Professional Tennis Racket with Yellow Tennis Ball", "Sleek Red Road Racing Bicycle", "Red Boxing Glove Pair Hanging Together"] },
+      { id: "19", name: "Technology", concepts: ["Friendly Cute Modern White and Blue Standing Robot", "Sleek Open Silver Laptop with Colorful Chart Screen", "Over-Ear Wireless Studio Headphones", "Modern Smartphone with Verified Security Shield", "Autonomous Quadcopter Delivery Drone Carrying Box", "High-Tech Computer Microchip Processor with Pins", "Cute Retro Desktop Monitor with Smiling Screen", "Modern Cloud Server Icon with Glowing Lock"] },
+      { id: "20", name: "Transport", concepts: ["Cute Express Delivery Cargo Truck with Parcel", "Sleek Modern Electric Hatchback Car", "Red Vintage Space Rocket Launching with Bright Flame", "Colorful Striped Hot Air Balloon Floating", "Classic Yellow Retro Motor Scooter", "Commercial Jet Airplane Flying Through Clouds", "Colorful Cargo Container Ship on Ocean Waves", "Modern High-Speed Bullet Train Front Nose"] },
+      { id: "21", name: "Travel", concepts: ["Rolling Hardshell Travel Suitcase with Luggage Tag", "Classic Brass Navigation Compass with Red Needle", "Vintage World Globe on Wooden Stand", "Striped Beach Umbrella Over Sand with Sunglasses", "Adventure Hiking Backpack with Rolled Sleeping Mat", "Blue Passport Booklet with Airplane Boarding Ticket", "Retro Camper Van with Surfboard on Roof", "White Sailboat Gliding Across Turquoise Water"] }
     ];
 
     let categoryRotationIndex = parseInt(localStorage.getItem("as_img_cat_rot_v2") || "0", 10) % OFFICIAL_21_CATEGORIES.length;
@@ -1140,15 +1157,23 @@
     });
 
     /********************************************************************
-     * 7. BOX 1: ADOBE STOCK COMMERCIAL VECTOR SVG GENERATOR (FAST + PRO)
+     * 7. BOX 1: 2-PHASE AI PLANNER + ANATOMICAL VECTOR SVG ENGINE
      ********************************************************************/
     const ART_STYLES = [
-      "Modern Commercial Flat-3D Vector (clean lineless shaded vector planes with smooth linear gradients, subtle rim highlights and soft contact shadow)",
-      "Isometric Commercial Scene Vector (crisp 30-degree isometric geometry, layered architectural depth, rich directional gradient faces and clean highlights)",
-      "Clean Editorial Illustrator Vector (Adobe Illustrator bestseller editorial style, expressive smooth cubic Bezier curves, harmonious 3-color palette and refined depth)",
-      "Minimal Luxury Gradient Vector (sleek studio-lit commercial illustration, velvety multi-stop gradients, balanced negative space and delicate sparkle accents)"
+      "Modern Adobe Stock Flat-2.5D Vector (crisp connected silhouette, smooth multi-stop gradients, light/shadow half-planes, glossy highlights, subtle contact shadow)",
+      "Clean Editorial Commercial Vector (Adobe Illustrator bestseller editorial style, expressive smooth cubic Bezier curves, harmonious 3-color palette, zero jagged shapes)",
+      "Playful Premium 3D-Shaded Flat Vector (friendly commercial icon/character polish, layered highlights and rim lighting, rounded organic geometry)",
+      "Minimalist Luxury Commercial Vector (sleek studio-lit proportions, velvety soft shading, refined contour accents, generous clean whitespace)"
     ];
     let styleRotationIndex = 0;
+
+    // Bind quick topic chips
+    document.querySelectorAll(".quick-topic-btn").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.getElementById("manualTopicInput").value = chip.getAttribute("data-quick-topic") || "";
+        document.getElementById("manualTopicInput").focus();
+      });
+    });
 
     function extractJsonFromText(rawText) {
       if (!rawText || !rawText.trim()) throw new Error("Empty model output");
@@ -1176,8 +1201,8 @@
         .replace(/javascript:/gi, "")
         .trim();
 
-      let vbW = 1200;
-      let vbH = 675;
+      let vbW = 1000;
+      let vbH = 1000;
       let inner = cleaned;
 
       const svgOpenMatch = cleaned.match(/<svg[^>]*>/i);
@@ -1198,11 +1223,10 @@
 
       // Remove any accidental full-bleed background rect so studio background modes work cleanly
       inner = inner.replace(
-        /<rect\b[^>]*width\s*=\s*["'](100%|1200|1920)["'][^>]*height\s*=\s*["'](100%|675|1080)["'][^>]*\/?>(?:<\/rect>)?/gi,
+        /<rect\b[^>]*width\s*=\s*["'](100%|1000|1200|1920)["'][^>]*height\s*=\s*["'](100%|1000|675|1080)["'][^>]*\/?>(?:<\/rect>)?/gi,
         ""
       );
 
-      // Parse with browser XML/SVG parser to guarantee 100% valid vector markup
       const testSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}">${inner}</svg>`;
       const parser = new DOMParser();
       const doc = parser.parseFromString(testSvg, "image/svg+xml");
@@ -1211,22 +1235,26 @@
       }
 
       const shapeCount = doc.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, line").length;
-      if (shapeCount < 14) {
-        throw new Error(`Too simple (${shapeCount} shapes) — need commercial Adobe Stock detail`);
+      if (shapeCount < 16) {
+        throw new Error(`Too simple (${shapeCount} shapes) — retrying for richer Adobe Stock artwork`);
       }
 
       return { inner, vbW, vbH, shapeCount };
     }
 
-    function pickFreshConceptSeed(catObj) {
+    function pickFreshConceptCandidates(catObj, count = 4) {
       const list = Array.isArray(catObj.concepts) && catObj.concepts.length > 0 ? catObj.concepts : [catObj.name];
       const usedLower = usedImageTopics.map(t => t.toLowerCase());
       const freshPool = list.filter(idea => {
         const keyWords = idea.toLowerCase().split(/\s+/).filter(w => w.length > 4).slice(0, 3);
         return !usedLower.some(u => keyWords.every(kw => u.includes(kw)));
       });
-      const pool = freshPool.length > 0 ? freshPool : list;
-      return pool[Math.floor(Math.random() * pool.length)];
+      const pool = freshPool.length > 0 ? [...freshPool] : [...list];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      return pool.slice(0, Math.min(count, pool.length));
     }
 
     async function callGeminiStreamingWithPct(promptText, onProgress) {
@@ -1240,8 +1268,8 @@
       if (selectedVal === "AUTO_FAST_PRO") {
         modelCandidates = [
           "gemini-2.5-flash",
-          "gemini-2.5-flash-lite",
           "gemini-flash-latest",
+          "gemini-2.5-flash-lite",
           "gemini-flash-lite-latest"
         ];
       } else if (selectedVal === "CUSTOM") {
@@ -1260,21 +1288,23 @@
 
         for (const modelName of modelCandidates) {
           const controller = new AbortController();
-          const hardTimeoutId = setTimeout(() => controller.abort(new Error("Request timeout (28s)")), 28000);
-          let firstByteTimer = setTimeout(() => controller.abort(new Error("Model stall timeout (12s)")), 12000);
+          const hardTimeoutId = setTimeout(() => controller.abort(new Error("Request timeout (48s)")), 48000);
+          let firstByteTimer = setTimeout(() => controller.abort(new Error("Model stall timeout (22s)")), 22000);
 
           try {
-            onProgress(12, `Connecting to ${modelName} (Key #${keyIdx + 1})...`, 0);
+            onProgress(10, `Step 1/2: AI Choosing Subject & Planning Anatomy (${modelName})...`, 0);
 
             const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
             const genConfig = {
-              temperature: 0.72,
-              maxOutputTokens: 6144,
+              temperature: 0.62,
+              maxOutputTokens: 7168,
               responseMimeType: "application/json"
             };
-            // Disable slow silent thinking tokens on 2.5 Flash models for fast 6-12s generation
-            if (modelName.startsWith("gemini-2.5")) {
-              genConfig.thinkingConfig = { thinkingBudget: 0 };
+            // Balanced 1024-token spatial reasoning budget on 2.5 Flash: fast (~3-5s) AND produces real connected anatomy!
+            if (modelName === "gemini-2.5-flash") {
+              genConfig.thinkingConfig = { thinkingBudget: 1024 };
+            } else if (modelName === "gemini-2.5-flash-lite") {
+              genConfig.thinkingConfig = { thinkingBudget: 512 };
             }
 
             const resp = await fetch(streamUrl, {
@@ -1323,8 +1353,12 @@
                     const chunkText = chunkObj?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
                     accumulatedText += chunkText;
                     const approxShapes = (accumulatedText.match(/<(path|rect|circle|ellipse|polygon|polyline)/gi) || []).length;
-                    const pct = Math.min(94, Math.round(18 + (accumulatedText.length / 4200) * 76));
-                    onProgress(pct, `Crafting Commercial Vector SVG (${modelName})...`, approxShapes);
+                    const inSvgPhase = accumulatedText.includes('"svgMarkup"');
+                    const pct = Math.min(95, Math.round(16 + (accumulatedText.length / 4800) * 79));
+                    const phaseMsg = inSvgPhase
+                      ? `Step 2/2: Drawing Connected Vector Parts (${modelName})...`
+                      : `Step 1/2: Finalizing Commercial Subject & Blueprint (${modelName})...`;
+                    onProgress(pct, phaseMsg, approxShapes);
                   } catch (_) {}
                 }
               }
@@ -1336,7 +1370,7 @@
               throw new Error(`Empty output from ${modelName}, switching model...`);
             }
 
-            onProgress(96, "Validating Adobe Stock Vector SVG & Quality...", 0);
+            onProgress(97, "Validating Connected SVG Anatomy & Quality...", 0);
             const parsed = extractJsonFromText(accumulatedText);
             const validatedSvg = sanitizeAndValidateVectorSvg(parsed.svgMarkup);
             return { parsed, validatedSvg, modelName };
@@ -1381,7 +1415,7 @@
         targetCatObj = OFFICIAL_21_CATEGORIES.find(c => c.id === cid) || OFFICIAL_21_CATEGORIES[3];
       }
 
-      const freshConceptSeed = manualTopic || pickFreshConceptSeed(targetCatObj);
+      const freshCandidates = pickFreshConceptCandidates(targetCatObj, 4);
       const chosenArtStyle = artStyleChoice === "AUTO_STYLE"
         ? ART_STYLES[(styleRotationIndex++) % ART_STYLES.length]
         : artStyleChoice;
@@ -1408,47 +1442,62 @@
         }
       }
 
-      updateGenUI(8, `Preparing fresh Adobe Stock concept (#${targetCatObj.id} ${targetCatObj.name})...`, 0);
+      updateGenUI(6, `Step 1/2: AI Choosing Commercial Subject for #${targetCatObj.id} ${targetCatObj.name}...`, 0);
 
-      const systemPrompt = `You are a Top-Selling Commercial Vector Illustrator for Adobe Stock.
-Create a clean, balanced, buyer-ready standalone SVG vector illustration ready for direct Adobe Stock Contributor submission.
+      const subjectInstruction = manualTopic
+        ? `USER REQUESTED SUBJECT (illustrate this exact recognizable single object): "${manualTopic}"`
+        : `DECIDE FIRST: Pick the SINGLE MOST DOWNLOADABLE, MOST RECOGNIZABLE physical real-world object for Adobe Stock buyers in category "${targetCatObj.name}". You may pick one of these fresh high-sellers [${freshCandidates.join(" | ")}] OR invent an even better concrete single real-world object (like a colorful bird, cute standing robot, sleek water bottle, lush potted houseplant, person in yoga pose, cute cat, rocket, vintage camera, coffee cup, etc.) that is NOT in the banned list.`;
 
-TARGET OFFICIAL ADOBE STOCK CATEGORY: #${targetCatObj.id} "${targetCatObj.name}"
-FRESH CONCEPT TO ILLUSTRATE: "${freshConceptSeed}"
+      const systemPrompt = `You are a Principal Adobe Stock Vector Illustrator (Freepik / Adobe Stock Top Contributor).
+Your #1 job is to draw a 100% UNMISTAKABLE, RECOGNIZABLE, ANATOMICALLY ACCURATE, BEAUTIFUL SINGLE HERO VECTOR ILLUSTRATION that commercial buyers will immediately recognize in 0.5 seconds and download.
+
+OFFICIAL ADOBE STOCK CATEGORY: #${targetCatObj.id} "${targetCatObj.name}"
+${subjectInstruction}
 VISUAL ART STYLE: ${chosenArtStyle}
 
-ALREADY USED TOPICS (DO NOT REPEAT ANY OF THESE):
+BANNED / ALREADY USED TOPICS (DO NOT REPEAT):
 [${bannedList}]
 
-ADOBE STOCK COMMERCIAL QUALITY RULES (CRITICAL):
-1. RECOGNIZABLE, POLISHED COMMERCIAL SUBJECT:
-   - Draw the exact concept "${freshConceptSeed}" clearly and recognizably with professional Adobe Illustrator proportions and clean cubic Bezier curves (<path d="M... C...">).
-   - Compose the hero subject centered around (600, 340) inside viewBox="0 0 1200 675", occupying ~58%–72% of canvas height with clean balanced whitespace on all sides.
-2. STUDIO-GRADE VECTOR SHADING (NO CRUDE CARTOON OUTLINES!):
-   - NEVER use thick heavy black cartoon outlines (no 6px–10px black borders). Use refined lineless shaded vector planes, layered depth forms, and soft inner highlights.
-   - Define 4 to 7 rich <linearGradient> and <radialGradient> fills inside <defs> for authentic light-to-shadow 3D volume and studio polish.
-   - Ground the illustration with a soft translucent contact shadow ellipse at the base (fill-opacity="0.14").
-   - Add 2–3 complementary storytelling props + 3–5 subtle minimal ambient accents (soft pastel circles or delicate 4-point sparkles) for agency-grade visual balance.
-3. FAST & RELIABLE COMPLEXITY SWEET SPOT:
-   - Build the artwork using 35 to 68 clean, purposeful SVG vector primitives (<path>, <ellipse>, <rect>, <circle>, <polygon>). Not too bare, not bloated.
-   - Transparent background ONLY (do NOT draw a full-canvas background <rect>).
-4. LIVE COLOR PALETTE HARMONY:
-   - Choose a cohesive, modern Adobe Stock 3-color palette: "primaryColor", "secondaryColor", "accentColor" (6-digit hex codes) and USE those exact 3 hex codes prominently in your <defs> gradients/fills.
-5. 100% ADOBE STOCK LEGAL & TECHNICAL COMPLIANCE:
-   - ZERO <text>, ZERO <tspan>, ZERO letters or numbers anywhere in the SVG.
-   - ZERO brand logos, trademarks, watermarks, or realistic human faces.
-   - ZERO <image>, <script>, or external URLs.
+STRICT WORKFLOW — PLAN ANATOMY FIRST, THEN DRAW WITH EXACT COORDINATES:
+Step 1 (Inside JSON BEFORE svgMarkup):
+- Decide the exact concrete single subject ("topicName") and briefly state why buyers download it ("whyItSells").
+- Write "anatomyParts": 6 to 9 ordered back-to-front structural parts with EXACT (x, y) coordinates on a square viewBox="0 0 1000 1000" grid (center is 500,500; hero fills x=200..800, y=160..840). Every part MUST state exactly where it touches/connects to its parent part!
 
-Return ONLY valid raw JSON matching this schema:
+Step 2 (Draw "svgMarkup" following your exact "anatomyParts" coordinates):
+- CRITICAL RULE — ZERO MEANINGLESS ABSTRACT SHAPES!
+  Every shape MUST belong to the real physical anatomy of the chosen object (e.g., for a bird: branch -> gripping claws -> tail feathers -> curved body -> belly highlight -> layered wing with feather tips -> head overlapping neck -> pointed two-tone beak attached to head -> glossy eye with white catchlight -> green leaves attached to branch; for a robot: shadow -> legs/feet -> rounded torso with glowing chest panel -> shoulder joints -> articulated arms/hands -> neck -> rounded head with visor screen, glowing eyes & antenna; for a water bottle: shadow -> cylindrical body with top/bottom ellipses -> insulated gloss stripe -> shoulder taper -> threaded neck -> cap with carry loop -> water droplets & fresh leaf).
+- CONNECTED GEOMETRY & CLEAN SILHOUETTE:
+  Overlap connected joints cleanly by 10–25px so NO part floats awkwardly in mid-air!
+- PROFESSIONAL ADOBE ILLUSTRATOR SHADING (35 to 68 clean SVG elements):
+  * Define 4–6 rich <linearGradient> / <radialGradient> fills inside <defs> using your chosen "primaryColor", "secondaryColor", and "accentColor" plus crisp highlights (#ffffff at 0.25–0.5 opacity) and dark shadow tones.
+  * Add light-side / shadow-side volume planes and glossy specular strips.
+  * Use clean refined strokes ONLY where helpful (stroke-width="2" to "3.5", stroke-linecap="round", stroke-linejoin="round"), NEVER clunky 8px black cartoon outlines.
+  * Ground the hero with a soft translucent elliptical contact shadow around y=820..860 (fill="#0f172a" opacity="0.14").
+  * Transparent background ONLY (NO full-canvas background <rect>).
+  * ZERO <text>, ZERO letters/numbers, ZERO brand logos, ZERO <image>.
+
+GOLDEN REFERENCE EXAMPLE OF CONNECTED 1000x1000 ANATOMY (Cute Bluebird on Branch — follow this level of connected structure & clarity for YOUR chosen subject!):
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><defs><linearGradient id="bBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient><linearGradient id="bBelly" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef3c7"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient><linearGradient id="bLeaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs><ellipse cx="500" cy="835" rx="220" ry="26" fill="#0f172a" opacity="0.13"/><path d="M180,720 Q480,660 820,635" fill="none" stroke="#78350f" stroke-width="26" stroke-linecap="round"/><path d="M240,705 C210,645 265,610 315,655 C285,685 260,700 240,705 Z" fill="url(#bLeaf)"/><path d="M745,642 C780,585 845,595 835,648 C800,660 765,655 745,642 Z" fill="url(#bLeaf)"/><path d="M365,560 L215,680 L255,710 L395,600 Z" fill="#1e3a8a"/><path d="M475,615 L465,682 M530,612 L538,672" stroke="#d97706" stroke-width="12" stroke-linecap="round"/><ellipse cx="485" cy="515" rx="145" ry="118" fill="url(#bBody)"/><path d="M435,595 C525,628 625,585 628,490 C570,488 490,520 435,595 Z" fill="url(#bBelly)"/><path d="M375,475 C425,435 530,455 545,525 C490,565 395,555 360,515 Z" fill="#0284c7"/><path d="M405,495 C445,472 505,485 520,520" fill="none" stroke="#bae6fd" stroke-width="8" stroke-linecap="round" opacity="0.65"/><circle cx="600" cy="365" r="88" fill="url(#bBody)"/><path d="M675,345 L778,376 L672,398 Z" fill="#f59e0b"/><path d="M675,374 L775,376 L672,398 Z" fill="#d97706"/><circle cx="622" cy="352" r="16" fill="#0f172a"/><circle cx="627" cy="346" r="5" fill="#ffffff"/></svg>
+
+Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
 {
-  "topicName": "Clear commercial English subject name (different from banned list)",
-  "primaryColor": "#1e3a8a",
+  "topicName": "Clear concrete recognizable subject name",
+  "whyItSells": "1 short sentence why Adobe Stock buyers will download this",
+  "anatomyParts": [
+    "1. Soft ground shadow ellipse at (500, 840)",
+    "2. Back part with exact (x,y) bounds and connection point",
+    "3. Main body with exact (x,y) center and dimensions",
+    "4. Secondary connected part overlapping parent",
+    "5. Head/Top/Cap connected seamlessly",
+    "6. Fine recognizable features (eyes/leaves/highlights/details)"
+  ],
+  "primaryColor": "#1d4ed8",
   "secondaryColor": "#f59e0b",
   "accentColor": "#10b981",
   "categoryValue": "${exactCategoryValue}",
-  "titleBase": "Buyer-focused Adobe Stock English title (42 to 58 chars, NO words: AI, SVG, 8K, 4K, Generated, Vector)",
-  "keywords": ["46", "relevant", "single-or-two-word", "lowercase", "commercial", "adobe", "stock", "keywords"],
-  "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 675'><defs>...</defs>...</svg>"
+  "titleBase": "Clean buyer-focused English title (42 to 58 chars, NO words: AI, SVG, 8K, 4K, Generated, Vector)",
+  "keywords": ["46", "relevant", "lowercase", "english", "adobe", "stock", "keywords"],
+  "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs>...</defs>...</svg>"
 }`;
 
       try {
@@ -1460,9 +1509,9 @@ Return ONLY valid raw JSON matching this schema:
         cachedSvgKey = "";
         cachedSvgImg = null;
 
-        document.getElementById("codeLinesBadge").textContent = `${validatedSvg.shapeCount} Vector Shapes · ${modelName} ✓`;
+        document.getElementById("codeLinesBadge").textContent = `${validatedSvg.shapeCount} Shapes · ${modelName} ✓`;
 
-        state.conceptTitleBase = (parsed.titleBase || parsed.topicName || freshConceptSeed).trim();
+        state.conceptTitleBase = (parsed.titleBase || parsed.topicName || "Commercial Vector Illustration").trim();
         state.baseKeywords = Array.isArray(parsed.keywords) && parsed.keywords.length >= 10 ? parsed.keywords : state.baseKeywords;
 
         if (parsed.primaryColor && /^#[0-9a-f]{6}$/i.test(parsed.primaryColor)) {
@@ -1485,7 +1534,16 @@ Return ONLY valid raw JSON matching this schema:
         document.getElementById("activeCategoryPill").textContent = `Category #${targetCatObj.id}: ${targetCatObj.name}`;
         document.getElementById("activeConceptName").textContent = parsed.topicName || state.conceptTitleBase;
 
-        const recordedTopic = (parsed.topicName || freshConceptSeed).trim();
+        // Show AI Commercial Choice & Anatomy Plan card
+        const planCard = document.getElementById("aiPlanCard");
+        const partsArr = Array.isArray(parsed.anatomyParts) ? parsed.anatomyParts : [];
+        document.getElementById("aiPlanPartsCount").textContent = `${partsArr.length || validatedSvg.shapeCount} Planned Parts ✓`;
+        document.getElementById("aiPlanReasonText").textContent =
+          (parsed.whyItSells ? `${parsed.whyItSells}` : `Designed for Adobe Stock #${targetCatObj.id} ${targetCatObj.name}.`) +
+          (partsArr.length > 0 ? ` — Blueprint: ${partsArr.slice(0, 4).join(" · ")}` : "");
+        planCard.classList.remove("hidden");
+
+        const recordedTopic = (parsed.topicName || state.conceptTitleBase).trim();
         if (recordedTopic && !usedImageTopics.includes(recordedTopic)) {
           usedImageTopics.push(recordedTopic);
           localStorage.setItem("as_used_img_topics_v2", JSON.stringify(usedImageTopics));
