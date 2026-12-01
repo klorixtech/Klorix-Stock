@@ -168,10 +168,11 @@
 
         <!-- Quality & Detail Polish Mode Selector -->
         <div>
-          <label class="text-[11px] text-slate-300 font-medium">Detail &amp; Visual Quality Mode:</label>
+          <label class="text-[11px] text-slate-300 font-medium">Illustration Engine &amp; Quality Mode:</label>
           <select id="qualityModeSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-emerald-500/40 px-2.5 py-1.5 text-xs text-emerald-200 font-semibold">
-            <option value="PRO_2PASS">✨ Pro 2-Pass Visual Polish (AI Self-Checks &amp; Refines · Best Stock Quality)</option>
-            <option value="FAST_1PASS">⚡ Fast 1-Pass Draft (Quick Preview)</option>
+            <option value="AI_STUDIO_IMAGE">🎨 Real AI Studio Illustration (Nano Banana / Imagen · True Adobe Stock Pro)</option>
+            <option value="PRO_2PASS">✨ Vector SVG 2-Pass Visual Polish (Code-Drawn Vector)</option>
+            <option value="FAST_1PASS">⚡ Vector SVG 1-Pass Draft (Quick Preview)</option>
           </select>
         </div>
 
@@ -570,12 +571,12 @@
     });
 
     const qualityModeSelect = document.getElementById("qualityModeSelect");
-    const savedQualityMode = localStorage.getItem("as_img_quality_mode_v1");
+    const savedQualityMode = localStorage.getItem("as_img_quality_mode_v2");
     if (savedQualityMode && [...qualityModeSelect.options].some(o => o.value === savedQualityMode)) {
       qualityModeSelect.value = savedQualityMode;
     }
     qualityModeSelect.addEventListener("change", () => {
-      localStorage.setItem("as_img_quality_mode_v1", qualityModeSelect.value);
+      localStorage.setItem("as_img_quality_mode_v2", qualityModeSelect.value);
     });
 
     /********************************************************************
@@ -631,46 +632,83 @@
       renderUsedTopicsList();
     });
 
+    const discoveredModelsCache = new Map();
+
+    async function discoverKeyModels(apiKey) {
+      if (discoveredModelsCache.has(apiKey)) return discoveredModelsCache.get(apiKey);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=100`;
+        const resp = await fetch(url, {
+          method: "GET",
+          signal: controller.signal,
+          headers: { "x-goog-api-key": apiKey }
+        });
+        clearTimeout(timeoutId);
+        if (!resp.ok) return { textModels: [], imageModels: [] };
+        const data = await resp.json();
+        const rawList = Array.isArray(data?.models) ? data.models : [];
+        const names = rawList.map(m => String(m.name || "").replace(/^models\//, "")).filter(Boolean);
+        const imageModels = names.filter(n => /image|banana|imagen/i.test(n) && !/embedding|tts|live|transcribe|omni|veo/i.test(n));
+        const textModels = names.filter(n => /^gemini-/i.test(n) && !/image|banana|imagen|embedding|tts|live|transcribe|audio|robotics|aqa/i.test(n));
+        const result = { textModels, imageModels };
+        discoveredModelsCache.set(apiKey, result);
+        return result;
+      } catch (_) {
+        clearTimeout(timeoutId);
+        return { textModels: [], imageModels: [] };
+      }
+    }
+
     async function pingSingleKeyFast(apiKey, keyIndex) {
       const t0 = performance.now();
       const shortK = `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}`;
       const pingModels = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
 
-      const checks = await Promise.all(pingModels.map(async (pingModel) => {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 8000);
-        try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${pingModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const resp = await fetch(url, {
-            method: "POST",
-            signal: controller.signal,
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey
-            },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: "OK" }] }],
-              generationConfig: {
-                maxOutputTokens: 4,
-                temperature: 0
-              }
-            })
-          });
-          clearTimeout(timeoutId);
-          return { model: pingModel, ok: resp.ok, status: resp.status };
-        } catch (_) {
-          clearTimeout(timeoutId);
-          return { model: pingModel, ok: false, status: 0 };
-        }
-      }));
+      const [discovered, checks] = await Promise.all([
+        discoverKeyModels(apiKey),
+        Promise.all(pingModels.map(async (pingModel) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 8000);
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${pingModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const resp = await fetch(url, {
+              method: "POST",
+              signal: controller.signal,
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": apiKey
+              },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: "OK" }] }],
+                generationConfig: {
+                  maxOutputTokens: 4,
+                  temperature: 0
+                }
+              })
+            });
+            clearTimeout(timeoutId);
+            return { model: pingModel, ok: resp.ok, status: resp.status };
+          } catch (_) {
+            clearTimeout(timeoutId);
+            return { model: pingModel, ok: false, status: 0 };
+          }
+        }))
+      ]);
 
       const ms = Math.round(performance.now() - t0);
       const working = checks.filter(c => c.ok).map(c => c.model);
+      const imgList = discovered.imageModels || [];
+      const imgBadgeHtml = imgList.length > 0
+        ? `<div class="text-cyan-300 text-[10px] pl-3">🎨 AI Image Models: [${imgList.slice(0, 4).join(", ")}]</div>`
+        : `<div class="text-amber-300/90 text-[10px] pl-3">ℹ Image models will be auto-probed on generate (Text-only keys auto-fallback to Vector SVG)</div>`;
+
       if (working.length > 0) {
         return {
           ok: true,
           idx: keyIndex,
-          html: `<div class="text-emerald-400">✓ Key #${keyIndex + 1} (${shortK}): Online [${working.join(", ")}] (${ms}ms)</div>`
+          html: `<div class="text-emerald-400">✓ Key #${keyIndex + 1} (${shortK}): Online [${working.join(", ")}] (${ms}ms)</div>${imgBadgeHtml}`
         };
       }
       if (checks.some(c => c.status === 429)) {
@@ -827,6 +865,10 @@
       showStudioCard: false,
       exportW: 5120,
       exportH: 2880,
+      artworkType: "svg", // 'svg' | 'raster'
+      rasterDataUrl: "",
+      rasterImgObj: null,
+      rasterCutoutCanvas: null,
       currentSvgInner: DEFAULT_ADOBE_STOCK_SVG_INNER,
       svgViewBoxW: 1200,
       svgViewBoxH: 675,
@@ -843,6 +885,49 @@
     let cachedSvgKey = "";
     let cachedSvgImg = null;
     let renderRequestCounter = 0;
+
+    function buildEdgeWhiteCutoutCanvas(img) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const cctx = c.getContext("2d", { willReadFrequently: true });
+      cctx.drawImage(img, 0, 0, w, h);
+      try {
+        const imgData = cctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const visited = new Uint8Array(w * h);
+        const queue = new Int32Array(w * h);
+        let qHead = 0, qTail = 0;
+
+        const isNearWhite = (idx4) => d[idx4] >= 242 && d[idx4 + 1] >= 242 && d[idx4 + 2] >= 242;
+        const pushIfWhite = (x, y) => {
+          const p = y * w + x;
+          if (visited[p]) return;
+          if (isNearWhite(p * 4)) {
+            visited[p] = 1;
+            queue[qTail++] = p;
+          }
+        };
+
+        for (let x = 0; x < w; x++) { pushIfWhite(x, 0); pushIfWhite(x, h - 1); }
+        for (let y = 0; y < h; y++) { pushIfWhite(0, y); pushIfWhite(w - 1, y); }
+
+        while (qHead < qTail) {
+          const p = queue[qHead++];
+          d[p * 4 + 3] = 0;
+          const x = p % w;
+          const y = (p - x) / w;
+          if (x > 0) pushIfWhite(x - 1, y);
+          if (x < w - 1) pushIfWhite(x + 1, y);
+          if (y > 0) pushIfWhite(x, y - 1);
+          if (y < h - 1) pushIfWhite(x, y + 1);
+        }
+        cctx.putImageData(imgData, 0, 0);
+      } catch (_) {}
+      return c;
+    }
 
     function applyPaletteReplacementToSvg(svgInner) {
       let out = svgInner || "";
@@ -900,6 +985,26 @@
       const titleTag = xmpPacket
         ? `<title>${xmlEscape(document.getElementById("seoTitleInput").value.trim() || state.conceptTitleBase)}</title>`
         : "";
+
+      if (state.artworkType === "raster" && state.rasterDataUrl) {
+        const imgW = state.rasterImgObj?.naturalWidth || 1024;
+        const imgH = state.rasterImgObj?.naturalHeight || 1024;
+        const rFit = Math.min((W * 0.94) / imgW, (H * 0.94) / imgH);
+        const rsx = rFit * state.scale * state.flipX;
+        const rsy = rFit * state.scale * state.flipY;
+        const rTransform = includeTransform
+          ? `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(${state.rotationDeg}) scale(${rsx.toFixed(4)} ${rsy.toFixed(4)}) translate(${(-imgW / 2).toFixed(2)} ${(-imgH / 2).toFixed(2)})`
+          : `translate(${(W / 2).toFixed(2)} ${(H / 2).toFixed(2)}) scale(${rFit.toFixed(4)}) translate(${(-imgW / 2).toFixed(2)} ${(-imgH / 2).toFixed(2)})`;
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+  ${titleTag}
+  ${metadataBlock}
+  ${bgSvg}
+  <g transform="${rTransform}">
+    <image width="${imgW}" height="${imgH}" href="${state.rasterDataUrl}" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+</svg>`;
+      }
 
       return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
@@ -977,7 +1082,8 @@
     }
 
     async function renderFullVectorSceneAsync(targetCtx, W, H) {
-      const svgImg = await loadSvgArtworkImage(W, H);
+      const isRaster = state.artworkType === "raster" && state.rasterImgObj;
+      const svgImg = isRaster ? null : await loadSvgArtworkImage(W, H);
       targetCtx.save();
       targetCtx.imageSmoothingEnabled = true;
       targetCtx.imageSmoothingQuality = "high";
@@ -1024,12 +1130,24 @@
         drawStudioPedestalCard(targetCtx, u, palette);
       }
 
-      const vbW = state.svgViewBoxW || 1200;
-      const vbH = state.svgViewBoxH || 675;
-      const fitScale = Math.min((W * 0.92) / vbW, (H * 0.92) / vbH);
-      const drawW = vbW * fitScale;
-      const drawH = vbH * fitScale;
-      targetCtx.drawImage(svgImg, -drawW / 2, -drawH / 2, drawW, drawH);
+      if (isRaster) {
+        const srcDrawable = (state.bgMode !== "white" && state.rasterCutoutCanvas)
+          ? state.rasterCutoutCanvas
+          : state.rasterImgObj;
+        const imgW = srcDrawable.naturalWidth || srcDrawable.width || 1024;
+        const imgH = srcDrawable.naturalHeight || srcDrawable.height || 1024;
+        const fitScale = Math.min((W * 0.94) / imgW, (H * 0.94) / imgH);
+        const drawW = imgW * fitScale;
+        const drawH = imgH * fitScale;
+        targetCtx.drawImage(srcDrawable, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else {
+        const vbW = state.svgViewBoxW || 1200;
+        const vbH = state.svgViewBoxH || 675;
+        const fitScale = Math.min((W * 0.92) / vbW, (H * 0.92) / vbH);
+        const drawW = vbW * fitScale;
+        const drawH = vbH * fitScale;
+        targetCtx.drawImage(svgImg, -drawW / 2, -drawH / 2, drawW, drawH);
+      }
 
       targetCtx.restore();
       targetCtx.restore();
@@ -2028,6 +2146,219 @@ Return ONLY raw valid JSON:
       }
     }
 
+    /********************************************************************
+     * ENGINE 1: REAL AI STUDIO IMAGE GENERATOR (NANO BANANA / GEMINI IMAGE / IMAGEN)
+     * Uses user's connected API key to generate true commercial Adobe Stock
+     * studio illustrations (birds, robots, bonsai, lanterns, people, etc.)
+     ********************************************************************/
+    function getSelectedImageAspectRatio() {
+      const ratio = state.exportW / state.exportH;
+      if (Math.abs(ratio - 1.0) < 0.05) return "1:1";
+      if (Math.abs(ratio - 1.5) < 0.08) return "4:3";
+      return "16:9";
+    }
+
+    async function animateRasterScanReveal(imgEl, onStep) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const u = Math.min(W, H) / 1080;
+      const imgW = imgEl.naturalWidth || imgEl.width || 1024;
+      const imgH = imgEl.naturalHeight || imgEl.height || 1024;
+      const fitScale = Math.min((W * 0.94) / imgW, (H * 0.94) / imgH);
+      const drawW = imgW * fitScale;
+      const drawH = imgH * fitScale;
+      const steps = 16;
+      for (let i = 1; i <= steps; i++) {
+        const frac = i / steps;
+        drawLiveStudioBackground(ctx, W, H, i < steps);
+        ctx.save();
+        ctx.translate(W * 0.5 + state.posX * u, H * 0.5 + state.posY * u);
+        if (state.rotationDeg !== 0) ctx.rotate((state.rotationDeg * Math.PI) / 180);
+        ctx.scale(state.scale * state.flipX, state.scale * state.flipY);
+        const clipH = drawH * frac;
+        ctx.beginPath();
+        ctx.rect(-drawW / 2, -drawH / 2, drawW, clipH);
+        ctx.clip();
+        ctx.drawImage(imgEl, -drawW / 2, -drawH / 2, drawW, drawH);
+        ctx.restore();
+        if (onStep) onStep(i, steps);
+        await new Promise(r => setTimeout(r, 45));
+      }
+    }
+
+    async function planStudioImageBrief(briefPrompt, onProgress) {
+      const keys = getApiKeysArray();
+      if (keys.length === 0) {
+        throw new Error("বাম পাশের ১ নম্বর বক্সে আপনার Gemini API Key (AQ. বা AIza...) পেস্ট করে Save Keys করুন!");
+      }
+      const selectedVal = modelSelect.value;
+      const textModels = selectedVal === "AUTO_36_35"
+        ? ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
+        : (selectedVal === "CUSTOM"
+          ? [customModelInput.value.trim() || "gemini-3.5-flash-lite"]
+          : [...new Set([selectedVal, "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash"])]);
+
+      let lastErr = null;
+      for (let k = 0; k < keys.length; k++) {
+        const keyIdx = (currentKeyIndex + k) % keys.length;
+        const apiKey = keys[keyIdx];
+        for (const m of textModels) {
+          const ac = new AbortController();
+          const to = setTimeout(() => ac.abort(), 25000);
+          try {
+            onProgress(16, `Step 1/2: AI Choosing Bestseller Subject & Prompt (${m})...`, 0, m);
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const resp = await fetch(url, {
+              method: "POST",
+              signal: ac.signal,
+              headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: briefPrompt }] }],
+                generationConfig: { temperature: 0.72, maxOutputTokens: 2048 }
+              })
+            });
+            clearTimeout(to);
+            if (!resp.ok) {
+              if (resp.status === 401 || resp.status === 403) throw new Error(`AUTH_ERROR_${resp.status}`);
+              throw new Error(`HTTP_${resp.status}`);
+            }
+            const data = await resp.json();
+            const parts = data?.candidates?.[0]?.content?.parts || [];
+            const rawText = parts.filter(p => !p.thought).map(p => p.text || "").join("\n").trim();
+            const cleaned = rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
+            const fb = cleaned.indexOf("{");
+            const lb = cleaned.lastIndexOf("}");
+            if (fb === -1 || lb === -1) throw new Error("No brief JSON");
+            const parsed = JSON.parse(cleaned.slice(fb, lb + 1));
+            if (!parsed.imagePrompt) throw new Error("Missing imagePrompt");
+            return { brief: parsed, textModel: m, apiKey, keyIdx };
+          } catch (e) {
+            clearTimeout(to);
+            lastErr = e;
+            if (String(e.message).startsWith("AUTH_ERROR_")) break;
+          }
+        }
+      }
+      throw lastErr || new Error("Brief planning failed");
+    }
+
+    async function callSingleImageGenerationModel(apiKey, imgModel, imagePrompt, aspectRatio) {
+      const ac = new AbortController();
+      const to = setTimeout(() => ac.abort(new Error("Image generation timeout (45s)")), 45000);
+      try {
+        // Imagen models use :predict endpoint
+        if (/^imagen-/i.test(imgModel)) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imgModel)}:predict?key=${encodeURIComponent(apiKey)}`;
+          const resp = await fetch(url, {
+            method: "POST",
+            signal: ac.signal,
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              instances: [{ prompt: imagePrompt }],
+              parameters: { sampleCount: 1, aspectRatio }
+            })
+          });
+          clearTimeout(to);
+          if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
+          const data = await resp.json();
+          const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
+          const mime = data?.predictions?.[0]?.mimeType || "image/png";
+          if (!b64) throw new Error("No image bytes in Imagen response");
+          return { dataUrl: `data:${mime};base64,${b64}`, modelName: imgModel };
+        }
+
+        // Gemini / Nano Banana native image models use :generateContent
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imgModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const isNanoBanana = /3\.1-flash-lite-image|nano-banana|3-pro-image/i.test(imgModel);
+        const primaryGenConfig = isNanoBanana
+          ? { imageConfig: { aspectRatio } }
+          : { responseModalities: ["IMAGE", "TEXT"] };
+
+        let resp = await fetch(url, {
+          method: "POST",
+          signal: ac.signal,
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: imagePrompt }] }],
+            generationConfig: primaryGenConfig
+          })
+        });
+
+        // If 400 due to imageConfig vs responseModalities schema difference, retry alternate config once
+        if (resp.status === 400) {
+          const altConfig = isNanoBanana
+            ? { responseModalities: ["IMAGE", "TEXT"] }
+            : { imageConfig: { aspectRatio } };
+          resp = await fetch(url, {
+            method: "POST",
+            signal: ac.signal,
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: imagePrompt }] }],
+              generationConfig: altConfig
+            })
+          });
+        }
+
+        clearTimeout(to);
+        if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
+        const data = await resp.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          if (p.inlineData?.data) {
+            const mime = p.inlineData.mimeType || "image/png";
+            return { dataUrl: `data:${mime};base64,${p.inlineData.data}`, modelName: imgModel };
+          }
+        }
+        throw new Error("No inlineData image returned");
+      } catch (e) {
+        clearTimeout(to);
+        throw e;
+      }
+    }
+
+    async function generateRealAiImageWithRotation(imagePrompt, aspectRatio, onProgress) {
+      const keys = getApiKeysArray();
+      const curatedImageModels = [
+        "gemini-3.1-flash-lite-image",
+        "gemini-2.5-flash-image",
+        "gemini-2.5-flash-image-preview",
+        "gemini-nano-banana-2.1",
+        "gemini-3-pro-image",
+        "gemini-2.0-flash-preview-image-generation",
+        "imagen-4.0-fast-generate-001",
+        "imagen-4.0-generate-001",
+        "imagen-3.0-generate-002"
+      ];
+      const triedErrors = [];
+
+      for (let k = 0; k < keys.length; k++) {
+        const keyIdx = (currentKeyIndex + k) % keys.length;
+        const apiKey = keys[keyIdx];
+        const discovered = await discoverKeyModels(apiKey);
+        const candidates = [...new Set([...(discovered.imageModels || []), ...curatedImageModels])];
+
+        for (let i = 0; i < candidates.length; i++) {
+          const imgModel = candidates[i];
+          const pct = Math.min(82, 36 + Math.round((i / candidates.length) * 40));
+          onProgress(pct, `Step 2/2: Rendering Commercial Artwork via ${imgModel}...`, 0, imgModel);
+          try {
+            const res = await callSingleImageGenerationModel(apiKey, imgModel, imagePrompt, aspectRatio);
+            currentKeyIndex = keyIdx;
+            updateKeyBadges();
+            return res;
+          } catch (e) {
+            triedErrors.push(`${imgModel}: ${e.message}`);
+            console.warn(`[Image Engine | Key #${keyIdx + 1} | ${imgModel}] skipped:`, e.message);
+            if (String(e.message).includes("HTTP_401") || String(e.message).includes("HTTP_403")) {
+              // 403 on an individual paid image model shouldn't abort other free image models; continue
+            }
+          }
+        }
+      }
+      return { error: triedErrors.slice(0, 3).join(" | ") || "No AI image model enabled on API key" };
+    }
+
     document.getElementById("autoGenerateBtn").addEventListener("click", async () => {
       const btn = document.getElementById("autoGenerateBtn");
       const progBox = document.getElementById("aiProgressBox");
@@ -2208,9 +2539,116 @@ Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
   "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs>...</defs>...</svg>"
 }`;
 
-      const usePro2Pass = (document.getElementById("qualityModeSelect")?.value || "PRO_2PASS") === "PRO_2PASS";
+      const selectedEngineMode = document.getElementById("qualityModeSelect")?.value || "AI_STUDIO_IMAGE";
+      const useRealAiImageEngine = selectedEngineMode === "AI_STUDIO_IMAGE";
+      const usePro2Pass = selectedEngineMode === "PRO_2PASS" || useRealAiImageEngine;
+      let imageFallbackBanner = "";
 
       try {
+        // =====================================================================
+        // ENGINE 1: REAL AI STUDIO IMAGE GENERATION (Nano Banana / Imagen)
+        // =====================================================================
+        if (useRealAiImageEngine) {
+          const briefPrompt = `You are a Principal Adobe Stock Creative Director & Top Contributor.
+${categoryPromptLine}
+${subjectInstruction}
+VISUAL ART STYLE: ${chosenArtStyle}
+BANNED / ALREADY USED TOPICS (DO NOT REPEAT): [${bannedList}]
+
+Return ONLY valid JSON:
+{
+  "topicName": "Concrete unmistakable commercial subject name",
+  "whyItSells": "1 short sentence why Adobe Stock buyers will download this",
+  "categoryValue": "${exactCategoryValue}",
+  "titleBase": "Clean buyer-focused English title (40 to 56 chars, NO words: AI, SVG, 8K, 4K, Generated, Vector)",
+  "keywords": ["46", "relevant", "lowercase", "english", "adobe", "stock", "keywords"],
+  "imagePrompt": "Detailed commercial art prompt for a professional Adobe Stock bestseller illustration: specify exact clean ${chosenArtStyle}, single centered iconic hero object with generous clean white margins, ultra crisp smooth shading, vibrant modern commercial color harmony, soft natural studio contact shadow directly under base, isolated on pure solid #FFFFFF white background, ZERO text, ZERO letters, ZERO numbers, ZERO watermarks, ZERO borders, Freepik and Adobe Stock top-selling commercial quality"
+}`;
+
+          try {
+            const { brief, textModel } = await planStudioImageBrief(briefPrompt, updateGenUI);
+            const liveSubject = brief.topicName || brief.titleBase || manualTopic || targetCatObj.name;
+            liveOverlaySubject.textContent = `🎨 ${liveSubject}`;
+            document.getElementById("activeConceptName").textContent = liveSubject;
+            liveOverlayPartsText.textContent = "Generating Studio Illustration...";
+
+            const aspectRatio = getSelectedImageAspectRatio();
+            const imgResult = await generateRealAiImageWithRotation(brief.imagePrompt, aspectRatio, updateGenUI);
+
+            if (imgResult && imgResult.dataUrl) {
+              updateGenUI(86, `Rendering Studio Artwork Live (${imgResult.modelName})...`, 0, imgResult.modelName);
+              const loadedImg = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = () => reject(new Error("Failed to decode generated image"));
+                el.src = imgResult.dataUrl;
+              });
+
+              await animateRasterScanReveal(loadedImg, (step, total) => {
+                const animPct = Math.min(99, Math.round(86 + (step / total) * 13));
+                updateGenUI(animPct, `Painting Studio Illustration Live (${Math.round((step / total) * 100)}%)...`, 0, imgResult.modelName);
+                liveOverlayPartsText.textContent = `Studio Render ${Math.round((step / total) * 100)}%`;
+              });
+
+              state.artworkType = "raster";
+              state.rasterDataUrl = imgResult.dataUrl;
+              state.rasterImgObj = loadedImg;
+              state.rasterCutoutCanvas = buildEdgeWhiteCutoutCanvas(loadedImg);
+
+              let finalCatObj = targetCatObj;
+              if (autoMatchManualCat && typeof brief.categoryValue === "string") {
+                const rawCat = brief.categoryValue.trim();
+                const [parsedId, parsedName] = rawCat.split("|").map(s => (s || "").trim());
+                const matched = OFFICIAL_21_CATEGORIES.find(
+                  c => c.id === parsedId || c.name.toLowerCase() === (parsedName || rawCat).toLowerCase()
+                );
+                if (matched) finalCatObj = matched;
+              }
+              const finalCategoryValue = `${finalCatObj.id}|${finalCatObj.name}`;
+
+              state.conceptTitleBase = (brief.titleBase || brief.topicName || "Commercial Illustration").trim();
+              state.baseKeywords = Array.isArray(brief.keywords) && brief.keywords.length >= 10 ? brief.keywords : state.baseKeywords;
+
+              document.getElementById("codeLinesBadge").textContent = `Studio AI Artwork · ${imgResult.modelName} ✓`;
+              document.getElementById("categorySelect").value = finalCategoryValue;
+              document.getElementById("activeCategoryPill").textContent = `Category #${finalCatObj.id}: ${finalCatObj.name}`;
+              document.getElementById("activeConceptName").textContent = liveSubject;
+
+              document.getElementById("aiPlanPartsCount").textContent = `Real AI Studio (${imgResult.modelName} ✓)`;
+              document.getElementById("aiPlanReasonText").textContent =
+                (brief.whyItSells ? `${brief.whyItSells} ` : `Adobe Stock #${finalCatObj.id} ${finalCatObj.name}. `) +
+                `Planned by ${textModel} · Rendered by ${imgResult.modelName}.`;
+              planCard.classList.remove("hidden");
+
+              const recordedTopic = liveSubject.trim();
+              if (recordedTopic && !usedImageTopics.includes(recordedTopic)) {
+                usedImageTopics.push(recordedTopic);
+                localStorage.setItem("as_used_img_topics_v2", JSON.stringify(usedImageTopics));
+                renderUsedTopicsList();
+              }
+
+              document.getElementById("manualTopicInput").value = "";
+              syncSeoMetadata();
+              refreshPreviewCanvas();
+              updateGenUI(100, `100% Complete — Adobe Stock Studio Artwork Ready (${imgResult.modelName})!`, 0, imgResult.modelName);
+              liveOverlayPartsText.textContent = "Studio Illustration Ready ✓";
+              statusBadge.textContent = "100% Ready ✓";
+              return;
+            } else {
+              imageFallbackBanner = "⚠ আপনার বর্তমান ফ্রি API Key-তে কোনো AI Image মডেল (Nano Banana / Gemini Image / Imagen) চালু নেই, তাই অটোমেটিক Vector SVG মোডে জেনারেট করা হয়েছে। প্রফেশনাল Adobe Stock ইলাস্ট্রেশন পেতে Google AI Studio থেকে Image-enabled API Key ব্যবহার করুন।";
+              errorBox.textContent = imageFallbackBanner;
+              errorBox.classList.remove("hidden");
+              updateGenUI(15, "Image model not active on this key — switching to Vector SVG 2-Pass...", 0, modelSelect.value);
+            }
+          } catch (imgPipeErr) {
+            console.warn("Real AI Image Engine unavailable on this key, falling back to Vector SVG:", imgPipeErr.message);
+            imageFallbackBanner = "⚠ এই API Key-তে AI Image মডেল পাওয়া যায়নি, তাই Vector SVG মোডে জেনারেট করা হয়েছে।";
+          }
+        }
+
+        // =====================================================================
+        // ENGINE 2: VECTOR SVG 2-PASS / 1-PASS FALLBACK ENGINE
+        // =====================================================================
         const pass1Progress = (pct, msg, shapes, activeModel) => {
           const scaledPct = usePro2Pass ? Math.min(54, Math.round(pct * 0.54)) : pct;
           const labeledMsg = usePro2Pass ? msg.replace("Step 1/2:", "Pass 1/2:").replace("Step 2/2:", "Pass 1/2:") : msg;
@@ -2299,6 +2737,10 @@ Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
           });
         }
 
+        state.artworkType = "svg";
+        state.rasterDataUrl = "";
+        state.rasterImgObj = null;
+        state.rasterCutoutCanvas = null;
         state.currentSvgInner = finalSvg.inner;
         state.svgViewBoxW = finalSvg.vbW;
         state.svgViewBoxH = finalSvg.vbH;
