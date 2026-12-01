@@ -166,6 +166,15 @@
           </select>
         </div>
 
+        <!-- Quality & Detail Polish Mode Selector -->
+        <div>
+          <label class="text-[11px] text-slate-300 font-medium">Detail &amp; Visual Quality Mode:</label>
+          <select id="qualityModeSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-emerald-500/40 px-2.5 py-1.5 text-xs text-emerald-200 font-semibold">
+            <option value="PRO_2PASS">✨ Pro 2-Pass Visual Polish (AI Self-Checks &amp; Refines · Best Stock Quality)</option>
+            <option value="FAST_1PASS">⚡ Fast 1-Pass Draft (Quick Preview)</option>
+          </select>
+        </div>
+
         <!-- Optional Manual Topic Input + Quick Examples -->
         <div>
           <label class="text-[11px] text-slate-300 font-medium">Manual Topic (খালি রাখলে AI নিজেই বেস্ট-সেলিং টপিক ঠিক করবে):</label>
@@ -558,6 +567,15 @@
       const [id, name] = e.target.value.split("|");
       document.getElementById("activeCategoryPill").textContent = `Category #${id}: ${name}`;
       syncSeoMetadata();
+    });
+
+    const qualityModeSelect = document.getElementById("qualityModeSelect");
+    const savedQualityMode = localStorage.getItem("as_img_quality_mode_v1");
+    if (savedQualityMode && [...qualityModeSelect.options].some(o => o.value === savedQualityMode)) {
+      qualityModeSelect.value = savedQualityMode;
+    }
+    qualityModeSelect.addEventListener("change", () => {
+      localStorage.setItem("as_img_quality_mode_v1", qualityModeSelect.value);
     });
 
     /********************************************************************
@@ -1053,10 +1071,15 @@
         .replace(/\s+/g, " ")
         .trim();
 
-      let fullTitle = `${base} ${bgTitleSuffix[state.bgMode]}`.replace(/\s+/g, " ").trim();
-      if (fullTitle.length > 70) {
-        fullTitle = `${base.slice(0, 70 - bgTitleSuffix[state.bgMode].length - 1).trim()} ${bgTitleSuffix[state.bgMode]}`;
+      const suffix = bgTitleSuffix[state.bgMode];
+      const maxBaseLen = 70 - suffix.length - 1;
+      if (base.length > maxBaseLen) {
+        base = base.slice(0, maxBaseLen).replace(/\s+\S*$/, "").trim();
       }
+      // Strip dangling prepositions/conjunctions at the end so title always reads naturally
+      base = base.replace(/\s+\b(with|on|in|for|of|and|to|a|an|the|by|at|from)$/i, "").trim();
+
+      const fullTitle = `${base} ${suffix}`.replace(/\s+/g, " ").trim();
 
       document.getElementById("seoTitleInput").value = fullTitle;
 
@@ -1697,7 +1720,7 @@
                 const directText = await fetchNonStreamingFallback(modelName, apiKey, promptText, genConfig, (p, m, s) => onProgress(p, m, s, modelName));
                 const parsedDirect = extractJsonFromText(directText);
                 const validatedDirect = sanitizeAndValidateVectorSvg(parsedDirect.svgMarkup);
-                return { parsed: parsedDirect, validatedSvg: validatedDirect, modelName, streamedLiveCount: 0 };
+                return { parsed: parsedDirect, validatedSvg: validatedDirect, modelName, apiKey, streamedLiveCount: 0 };
               }
               throw new Error(`HTTP_${resp.status} on ${modelName}: ${errText.slice(0, 80)}`);
             }
@@ -1767,7 +1790,7 @@
                 const directText = await fetchNonStreamingFallback(modelName, apiKey, promptText, genConfig, (p, m, s) => onProgress(p, m, s, modelName));
                 const parsedDirect = extractJsonFromText(directText);
                 const validatedDirect = sanitizeAndValidateVectorSvg(parsedDirect.svgMarkup);
-                return { parsed: parsedDirect, validatedSvg: validatedDirect, modelName, streamedLiveCount: 0 };
+                return { parsed: parsedDirect, validatedSvg: validatedDirect, modelName, apiKey, streamedLiveCount: 0 };
               }
               throw new Error(`Empty output from ${modelName}, switching model...`);
             }
@@ -1775,7 +1798,7 @@
             onProgress(97, `Validating Connected SVG Anatomy (${modelName})...`, liveDrawnCount, modelName);
             const parsed = extractJsonFromText(accumulatedText);
             const validatedSvg = sanitizeAndValidateVectorSvg(parsed.svgMarkup);
-            return { parsed, validatedSvg, modelName, streamedLiveCount: liveDrawnCount };
+            return { parsed, validatedSvg, modelName, apiKey, streamedLiveCount: liveDrawnCount };
           } catch (err) {
             clearTimeout(hardTimeoutId);
             if (idleTimer) clearTimeout(idleTimer);
@@ -1786,6 +1809,223 @@
         }
       }
       throw lastError || new Error("সবগুলো API Key এবং মডেলে চেষ্টা ব্যর্থ হয়েছে। নতুন ফ্রি API Key দিয়ে চেষ্টা করুন।");
+    }
+
+    /********************************************************************
+     * PASS 2: MULTIMODAL VISUAL SELF-CRITIQUE & ADOBE STOCK MASTER POLISH
+     * Renders Pass 1 to a 512x512 audit PNG with coordinate guides, sends
+     * BOTH the rendered image + Pass 1 SVG back to the active Gemini model
+     * so AI visually spots crooked joints/overflows and rebuilds a crisp
+     * 50–95 layer Adobe Stock bestseller vector live on screen!
+     ********************************************************************/
+    async function renderSvgToAuditBase64Png(svgInner, vbW, vbH, size = 512) {
+      const standaloneSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="${size}" height="${size}">${svgInner}</svg>`;
+      const blob = new Blob([standaloneSvg], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("Audit PNG render failed"));
+          el.src = url;
+        });
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const cctx = c.getContext("2d");
+        cctx.fillStyle = "#FFFFFF";
+        cctx.fillRect(0, 0, size, size);
+
+        // Faint coordinate grid so AI Vision can visually measure alignment & symmetry
+        cctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+        cctx.lineWidth = 1;
+        for (const frac of [0.2, 0.5, 0.8]) {
+          const p = Math.round(size * frac);
+          cctx.beginPath();
+          cctx.moveTo(p, 0); cctx.lineTo(p, size);
+          cctx.moveTo(0, p); cctx.lineTo(size, p);
+          cctx.stroke();
+        }
+        cctx.drawImage(img, 0, 0, size, size);
+        const dataUrl = c.toDataURL("image/png");
+        return dataUrl.split(",")[1] || "";
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    async function runVisualArtDirectorPolishPass({
+      apiKey,
+      modelName,
+      topicName,
+      categoryName,
+      artStyle,
+      pass1SvgInner,
+      vbW,
+      vbH,
+      primaryColor,
+      secondaryColor,
+      accentColor,
+      onProgress,
+      onLivePartial
+    }) {
+      const fullPass1Svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${vbW} ${vbH}'>${pass1SvgInner}</svg>`;
+      let auditPngBase64 = "";
+      try {
+        auditPngBase64 = await renderSvgToAuditBase64Png(pass1SvgInner, vbW, vbH, 512);
+      } catch (_) {
+        auditPngBase64 = "";
+      }
+
+      const polishPrompt = `You are a Senior Adobe Stock & Freepik Vector Art Director performing a VISUAL QUALITY UPGRADE on a draft vector illustration.
+Subject: "${topicName}" (Adobe Stock Category: "${categoryName}")
+Art Style: ${artStyle}
+Palette Anchors: primary=${primaryColor}, secondary=${secondaryColor}, accent=${accentColor}
+
+INSPECT THE ATTACHED DRAFT RENDERING (the faint vertical/horizontal lines mark x=200, x=500 center, x=800 and y=200, y=500 center, y=800) AND ITS DRAFT SVG CODE BELOW:
+${fullPass1Svg}
+
+YOUR MISSION — TRANSFORM THIS DRAFT INTO A BESTSELLING ADOBE STOCK COMMERCIAL VECTOR ILLUSTRATION:
+1. VISUALLY AUDIT & FIX EVERY GEOMETRIC DEFECT:
+   - Fix any crooked, bent, misaligned, floating, or asymmetrical parts! (e.g., centered straps, caps, legs, bodies, wheels, or handles MUST align cleanly with x=500 symmetry or exact shared joint pivot circles!).
+   - Fix any elements poking/overflowing outside a badge, card, screen, window, or frame by using a proper <clipPath id='...'>!
+   - Fix any awkward jagged curves by using smooth, clean cubic Bezier curves and clean rounded geometry.
+   - Ensure the hero fills x=180..820, y=150..845 cleanly centered around (500, 500) with a soft contact shadow ellipse at y=835..865.
+
+2. UPGRADE TO COMMERCIAL ADOBE STOCK / FREEPIK BESTSELLER DETAIL (50 to 90 crisp SVG elements):
+   - Add layered 3D-flat shading: base multi-stop <linearGradient>/<radialGradient> + light-side plane + shadow-side plane + cast occlusion shadow where parts overlap!
+   - Add glossy specular highlight strips (white fill at opacity 0.22–0.50) and crisp rim-light edges.
+   - Add authentic, unmistakable real-world craft micro-details buyers love (e.g., buttons, rivets, seams, buckle pin & notches, glass reflections, leaf veins, feather layers, mechanical pistons, subtle clouds/leaves/sparkles that frame the hero cleanly).
+   - Keep palette harmonious, vibrant, and commercial (Adobe Illustrator editorial look — NEVER muddy, NEVER chunky 8px black cartoon outlines).
+   - Transparent background ONLY (NO full-canvas background <rect>). ZERO <text>, ZERO letters/numbers, ZERO <image>.
+   - JSON SAFETY: Use SINGLE QUOTES (') for ALL XML attributes inside "svgMarkup" and put "svgMarkup" on ONE single line.
+
+Return ONLY raw valid JSON:
+{
+  "visualCritique": "Short 1-sentence summary of the exact defects you spotted and fixed + details added",
+  "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs>...</defs>...</svg>"
+}`;
+
+      const attemptPolish = async (withImage) => {
+        const partsPayload = withImage && auditPngBase64
+          ? [
+              { inlineData: { mimeType: "image/png", data: auditPngBase64 } },
+              { text: polishPrompt }
+            ]
+          : [{ text: polishPrompt }];
+
+        const controller = new AbortController();
+        const hardTimeoutId = setTimeout(() => controller.abort(new Error("Polish timeout (60s)")), 60000);
+        let idleTimer = setTimeout(() => controller.abort(new Error("Polish stall (28s)")), 28000);
+        const resetIdle = () => {
+          if (idleTimer) clearTimeout(idleTimer);
+          idleTimer = setTimeout(() => controller.abort(new Error("Polish idle timeout")), 28000);
+        };
+
+        try {
+          const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+          const genConfig = {
+            temperature: 0.52,
+            maxOutputTokens: 16384
+          };
+          if (modelName === "gemini-2.5-flash") {
+            genConfig.thinkingConfig = { thinkingBudget: 1024 };
+          } else if (modelName === "gemini-2.5-flash-lite") {
+            genConfig.thinkingConfig = { thinkingBudget: 512 };
+          }
+
+          const resp = await fetch(streamUrl, {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
+            body: JSON.stringify({
+              contents: [{ parts: partsPayload }],
+              generationConfig: genConfig
+            })
+          });
+          resetIdle();
+
+          if (!resp.ok) {
+            throw new Error(`POLISH_HTTP_${resp.status}`);
+          }
+
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let accumulatedText = "";
+          let sseBuffer = "";
+          let polishLiveDrawn = 0;
+
+          const processLine = (rawLine) => {
+            const trimmed = rawLine.trim();
+            if (!trimmed.startsWith("data:")) return;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === "[DONE]") return;
+            try {
+              const chunkObj = JSON.parse(jsonStr);
+              const parts = chunkObj?.candidates?.[0]?.content?.parts || [];
+              const chunkOut = parts.filter(p => !p.thought).map(p => p.text || "").join("");
+              if (!chunkOut) return;
+              accumulatedText += chunkOut;
+              const approxShapes = (accumulatedText.match(/<(path|rect|circle|ellipse|polygon|polyline|line)\b/gi) || []).length;
+              const pct = Math.min(97, Math.round(58 + (accumulatedText.length / 7200) * 39));
+              const msg = approxShapes > 0
+                ? `Pass 2/2: Art Director Polishing Details Live (${approxShapes} shapes · ${modelName})...`
+                : `Pass 2/2: AI Visually Auditing Draft & Fixing Alignment (${modelName})...`;
+              onProgress(pct, msg, approxShapes, modelName);
+              if (onLivePartial) {
+                const drawn = onLivePartial(accumulatedText, modelName, pct);
+                if (drawn > polishLiveDrawn) polishLiveDrawn = drawn;
+              }
+            } catch (_) {}
+          };
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            resetIdle();
+            sseBuffer += decoder.decode(value, { stream: true });
+            const lines = sseBuffer.split("\n");
+            sseBuffer = lines.pop() || "";
+            for (const line of lines) processLine(line);
+          }
+          if (sseBuffer.trim()) {
+            for (const line of sseBuffer.split("\n")) processLine(line);
+          }
+
+          clearTimeout(hardTimeoutId);
+          clearTimeout(idleTimer);
+
+          if (!accumulatedText.trim()) throw new Error("Empty polish output");
+          const parsedPolish = extractJsonFromText(accumulatedText);
+          const validatedPolish = sanitizeAndValidateVectorSvg(parsedPolish.svgMarkup);
+          return {
+            critique: parsedPolish.visualCritique || "",
+            validatedSvg: validatedPolish,
+            streamedLiveCount: polishLiveDrawn
+          };
+        } catch (err) {
+          clearTimeout(hardTimeoutId);
+          if (idleTimer) clearTimeout(idleTimer);
+          throw err;
+        }
+      };
+
+      try {
+        return await attemptPolish(true);
+      } catch (visionErr) {
+        console.warn("Visual polish with image failed, retrying SVG-code polish:", visionErr.message);
+        if (auditPngBase64) {
+          try {
+            return await attemptPolish(false);
+          } catch (codeErr) {
+            console.warn("Code-only polish also skipped, keeping Pass 1:", codeErr.message);
+          }
+        }
+        return null;
+      }
     }
 
     document.getElementById("autoGenerateBtn").addEventListener("click", async () => {
@@ -1930,13 +2170,16 @@ Step 1 (Inside JSON BEFORE svgMarkup):
 Step 2 (Draw "svgMarkup" following your exact "anatomyParts" coordinates):
 - CRITICAL RULE — ZERO MEANINGLESS ABSTRACT SHAPES!
   Every shape MUST belong to the real physical anatomy of the chosen object (e.g., for a bird: branch -> gripping claws -> tail feathers -> curved body -> belly highlight -> layered wing with feather tips -> head overlapping neck -> pointed two-tone beak attached to head -> glossy eye with white catchlight -> green leaves attached to branch; for a robot: shadow -> legs/feet -> rounded torso with glowing chest panel -> shoulder joints -> articulated arms/hands -> neck -> rounded head with visor screen, glowing eyes & antenna; for a water bottle: shadow -> cylindrical body with top/bottom ellipses -> insulated gloss stripe -> shoulder taper -> threaded neck -> cap with carry loop -> water droplets & fresh leaf).
-- CONNECTED GEOMETRY & CLEAN SILHOUETTE:
-  Overlap connected joints cleanly by 10–25px so NO part floats awkwardly in mid-air!
-- PROFESSIONAL ADOBE ILLUSTRATOR SHADING (32 to 65 clean SVG elements):
-  * Define 4–6 rich <linearGradient> / <radialGradient> fills inside <defs> using your chosen "primaryColor", "secondaryColor", and "accentColor" plus crisp highlights (#ffffff at 0.25–0.5 opacity) and dark shadow tones.
-  * Add light-side / shadow-side volume planes and glossy specular strips.
+- STRICT SYMMETRY, CLIPPING & CONNECTED GEOMETRY:
+  * For centered vertical objects (watches, bottles, cups, rockets, robots, shields, trophies, lamps, cameras, houses), enforce exact bilateral symmetry around x=500 (left=500-dx, right=500+dx) so straps/legs/handles NEVER bend crooked!
+  * Whenever drawing inside a badge, rounded card, watch screen, window, or circle, ALWAYS wrap inner scenery/reflections inside a matching <clipPath id='...'> so NOTHING overflows outside the frame!
+  * For articulated arms/booms/branches/wings, connect segments at exact shared (x, y) pivot coordinates covered by neat joint circles so NO part floats or twists awkwardly!
+  * Overlap connected joints cleanly by 10–25px.
+- PROFESSIONAL ADOBE ILLUSTRATOR BESTSELLER SHADING (38 to 72 clean SVG elements):
+  * Define 5–8 rich <linearGradient> / <radialGradient> fills inside <defs> using your chosen "primaryColor", "secondaryColor", and "accentColor" plus crisp highlights (#ffffff at 0.25–0.5 opacity) and soft dark shadow tones.
+  * Add light-side / shadow-side volume planes, cast contact shadows where parts overlap, and glossy specular strips.
   * Use clean refined strokes ONLY where helpful (stroke-width='2' to '3.5', stroke-linecap='round', stroke-linejoin='round'), NEVER clunky 8px black cartoon outlines.
-  * Ground the hero with a soft translucent elliptical contact shadow around y=820..860 (fill='#0f172a' opacity='0.14').
+  * Ground the hero with a soft translucent elliptical contact shadow around y=825..860 (fill='#0f172a' opacity='0.14').
   * Transparent background ONLY (NO full-canvas background <rect>).
   * ZERO <text>, ZERO letters/numbers, ZERO brand logos, ZERO <image>.
   * IMPORTANT JSON SAFETY: Use SINGLE QUOTES (') for ALL XML attributes inside "svgMarkup" (never unescaped double quotes) and put svgMarkup on ONE single line!
@@ -1965,30 +2208,104 @@ Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
   "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs>...</defs>...</svg>"
 }`;
 
+      const usePro2Pass = (document.getElementById("qualityModeSelect")?.value || "PRO_2PASS") === "PRO_2PASS";
+
       try {
-        const { parsed, validatedSvg, modelName, streamedLiveCount } = await callGeminiStreamingWithPct(
+        const pass1Progress = (pct, msg, shapes, activeModel) => {
+          const scaledPct = usePro2Pass ? Math.min(54, Math.round(pct * 0.54)) : pct;
+          const labeledMsg = usePro2Pass ? msg.replace("Step 1/2:", "Pass 1/2:").replace("Step 2/2:", "Pass 1/2:") : msg;
+          updateGenUI(scaledPct, labeledMsg, shapes, activeModel);
+        };
+
+        const { parsed, validatedSvg: pass1Svg, modelName, apiKey: workingApiKey, streamedLiveCount } = await callGeminiStreamingWithPct(
           systemPrompt,
-          updateGenUI,
+          pass1Progress,
           handleLiveStreamChunk
         );
 
+        let finalSvg = pass1Svg;
+        let finalStreamedLiveCount = streamedLiveCount;
+        let visualCritiqueNote = "";
+
+        // Show Pass 1 completed on canvas immediately before Pass 2 starts
+        renderLivePartialSvgOnStage(pass1Svg.inner, pass1Svg.vbW, pass1Svg.vbH, usePro2Pass);
+
+        // PASS 2: Visual Art Director Audit & Master Detail Upgrade (AI inspects its own Pass 1 render!)
+        if (usePro2Pass && workingApiKey) {
+          lastLiveRenderTs = 0;
+          lastLiveShapeCount = -1;
+          updateGenUI(56, `Pass 2/2: AI Inspecting Draft Visually & Fixing Defects (${modelName})...`, pass1Svg.shapeCount, modelName);
+          liveOverlayPartsText.textContent = `Auditing ${pass1Svg.shapeCount} Draft Shapes...`;
+
+          let finalCatNameForPolish = targetCatObj.name;
+          if (autoMatchManualCat && typeof parsed.categoryValue === "string") {
+            const rawCat = parsed.categoryValue.trim();
+            const [parsedId, parsedName] = rawCat.split("|").map(s => (s || "").trim());
+            const matched = OFFICIAL_21_CATEGORIES.find(
+              c => c.id === parsedId || c.name.toLowerCase() === (parsedName || rawCat).toLowerCase()
+            );
+            if (matched) finalCatNameForPolish = matched.name;
+          }
+
+          const polishResult = await runVisualArtDirectorPolishPass({
+            apiKey: workingApiKey,
+            modelName,
+            topicName: parsed.topicName || parsed.titleBase || manualTopic || targetCatObj.name,
+            categoryName: finalCatNameForPolish,
+            artStyle: chosenArtStyle,
+            pass1SvgInner: pass1Svg.inner,
+            vbW: pass1Svg.vbW,
+            vbH: pass1Svg.vbH,
+            primaryColor: parsed.primaryColor || state.primaryColor,
+            secondaryColor: parsed.secondaryColor || state.secondaryColor,
+            accentColor: parsed.accentColor || state.accentColor,
+            onProgress: updateGenUI,
+            onLivePartial: (accText, mName, pct) => {
+              const critMatch = accText.match(/"visualCritique"\s*:\s*"([^"]+)"/);
+              if (critMatch && critMatch[1]) {
+                planCard.classList.remove("hidden");
+                document.getElementById("aiPlanPartsCount").textContent = "Art Director Polish (Live)";
+                document.getElementById("aiPlanReasonText").textContent = `✨ Visual Audit: ${unescapeJsonSvgFragment(critMatch[1])}`;
+              }
+              const partial = extractLivePartialSvg(accText);
+              if (partial && partial.shapeCount > lastLiveShapeCount) {
+                const now = performance.now();
+                if (now - lastLiveRenderTs >= 140 || partial.shapeCount <= 4) {
+                  lastLiveRenderTs = now;
+                  lastLiveShapeCount = partial.shapeCount;
+                  liveOverlayPartsText.textContent = `Polishing Layer #${partial.shapeCount} Live ✓`;
+                  renderLivePartialSvgOnStage(partial.inner, partial.vbW, partial.vbH, true);
+                }
+                return partial.shapeCount;
+              }
+              return lastLiveShapeCount > 0 ? lastLiveShapeCount : 0;
+            }
+          });
+
+          if (polishResult && polishResult.validatedSvg && polishResult.validatedSvg.shapeCount >= Math.max(14, Math.floor(pass1Svg.shapeCount * 0.85))) {
+            finalSvg = polishResult.validatedSvg;
+            finalStreamedLiveCount = polishResult.streamedLiveCount;
+            visualCritiqueNote = polishResult.critique || "";
+          }
+        }
+
         // If response arrived all at once (e.g., direct fallback or burst chunk), still play live part-by-part drawing animation!
-        if (streamedLiveCount < 4) {
+        if (finalStreamedLiveCount < 4) {
           liveOverlaySubject.textContent = `🎨 ${parsed.topicName || parsed.titleBase || "Adobe Stock Vector"}`;
-          await animateProgressiveSvgReveal(validatedSvg.inner, validatedSvg.vbW, validatedSvg.vbH, (doneParts, totalParts) => {
-            const animPct = Math.min(99, Math.round(70 + (doneParts / totalParts) * 29));
+          await animateProgressiveSvgReveal(finalSvg.inner, finalSvg.vbW, finalSvg.vbH, (doneParts, totalParts) => {
+            const animPct = Math.min(99, Math.round(78 + (doneParts / totalParts) * 21));
             updateGenUI(animPct, `Drawing Vector Layer ${doneParts} / ${totalParts} (${modelName})...`, doneParts, modelName);
             liveOverlayPartsText.textContent = `Layer ${doneParts} / ${totalParts} Drawn`;
           });
         }
 
-        state.currentSvgInner = validatedSvg.inner;
-        state.svgViewBoxW = validatedSvg.vbW;
-        state.svgViewBoxH = validatedSvg.vbH;
+        state.currentSvgInner = finalSvg.inner;
+        state.svgViewBoxW = finalSvg.vbW;
+        state.svgViewBoxH = finalSvg.vbH;
         cachedSvgKey = "";
         cachedSvgImg = null;
 
-        document.getElementById("codeLinesBadge").textContent = `${validatedSvg.shapeCount} Shapes · ${modelName} ✓`;
+        document.getElementById("codeLinesBadge").textContent = `${finalSvg.shapeCount} Shapes · ${modelName}${visualCritiqueNote ? " (2-Pass Pro ✓)" : " ✓"}`;
 
         state.conceptTitleBase = (parsed.titleBase || parsed.topicName || "Commercial Vector Illustration").trim();
         state.baseKeywords = Array.isArray(parsed.keywords) && parsed.keywords.length >= 10 ? parsed.keywords : state.baseKeywords;
@@ -2025,12 +2342,15 @@ Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
         document.getElementById("activeCategoryPill").textContent = `Category #${finalCatObj.id}: ${finalCatObj.name}`;
         document.getElementById("activeConceptName").textContent = parsed.topicName || state.conceptTitleBase;
 
-        // Show AI Commercial Choice & Anatomy Plan card
+        // Show AI Commercial Choice, Visual Audit Fixes & Anatomy Plan card
         const partsArr = Array.isArray(parsed.anatomyParts) ? parsed.anatomyParts : [];
-        document.getElementById("aiPlanPartsCount").textContent = `${partsArr.length || validatedSvg.shapeCount} Planned Parts ✓`;
+        document.getElementById("aiPlanPartsCount").textContent = visualCritiqueNote
+          ? `2-Pass Visual Polish (${finalSvg.shapeCount} Shapes ✓)`
+          : `${partsArr.length || finalSvg.shapeCount} Planned Parts ✓`;
         document.getElementById("aiPlanReasonText").textContent =
+          (visualCritiqueNote ? `✨ Visual Polish: ${visualCritiqueNote} ` : "") +
           (parsed.whyItSells ? `${parsed.whyItSells}` : `Designed for Adobe Stock #${finalCatObj.id} ${finalCatObj.name}.`) +
-          (partsArr.length > 0 ? ` — Blueprint: ${partsArr.slice(0, 4).join(" · ")}` : "");
+          (!visualCritiqueNote && partsArr.length > 0 ? ` — Blueprint: ${partsArr.slice(0, 4).join(" · ")}` : "");
         planCard.classList.remove("hidden");
 
         const recordedTopic = (parsed.topicName || state.conceptTitleBase).trim();
@@ -2043,8 +2363,8 @@ Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
         document.getElementById("manualTopicInput").value = "";
         syncSeoMetadata();
         refreshPreviewCanvas();
-        updateGenUI(100, `100% Complete — ${validatedSvg.shapeCount} Shapes Ready (${modelName})!`, validatedSvg.shapeCount, modelName);
-        liveOverlayPartsText.textContent = `${validatedSvg.shapeCount} Shapes Complete ✓`;
+        updateGenUI(100, `100% Complete — ${finalSvg.shapeCount} Shapes Ready (${modelName})!`, finalSvg.shapeCount, modelName);
+        liveOverlayPartsText.textContent = `${finalSvg.shapeCount} Shapes Complete ✓`;
         statusBadge.textContent = "100% Ready ✓";
       } catch (err) {
         errorBox.textContent = `Generation Error: ${err.message}`;
