@@ -86,16 +86,18 @@
 
         <div class="flex flex-col gap-2">
           <div>
-            <label class="text-[10px] uppercase text-slate-400 font-semibold">Preferred AI Model</label>
+            <label class="text-[10px] uppercase text-slate-400 font-semibold">Preferred AI Model (3.6 / 3.5 Priority)</label>
             <select id="geminiModelSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-emerald-300 font-mono">
-              <option value="AUTO_FAST_PRO">⚡ Smart Fast-Pro (2.5-flash → 2.5-flash-lite → latest)</option>
-              <option value="gemini-2.5-flash">gemini-2.5-flash (Best Adobe Stock Vector Quality)</option>
-              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra Fast 3–6s)</option>
+              <option value="AUTO_36_35">⚡ Smart Auto (3.6-flash → 3.5-flash-lite → latest → 2.5)</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash (Pro Detail · Adobe Stock Vector ✓)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast 3.5 Vector Engine ✓)</option>
               <option value="gemini-flash-latest">gemini-flash-latest</option>
               <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash (2.5 Standard)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (2.5 Lite)</option>
               <option value="CUSTOM">Custom Model Name...</option>
             </select>
-            <input id="customModelInput" type="text" placeholder="Type model e.g. gemini-2.5-flash"
+            <input id="customModelInput" type="text" placeholder="Type model e.g. gemini-3.6-flash"
               class="hidden w-full mt-1.5 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white" />
           </div>
 
@@ -538,7 +540,13 @@
 
     const modelSelect = document.getElementById("geminiModelSelect");
     const customModelInput = document.getElementById("customModelInput");
+    const savedModelPref = localStorage.getItem("as_img_preferred_model_v1");
+    if (savedModelPref && [...modelSelect.options].some(o => o.value === savedModelPref)) {
+      modelSelect.value = savedModelPref;
+      customModelInput.classList.toggle("hidden", savedModelPref !== "CUSTOM");
+    }
     modelSelect.addEventListener("change", () => {
+      localStorage.setItem("as_img_preferred_model_v1", modelSelect.value);
       customModelInput.classList.toggle("hidden", modelSelect.value !== "CUSTOM");
     });
 
@@ -580,11 +588,11 @@
     async function pingSingleKeyFast(apiKey, keyIndex) {
       const t0 = performance.now();
       const shortK = `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}`;
-      const pingModels = ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-lite-latest"];
+      const pingModels = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
 
-      for (const pingModel of pingModels) {
+      const checks = await Promise.all(pingModels.map(async (pingModel) => {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 6000);
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${pingModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
           const resp = await fetch(url, {
@@ -595,32 +603,39 @@
               "x-goog-api-key": apiKey
             },
             body: JSON.stringify({
-              contents: [{ parts: [{ text: "ok" }] }],
+              contents: [{ parts: [{ text: "OK" }] }],
               generationConfig: {
-                maxOutputTokens: 2,
-                temperature: 0,
-                ...(pingModel.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+                maxOutputTokens: 4,
+                temperature: 0
               }
             })
           });
           clearTimeout(timeoutId);
-          const ms = Math.round(performance.now() - t0);
-          if (resp.ok) {
-            return { ok: true, idx: keyIndex, html: `<div class="text-emerald-400">✓ Key #${keyIndex + 1} (${shortK}): Online via ${pingModel} (${ms}ms)</div>` };
-          }
-          if (resp.status === 404) continue;
-          if (resp.status === 429) {
-            return { ok: false, idx: keyIndex, html: `<div class="text-amber-400">⚠ Key #${keyIndex + 1} (${shortK}): Rate Limited (429) — try another key</div>` };
-          }
-          return { ok: false, idx: keyIndex, html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): HTTP ${resp.status}</div>` };
-        } catch (e) {
+          return { model: pingModel, ok: resp.ok, status: resp.status };
+        } catch (_) {
           clearTimeout(timeoutId);
-          if (pingModel === pingModels[pingModels.length - 1]) {
-            return { ok: false, idx: keyIndex, html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): Timeout/Network Error</div>` };
-          }
+          return { model: pingModel, ok: false, status: 0 };
         }
+      }));
+
+      const ms = Math.round(performance.now() - t0);
+      const working = checks.filter(c => c.ok).map(c => c.model);
+      if (working.length > 0) {
+        return {
+          ok: true,
+          idx: keyIndex,
+          html: `<div class="text-emerald-400">✓ Key #${keyIndex + 1} (${shortK}): Online [${working.join(", ")}] (${ms}ms)</div>`
+        };
       }
-      return { ok: false, idx: keyIndex, html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): No compatible model responded</div>` };
+      if (checks.some(c => c.status === 429)) {
+        return { ok: false, idx: keyIndex, html: `<div class="text-amber-400">⚠ Key #${keyIndex + 1} (${shortK}): Rate Limited (429) — try another key</div>` };
+      }
+      const firstErrStatus = checks.find(c => c.status > 0)?.status;
+      return {
+        ok: false,
+        idx: keyIndex,
+        html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): ${firstErrStatus ? "HTTP " + firstErrStatus : "Timeout/Network Error"}</div>`
+      };
     }
 
     document.getElementById("testKeysBtn").addEventListener("click", async () => {
@@ -1260,22 +1275,30 @@
     async function callGeminiStreamingWithPct(promptText, onProgress) {
       const keys = getApiKeysArray();
       if (keys.length === 0) {
-        throw new Error("বাম পাশের ১ নম্বর বক্সে আপনার Gemini API Key (AIza...) পেস্ট করে Save Keys করুন!");
+        throw new Error("বাম পাশের ১ নম্বর বক্সে আপনার Gemini API Key (AQ. বা AIza...) পেস্ট করে Save Keys করুন!");
       }
 
       const selectedVal = modelSelect.value;
       let modelCandidates = [];
-      if (selectedVal === "AUTO_FAST_PRO") {
+      if (selectedVal === "AUTO_36_35") {
         modelCandidates = [
-          "gemini-2.5-flash",
+          "gemini-3.6-flash",
+          "gemini-3.5-flash-lite",
           "gemini-flash-latest",
+          "gemini-2.5-flash",
           "gemini-2.5-flash-lite",
           "gemini-flash-lite-latest"
         ];
       } else if (selectedVal === "CUSTOM") {
-        modelCandidates = [customModelInput.value.trim() || "gemini-2.5-flash"];
+        modelCandidates = [customModelInput.value.trim() || "gemini-3.6-flash"];
       } else {
-        modelCandidates = [selectedVal, "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+        modelCandidates = [...new Set([
+          selectedVal,
+          "gemini-3.6-flash",
+          "gemini-3.5-flash-lite",
+          "gemini-flash-latest",
+          "gemini-2.5-flash"
+        ])];
       }
 
       let lastError = null;
@@ -1288,22 +1311,23 @@
 
         for (const modelName of modelCandidates) {
           const controller = new AbortController();
-          const hardTimeoutId = setTimeout(() => controller.abort(new Error("Request timeout (48s)")), 48000);
-          let firstByteTimer = setTimeout(() => controller.abort(new Error("Model stall timeout (22s)")), 22000);
+          const hardTimeoutId = setTimeout(() => controller.abort(new Error("Request timeout (65s)")), 65000);
+          let firstByteTimer = setTimeout(() => controller.abort(new Error("Model stall timeout (30s)")), 30000);
 
           try {
             onProgress(10, `Step 1/2: AI Choosing Subject & Planning Anatomy (${modelName})...`, 0);
 
             const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
             const genConfig = {
-              temperature: 0.62,
-              maxOutputTokens: 7168,
-              responseMimeType: "application/json"
+              temperature: 0.65,
+              maxOutputTokens: 16384
             };
-            // Balanced 1024-token spatial reasoning budget on 2.5 Flash: fast (~3-5s) AND produces real connected anatomy!
+            // Gemini 2.5 models support explicit thinkingBudget + responseMimeType; 3.5/3.6 use native reasoning cleanly
             if (modelName === "gemini-2.5-flash") {
+              genConfig.responseMimeType = "application/json";
               genConfig.thinkingConfig = { thinkingBudget: 1024 };
             } else if (modelName === "gemini-2.5-flash-lite") {
+              genConfig.responseMimeType = "application/json";
               genConfig.thinkingConfig = { thinkingBudget: 512 };
             }
 
@@ -1350,11 +1374,12 @@
                   if (!jsonStr || jsonStr === "[DONE]") continue;
                   try {
                     const chunkObj = JSON.parse(jsonStr);
-                    const chunkText = chunkObj?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+                    const parts = chunkObj?.candidates?.[0]?.content?.parts || [];
+                    const chunkText = parts.filter(p => !p.thought).map(p => p.text || "").join("");
                     accumulatedText += chunkText;
                     const approxShapes = (accumulatedText.match(/<(path|rect|circle|ellipse|polygon|polyline)/gi) || []).length;
                     const inSvgPhase = accumulatedText.includes('"svgMarkup"');
-                    const pct = Math.min(95, Math.round(16 + (accumulatedText.length / 4800) * 79));
+                    const pct = Math.min(95, Math.round(16 + (accumulatedText.length / 5200) * 79));
                     const phaseMsg = inSvgPhase
                       ? `Step 2/2: Drawing Connected Vector Parts (${modelName})...`
                       : `Step 1/2: Finalizing Commercial Subject & Blueprint (${modelName})...`;
