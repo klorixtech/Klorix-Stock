@@ -240,6 +240,31 @@
         <!-- Live Preview Canvas Container -->
         <div class="relative w-full aspect-video rounded-xl overflow-hidden border-2 border-slate-800 shadow-2xl bg-slate-950 flex items-center justify-center">
           <canvas id="stageCanvas" width="1920" height="1080" class="max-w-full max-h-full object-contain block"></canvas>
+
+          <!-- LIVE STEP-BY-STEP GENERATION OVERLAY HUD (Non-blocking) -->
+          <div id="liveDrawOverlay" class="hidden pointer-events-none absolute inset-0 flex flex-col justify-between p-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-emerald-500/40 backdrop-blur-sm shadow">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="liveOverlayStep" class="text-[11px] font-bold text-emerald-300">Live Drawing...</span>
+              </div>
+              <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-cyan-500/40 backdrop-blur-sm shadow font-mono text-[10px]">
+                <span id="liveOverlayModel" class="text-cyan-300">gemini-3.6-flash</span>
+                <span class="text-slate-600">•</span>
+                <span id="liveOverlayPct" class="text-emerald-300 font-bold">0%</span>
+              </div>
+            </div>
+
+            <div class="rounded-lg bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm px-3 py-1.5 space-y-1 shadow-lg">
+              <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                <span id="liveOverlaySubject" class="text-white font-semibold truncate">AI Planning Adobe Stock Subject...</span>
+                <span id="liveOverlayPartsText" class="text-cyan-300 shrink-0">0 Parts Drawn</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="liveOverlayBar" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 transition-all duration-200" style="width: 5%"></div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- AI COMMERCIAL SUBJECT DECISION & ANATOMY BLUEPRINT STRIP -->
@@ -400,6 +425,9 @@
             <option value="20|Transport">20 — Transport</option>
             <option value="21|Travel">21 — Travel</option>
           </select>
+          <div id="downloadNamePreview" class="mt-1 text-[10px] font-mono text-cyan-300/90 truncate" title="Downloaded file name">
+            📁 File Name: Drinks - Commercial Vector Illustration.jpg
+          </div>
         </div>
 
         <!-- SEO Title -->
@@ -1056,11 +1084,34 @@
       updateSeoCounters();
     }
 
+    function buildCategoryFileName(categoryName, title, ext) {
+      const safeCat = (categoryName || "Graphic Resources")
+        .replace(/[<>:"/\\|?*]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const rawTitle = (title || "Illustration")
+        .replace(/[<>:"/\\|?*]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const shortTitle = rawTitle.length > 42
+        ? rawTitle.slice(0, 42).replace(/\s+\S*$/, "").trim()
+        : rawTitle;
+      return shortTitle ? `${safeCat} - ${shortTitle}.${ext}` : `${safeCat}.${ext}`;
+    }
+
     function updateSeoCounters() {
-      const titleLen = document.getElementById("seoTitleInput").value.trim().length;
+      const titleVal = document.getElementById("seoTitleInput").value.trim();
+      const titleLen = titleVal.length;
       const kws = document.getElementById("seoKeywordsInput").value.split(",").map(s => s.trim()).filter(Boolean);
       document.getElementById("titleCharBadge").textContent = `${titleLen} / 70 chars`;
       document.getElementById("kwCountBadge").textContent = `${kws.length} / 49 words`;
+      const previewEl = document.getElementById("downloadNamePreview");
+      if (previewEl) {
+        const [, activeCatName] = document.getElementById("categorySelect").value.split("|");
+        const previewName = buildCategoryFileName(activeCatName, titleVal || "Commercial Vector Illustration", "jpg");
+        previewEl.textContent = `📁 File Name: ${previewName}`;
+        previewEl.title = previewName;
+      }
     }
 
     document.getElementById("seoTitleInput").addEventListener("input", updateSeoCounters);
@@ -1140,15 +1191,18 @@
       });
     });
 
+    let paletteCycleIdx = 0;
     document.getElementById("randomPaletteBtn").addEventListener("click", () => {
       const palettes = [
         ["#1e293b", "#f59e0b", "#ec4899"],
         ["#312e81", "#f97316", "#38bdf8"],
         ["#0f172a", "#eab308", "#a855f7"],
         ["#1e3a8a", "#fb7185", "#facc15"],
-        ["#065f46", "#fbbf24", "#38bdf8"]
+        ["#065f46", "#fbbf24", "#38bdf8"],
+        ["#0f766e", "#f43f5e", "#facc15"]
       ];
-      const pick = palettes[Math.floor(Math.random() * palettes.length)];
+      paletteCycleIdx = (paletteCycleIdx + 1) % palettes.length;
+      const pick = palettes[paletteCycleIdx];
       state.primaryColor = pick[0];
       state.secondaryColor = pick[1];
       state.accentColor = pick[2];
@@ -1190,22 +1244,76 @@
       });
     });
 
+    function unescapeJsonSvgFragment(str) {
+      if (!str) return "";
+      return str
+        .replace(/\\"/g, '"')
+        .replace(/\\'/g, "'")
+        .replace(/\\n/g, "\n")
+        .replace(/\\r/g, "")
+        .replace(/\\t/g, " ")
+        .replace(/\\\//g, "/")
+        .replace(/\\\\/g, "\\");
+    }
+
     function extractJsonFromText(rawText) {
       if (!rawText || !rawText.trim()) throw new Error("Empty model output");
       const cleaned = rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
       const firstBrace = cleaned.indexOf("{");
       const lastBrace = cleaned.lastIndexOf("}");
-      if (firstBrace === -1 || lastBrace === -1) {
-        throw new Error("No JSON object found in model response");
+      const jsonSlice = (firstBrace !== -1 && lastBrace > firstBrace)
+        ? cleaned.slice(firstBrace, lastBrace + 1)
+        : cleaned;
+
+      // Pass 1: Strict standard JSON parse
+      try {
+        return JSON.parse(jsonSlice);
+      } catch (_) {}
+
+      // Pass 2: Repair trailing commas & raw control chars
+      try {
+        const repaired = jsonSlice
+          .replace(/,\s*([}\]])/g, "$1")
+          .replace(/\r?\n/g, "\\n");
+        return JSON.parse(repaired);
+      } catch (_) {}
+
+      // Pass 3: Resilient field + raw SVG extractor (immune to unescaped quotes in svgMarkup on 3.5/3.6)
+      const svgMatch = cleaned.match(/<svg[\s\S]*?<\/svg>/i);
+      const rawSvgExtracted = svgMatch ? unescapeJsonSvgFragment(svgMatch[0]) : "";
+      if (!rawSvgExtracted) {
+        throw new Error("Model response did not contain valid JSON or SVG markup");
       }
-      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+
+      const grabString = (key) => {
+        const m = cleaned.match(new RegExp(`"${key}"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"`, "i"));
+        return m ? unescapeJsonSvgFragment(m[1]).trim() : "";
+      };
+      const grabArray = (key) => {
+        const m = cleaned.match(new RegExp(`"${key}"\\s*:\\s*\\[([\\s\\S]*?)\\]`, "i"));
+        if (!m) return [];
+        return [...m[1].matchAll(/"((?:\\.|[^"\\])*)"/g)].map(x => unescapeJsonSvgFragment(x[1]).trim()).filter(Boolean);
+      };
+
+      return {
+        topicName: grabString("topicName") || "Commercial Vector Illustration",
+        whyItSells: grabString("whyItSells"),
+        anatomyParts: grabArray("anatomyParts"),
+        primaryColor: grabString("primaryColor"),
+        secondaryColor: grabString("secondaryColor"),
+        accentColor: grabString("accentColor"),
+        categoryValue: grabString("categoryValue"),
+        titleBase: grabString("titleBase"),
+        keywords: grabArray("keywords"),
+        svgMarkup: rawSvgExtracted
+      };
     }
 
     function sanitizeAndValidateVectorSvg(rawSvg) {
       if (!rawSvg || typeof rawSvg !== "string") {
         throw new Error("Model returned empty SVG markup");
       }
-      let cleaned = rawSvg
+      let cleaned = unescapeJsonSvgFragment(rawSvg)
         .replace(/```svg|```xml|```/gi, "")
         .replace(/<script[\s\S]*?<\/script>/gi, "")
         .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
@@ -1214,6 +1322,7 @@
         .replace(/<image[^>]*\/?>(?:<\/image>)?/gi, "")
         .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, "")
         .replace(/javascript:/gi, "")
+        .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;")
         .trim();
 
       let vbW = 1000;
@@ -1242,6 +1351,13 @@
         ""
       );
 
+      // Auto-balance trailing unclosed <g> tags if output clipped slightly
+      const openGCount = (inner.match(/<g\b[^>]*>/gi) || []).length - (inner.match(/<g\b[^>]*\/>/gi) || []).length;
+      const closeGCount = (inner.match(/<\/g>/gi) || []).length;
+      if (openGCount > closeGCount) {
+        inner += "</g>".repeat(openGCount - closeGCount);
+      }
+
       const testSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}">${inner}</svg>`;
       const parser = new DOMParser();
       const doc = parser.parseFromString(testSvg, "image/svg+xml");
@@ -1250,11 +1366,186 @@
       }
 
       const shapeCount = doc.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, line").length;
-      if (shapeCount < 16) {
+      if (shapeCount < 12) {
         throw new Error(`Too simple (${shapeCount} shapes) — retrying for richer Adobe Stock artwork`);
       }
 
       return { inner, vbW, vbH, shapeCount };
+    }
+
+    /********************************************************************
+     * LIVE STEP-BY-STEP PROGRESSIVE SVG PREVIEW ENGINE ON STAGE CANVAS
+     ********************************************************************/
+    let livePreviewSeq = 0;
+    let lastLiveRenderTs = 0;
+    let lastLiveShapeCount = -1;
+
+    function drawLiveStudioBackground(targetCtx, W, H, showGrid) {
+      targetCtx.save();
+      if (state.bgMode === "white") {
+        targetCtx.fillStyle = "#FFFFFF";
+        targetCtx.fillRect(0, 0, W, H);
+      } else if (state.bgMode === "softLight") {
+        const g = targetCtx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, "#f8fafc");
+        g.addColorStop(1, "#e2e8f0");
+        targetCtx.fillStyle = g;
+        targetCtx.fillRect(0, 0, W, H);
+      } else if (state.bgMode === "green") {
+        targetCtx.fillStyle = "#00FF00";
+        targetCtx.fillRect(0, 0, W, H);
+      } else {
+        const g = targetCtx.createRadialGradient(W * 0.5, H * 0.45, W * 0.05, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+        g.addColorStop(0, "#172554");
+        g.addColorStop(0.55, "#0b1120");
+        g.addColorStop(1, "#050811");
+        targetCtx.fillStyle = g;
+        targetCtx.fillRect(0, 0, W, H);
+      }
+
+      if (showGrid) {
+        const gridColor = state.bgMode === "darkSlate" ? "rgba(56, 189, 248, 0.12)" : "rgba(15, 23, 42, 0.07)";
+        targetCtx.strokeStyle = gridColor;
+        targetCtx.lineWidth = 2;
+        const step = 120;
+        targetCtx.beginPath();
+        for (let x = step; x < W; x += step) {
+          targetCtx.moveTo(x, 0);
+          targetCtx.lineTo(x, H);
+        }
+        for (let y = step; y < H; y += step) {
+          targetCtx.moveTo(0, y);
+          targetCtx.lineTo(W, y);
+        }
+        targetCtx.stroke();
+
+        // Subtle center guide crosshair
+        targetCtx.strokeStyle = state.bgMode === "darkSlate" ? "rgba(16, 185, 129, 0.28)" : "rgba(16, 185, 129, 0.24)";
+        targetCtx.setLineDash([12, 10]);
+        targetCtx.beginPath();
+        targetCtx.moveTo(W * 0.5, 60);
+        targetCtx.lineTo(W * 0.5, H - 60);
+        targetCtx.moveTo(60, H * 0.5);
+        targetCtx.lineTo(W - 60, H * 0.5);
+        targetCtx.stroke();
+        targetCtx.setLineDash([]);
+      }
+      targetCtx.restore();
+    }
+
+    function extractLivePartialSvg(accumulatedText) {
+      const svgIdx = accumulatedText.search(/<svg\b/i);
+      if (svgIdx === -1) return null;
+
+      let rawSlice = unescapeJsonSvgFragment(accumulatedText.slice(svgIdx));
+      const openMatch = rawSlice.match(/^<svg[^>]*>/i);
+      if (!openMatch) return null;
+
+      let vbW = 1000;
+      let vbH = 1000;
+      const vbMatch = openMatch[0].match(/viewBox\s*=\s*["']([^"']+)["']/i);
+      if (vbMatch) {
+        const nums = vbMatch[1].trim().split(/[\s,]+/).map(Number);
+        if (nums.length === 4 && nums[2] > 0 && nums[3] > 0) {
+          vbW = nums[2];
+          vbH = nums[3];
+        }
+      }
+
+      let body = rawSlice.slice(openMatch[0].length);
+      const closeSvgIdx = body.search(/<\/svg>/i);
+      if (closeSvgIdx !== -1) body = body.slice(0, closeSvgIdx);
+
+      // Cut at the last completed '>' so no half-streamed tag breaks XML parsing
+      const lastGt = body.lastIndexOf(">");
+      if (lastGt === -1) return null;
+      body = body.slice(0, lastGt + 1);
+
+      // Clean bare '&'
+      body = body.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
+
+      // If <defs> is still streaming, wait until </defs> closes
+      const hasOpenDefs = /<defs\b/i.test(body);
+      const hasCloseDefs = /<\/defs>/i.test(body);
+      if (hasOpenDefs && !hasCloseDefs) return null;
+
+      // Strip accidental full-bleed background rect
+      body = body.replace(
+        /<rect\b[^>]*width\s*=\s*["'](100%|1000|1200|1920)["'][^>]*height\s*=\s*["'](100%|1000|675|1080)["'][^>]*\/?>(?:<\/rect>)?/gi,
+        ""
+      );
+
+      // Balance any currently open <g> tags while streaming
+      const openG = (body.match(/<g\b[^>]*>/gi) || []).length - (body.match(/<g\b[^>]*\/>/gi) || []).length;
+      const closeG = (body.match(/<\/g>/gi) || []).length;
+      if (openG > closeG) body += "</g>".repeat(openG - closeG);
+
+      const shapeCount = (body.match(/<(?:path|rect|circle|ellipse|polygon|polyline|line)\b/gi) || []).length;
+      if (shapeCount === 0) return null;
+
+      return { inner: body, vbW, vbH, shapeCount };
+    }
+
+    function renderLivePartialSvgOnStage(partialInner, vbW, vbH, showGrid = true) {
+      const seq = ++livePreviewSeq;
+      const W = canvas.width;
+      const H = canvas.height;
+      const testSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="1200" height="${Math.round(1200 * (vbH / vbW))}">${partialInner}</svg>`;
+
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(testSvg, "image/svg+xml");
+      if (doc.querySelector("parsererror")) return;
+
+      const blob = new Blob([testSvg], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        if (seq !== livePreviewSeq) return;
+        drawLiveStudioBackground(ctx, W, H, showGrid);
+        const u = Math.min(W, H) / 1080;
+        const baseFitScale = Math.min((W * 0.92) / vbW, (H * 0.92) / vbH);
+        const drawW = vbW * baseFitScale * state.scale;
+        const drawH = vbH * baseFitScale * state.scale;
+        ctx.save();
+        ctx.translate(W * 0.5 + state.posX * u, H * 0.5 + state.posY * u);
+        ctx.rotate((state.rotationDeg * Math.PI) / 180);
+        ctx.scale(state.flipX, state.flipY);
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+        ctx.restore();
+      };
+      img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
+    }
+
+    async function animateProgressiveSvgReveal(fullInner, vbW, vbH, onPartStep) {
+      const wrapSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}">${fullInner}</svg>`;
+      const doc = new DOMParser().parseFromString(wrapSvg, "image/svg+xml");
+      if (doc.querySelector("parsererror")) return;
+
+      const svgRoot = doc.documentElement;
+      const serializer = new XMLSerializer();
+      const defsParts = [];
+      const drawNodes = [];
+      for (const child of Array.from(svgRoot.children)) {
+        const tag = child.tagName.toLowerCase();
+        if (tag === "defs" || tag === "style") {
+          defsParts.push(serializer.serializeToString(child));
+        } else {
+          drawNodes.push(serializer.serializeToString(child));
+        }
+      }
+      if (drawNodes.length <= 2) return;
+
+      const total = drawNodes.length;
+      const stepSize = Math.max(1, Math.ceil(total / 16));
+      for (let i = stepSize; i <= total; i = Math.min(total, i + stepSize)) {
+        const partial = defsParts.join("") + drawNodes.slice(0, i).join("");
+        renderLivePartialSvgOnStage(partial, vbW, vbH, i < total);
+        if (onPartStep) onPartStep(i, total);
+        await new Promise(r => setTimeout(r, 85));
+        if (i === total) break;
+      }
     }
 
     function pickFreshConceptCandidates(catObj, count = 4) {
@@ -1272,7 +1563,44 @@
       return pool.slice(0, Math.min(count, pool.length));
     }
 
-    async function callGeminiStreamingWithPct(promptText, onProgress) {
+    async function fetchNonStreamingFallback(modelName, apiKey, promptText, genConfig, onProgress) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(new Error("Non-stream timeout (65s)")), 65000);
+      try {
+        onProgress(32, `Direct Sync Mode on ${modelName} (Guaranteed Response)...`, 0);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(url, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: genConfig
+          })
+        });
+        clearTimeout(timeoutId);
+        if (!resp.ok) {
+          const errText = await resp.text();
+          if (resp.status === 401 || resp.status === 403) {
+            throw new Error(`AUTH_ERROR_${resp.status}: Invalid or restricted API key`);
+          }
+          throw new Error(`HTTP_${resp.status} on ${modelName}: ${errText.slice(0, 80)}`);
+        }
+        const data = await resp.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const text = parts.filter(p => !p.thought).map(p => p.text || "").join("\n").trim();
+        if (!text) throw new Error(`Empty direct output from ${modelName}`);
+        return text;
+      } catch (e) {
+        clearTimeout(timeoutId);
+        throw e;
+      }
+    }
+
+    async function callGeminiStreamingWithPct(promptText, onProgress, onLivePartial) {
       const keys = getApiKeysArray();
       if (keys.length === 0) {
         throw new Error("বাম পাশের ১ নম্বর বক্সে আপনার Gemini API Key (AQ. বা AIza...) পেস্ট করে Save Keys করুন!");
@@ -1310,27 +1638,35 @@
         updateKeyBadges();
 
         for (const modelName of modelCandidates) {
+          const isPro36 = modelName.includes("3.6");
+          const hardLimitMs = isPro36 ? 85000 : 60000;
+          const idleLimitMs = isPro36 ? 40000 : 28000;
           const controller = new AbortController();
-          const hardTimeoutId = setTimeout(() => controller.abort(new Error("Request timeout (65s)")), 65000);
-          let firstByteTimer = setTimeout(() => controller.abort(new Error("Model stall timeout (30s)")), 30000);
+          const hardTimeoutId = setTimeout(() => controller.abort(new Error(`Request timeout (${hardLimitMs / 1000}s)`)), hardLimitMs);
+          let idleTimer = setTimeout(() => controller.abort(new Error(`Model stall timeout (${idleLimitMs / 1000}s)`)), idleLimitMs);
 
+          const resetIdleTimer = () => {
+            if (idleTimer) clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => controller.abort(new Error("Stream idle timeout")), idleLimitMs);
+          };
+
+          const genConfig = {
+            temperature: 0.65,
+            maxOutputTokens: 16384
+          };
+          if (modelName === "gemini-2.5-flash") {
+            genConfig.responseMimeType = "application/json";
+            genConfig.thinkingConfig = { thinkingBudget: 1024 };
+          } else if (modelName === "gemini-2.5-flash-lite") {
+            genConfig.responseMimeType = "application/json";
+            genConfig.thinkingConfig = { thinkingBudget: 512 };
+          }
+
+          let liveDrawnCount = 0;
           try {
-            onProgress(10, `Step 1/2: AI Choosing Subject & Planning Anatomy (${modelName})...`, 0);
+            onProgress(10, `Step 1/2: AI Choosing Subject & Planning Anatomy (${modelName})...`, 0, modelName);
 
             const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
-            const genConfig = {
-              temperature: 0.65,
-              maxOutputTokens: 16384
-            };
-            // Gemini 2.5 models support explicit thinkingBudget + responseMimeType; 3.5/3.6 use native reasoning cleanly
-            if (modelName === "gemini-2.5-flash") {
-              genConfig.responseMimeType = "application/json";
-              genConfig.thinkingConfig = { thinkingBudget: 1024 };
-            } else if (modelName === "gemini-2.5-flash-lite") {
-              genConfig.responseMimeType = "application/json";
-              genConfig.thinkingConfig = { thinkingBudget: 512 };
-            }
-
             const resp = await fetch(streamUrl, {
               method: "POST",
               signal: controller.signal,
@@ -1344,13 +1680,24 @@
               })
             });
 
-            clearTimeout(firstByteTimer);
-            firstByteTimer = null;
+            resetIdleTimer();
 
             if (!resp.ok) {
               const errText = await resp.text();
               if (resp.status === 401 || resp.status === 403) {
                 throw new Error(`AUTH_ERROR_${resp.status}: Invalid or restricted API key`);
+              }
+              if (resp.status === 429 || resp.status === 503) {
+                await new Promise(r => setTimeout(r, 900));
+              }
+              // On 3.5 / 3.6 if SSE endpoint fails with 400/500/503, try direct generateContent once before switching model
+              if ((modelName.includes("3.6") || modelName.includes("3.5")) && (resp.status === 400 || resp.status === 500 || resp.status === 503)) {
+                clearTimeout(hardTimeoutId);
+                clearTimeout(idleTimer);
+                const directText = await fetchNonStreamingFallback(modelName, apiKey, promptText, genConfig, (p, m, s) => onProgress(p, m, s, modelName));
+                const parsedDirect = extractJsonFromText(directText);
+                const validatedDirect = sanitizeAndValidateVectorSvg(parsedDirect.svgMarkup);
+                return { parsed: parsedDirect, validatedSvg: validatedDirect, modelName, streamedLiveCount: 0 };
               }
               throw new Error(`HTTP_${resp.status} on ${modelName}: ${errText.slice(0, 80)}`);
             }
@@ -1358,50 +1705,80 @@
             const reader = resp.body.getReader();
             const decoder = new TextDecoder();
             let accumulatedText = "";
+            let thoughtChars = 0;
             let sseBuffer = "";
+
+            const processSseLine = (rawLine) => {
+              const trimmed = rawLine.trim();
+              if (!trimmed.startsWith("data:")) return;
+              const jsonStr = trimmed.slice(5).trim();
+              if (!jsonStr || jsonStr === "[DONE]") return;
+              try {
+                const chunkObj = JSON.parse(jsonStr);
+                const parts = chunkObj?.candidates?.[0]?.content?.parts || [];
+                let chunkOut = "";
+                for (const p of parts) {
+                  if (p.thought) {
+                    thoughtChars += (p.text || "").length;
+                  } else if (p.text) {
+                    chunkOut += p.text;
+                  }
+                }
+                if (chunkOut) {
+                  accumulatedText += chunkOut;
+                  const approxShapes = (accumulatedText.match(/<(path|rect|circle|ellipse|polygon|polyline|line)\b/gi) || []).length;
+                  const inSvgPhase = accumulatedText.includes('"svgMarkup"') || accumulatedText.includes("<svg");
+                  const pct = Math.min(95, Math.round(18 + (accumulatedText.length / 5400) * 77));
+                  const phaseMsg = inSvgPhase
+                    ? `Step 2/2: Drawing Vector Parts Live (${approxShapes} shapes · ${modelName})...`
+                    : `Step 1/2: Planning Commercial Subject & Anatomy (${modelName})...`;
+                  onProgress(pct, phaseMsg, approxShapes, modelName);
+                  if (onLivePartial) {
+                    const renderedShapes = onLivePartial(accumulatedText, modelName, pct);
+                    if (renderedShapes > liveDrawnCount) liveDrawnCount = renderedShapes;
+                  }
+                } else if (thoughtChars > 0) {
+                  const thinkPct = Math.min(22, 10 + Math.round(thoughtChars / 300));
+                  onProgress(thinkPct, `Step 1/2: AI Reasoning & Designing Connected Anatomy (${modelName})...`, 0, modelName);
+                }
+              } catch (_) {}
+            };
 
             while (true) {
               const { done, value } = await reader.read();
               if (done) break;
+              resetIdleTimer();
               sseBuffer += decoder.decode(value, { stream: true });
               const lines = sseBuffer.split("\n");
               sseBuffer = lines.pop() || "";
-
-              for (const line of lines) {
-                const trimmed = line.trim();
-                if (trimmed.startsWith("data:")) {
-                  const jsonStr = trimmed.slice(5).trim();
-                  if (!jsonStr || jsonStr === "[DONE]") continue;
-                  try {
-                    const chunkObj = JSON.parse(jsonStr);
-                    const parts = chunkObj?.candidates?.[0]?.content?.parts || [];
-                    const chunkText = parts.filter(p => !p.thought).map(p => p.text || "").join("");
-                    accumulatedText += chunkText;
-                    const approxShapes = (accumulatedText.match(/<(path|rect|circle|ellipse|polygon|polyline)/gi) || []).length;
-                    const inSvgPhase = accumulatedText.includes('"svgMarkup"');
-                    const pct = Math.min(95, Math.round(16 + (accumulatedText.length / 5200) * 79));
-                    const phaseMsg = inSvgPhase
-                      ? `Step 2/2: Drawing Connected Vector Parts (${modelName})...`
-                      : `Step 1/2: Finalizing Commercial Subject & Blueprint (${modelName})...`;
-                    onProgress(pct, phaseMsg, approxShapes);
-                  } catch (_) {}
-                }
-              }
+              for (const line of lines) processSseLine(line);
+            }
+            // Flush any trailing SSE buffer chunk after stream ends!
+            if (sseBuffer.trim()) {
+              for (const line of sseBuffer.split("\n")) processSseLine(line);
             }
 
             clearTimeout(hardTimeoutId);
+            clearTimeout(idleTimer);
 
             if (!accumulatedText.trim()) {
+              // Auto-fallback to direct :generateContent on same 3.5/3.6 model if stream returned empty
+              if (modelName.includes("3.6") || modelName.includes("3.5")) {
+                const directText = await fetchNonStreamingFallback(modelName, apiKey, promptText, genConfig, (p, m, s) => onProgress(p, m, s, modelName));
+                const parsedDirect = extractJsonFromText(directText);
+                const validatedDirect = sanitizeAndValidateVectorSvg(parsedDirect.svgMarkup);
+                return { parsed: parsedDirect, validatedSvg: validatedDirect, modelName, streamedLiveCount: 0 };
+              }
               throw new Error(`Empty output from ${modelName}, switching model...`);
             }
 
-            onProgress(97, "Validating Connected SVG Anatomy & Quality...", 0);
+            onProgress(97, `Validating Connected SVG Anatomy (${modelName})...`, liveDrawnCount, modelName);
             const parsed = extractJsonFromText(accumulatedText);
             const validatedSvg = sanitizeAndValidateVectorSvg(parsed.svgMarkup);
-            return { parsed, validatedSvg, modelName };
+            return { parsed, validatedSvg, modelName, streamedLiveCount: liveDrawnCount };
           } catch (err) {
             clearTimeout(hardTimeoutId);
-            if (firstByteTimer) clearTimeout(firstByteTimer);
+            if (idleTimer) clearTimeout(idleTimer);
             console.warn(`[Key #${keyIdx + 1} | ${modelName}] failed:`, err.message);
             lastError = err;
             if (String(err.message).startsWith("AUTH_ERROR_")) break;
@@ -1447,9 +1824,25 @@
 
       const exactCategoryValue = `${targetCatObj.id}|${targetCatObj.name}`;
 
+      const liveOverlay = document.getElementById("liveDrawOverlay");
+      const liveOverlayStep = document.getElementById("liveOverlayStep");
+      const liveOverlayModel = document.getElementById("liveOverlayModel");
+      const liveOverlayPct = document.getElementById("liveOverlayPct");
+      const liveOverlaySubject = document.getElementById("liveOverlaySubject");
+      const liveOverlayPartsText = document.getElementById("liveOverlayPartsText");
+      const liveOverlayBar = document.getElementById("liveOverlayBar");
+      const planCard = document.getElementById("aiPlanCard");
+
       btn.disabled = true;
       progBox.classList.remove("hidden");
+      liveOverlay.classList.remove("hidden");
       statusBadge.textContent = "0%";
+      lastLiveRenderTs = 0;
+      lastLiveShapeCount = -1;
+      liveOverlaySubject.textContent = manualTopic ? `Target: ${manualTopic}` : `AI Choosing Best Subject for #${targetCatObj.id} ${targetCatObj.name}...`;
+      liveOverlayPartsText.textContent = "Preparing Canvas...";
+      liveOverlayBar.style.width = "6%";
+      drawLiveStudioBackground(ctx, canvas.width, canvas.height, true);
 
       const tStart = performance.now();
       const timerId = setInterval(() => {
@@ -1457,17 +1850,63 @@
         document.getElementById("aiTimerText").textContent = `Elapsed: ${elapsed}s`;
       }, 200);
 
-      function updateGenUI(pct, msg, shapeCount) {
+      function updateGenUI(pct, msg, shapeCount, activeModel) {
         pctBadge.textContent = `${pct}%`;
         statusBadge.textContent = `${pct}%`;
         progBar.style.width = `${pct}%`;
         stepText.textContent = msg;
+        liveOverlayStep.textContent = msg;
+        liveOverlayPct.textContent = `${pct}%`;
+        liveOverlayBar.style.width = `${pct}%`;
+        if (activeModel) liveOverlayModel.textContent = activeModel;
         if (shapeCount > 0) {
           codeSizeText.textContent = `Vector Shapes: ${shapeCount}`;
+          liveOverlayPartsText.textContent = `Drawing Part #${shapeCount} live...`;
         }
       }
 
-      updateGenUI(6, `Step 1/2: AI Choosing Commercial Subject for #${targetCatObj.id} ${targetCatObj.name}...`, 0);
+      function handleLiveStreamChunk(accumulatedText, activeModel, pct) {
+        // 1. Live-update Subject Name & Anatomy Blueprint as soon as Step 1 streams in
+        const topicMatch = accumulatedText.match(/"topicName"\s*:\s*"([^"]+)"/);
+        if (topicMatch && topicMatch[1]) {
+          const liveTopic = unescapeJsonSvgFragment(topicMatch[1]);
+          liveOverlaySubject.textContent = `🎨 ${liveTopic}`;
+          document.getElementById("activeConceptName").textContent = liveTopic;
+        }
+        const whyMatch = accumulatedText.match(/"whyItSells"\s*:\s*"([^"]+)"/);
+        const livePartsMatches = [...accumulatedText.matchAll(/"(\d+\.\s+[^"]{6,120})"/g)].map(m => m[1]);
+        if (whyMatch || livePartsMatches.length > 0) {
+          planCard.classList.remove("hidden");
+          document.getElementById("aiPlanPartsCount").textContent = livePartsMatches.length > 0
+            ? `${livePartsMatches.length} Parts Planned (Live)`
+            : "Planning Anatomy...";
+          document.getElementById("aiPlanReasonText").textContent =
+            (whyMatch ? unescapeJsonSvgFragment(whyMatch[1]) : "Planning commercial Adobe Stock composition...") +
+            (livePartsMatches.length > 0 ? ` — ${livePartsMatches.slice(0, 4).join(" · ")}` : "");
+        }
+
+        // 2. Live-draw completed SVG vector shapes onto #stageCanvas as they stream in!
+        const partial = extractLivePartialSvg(accumulatedText);
+        if (partial && partial.shapeCount > lastLiveShapeCount) {
+          const now = performance.now();
+          if (now - lastLiveRenderTs >= 140 || partial.shapeCount <= 3) {
+            lastLiveRenderTs = now;
+            lastLiveShapeCount = partial.shapeCount;
+            liveOverlayPartsText.textContent = `${partial.shapeCount} Shapes Drawn Live ✓`;
+            renderLivePartialSvgOnStage(partial.inner, partial.vbW, partial.vbH, true);
+          }
+          return partial.shapeCount;
+        }
+        return lastLiveShapeCount > 0 ? lastLiveShapeCount : 0;
+      }
+
+      updateGenUI(6, `Step 1/2: AI Choosing Commercial Subject for #${targetCatObj.id} ${targetCatObj.name}...`, 0, modelSelect.value);
+
+      const autoMatchManualCat = Boolean(manualTopic && modeVal === "AUTO_ROTATE_21");
+      const allCategoriesPromptList = OFFICIAL_21_CATEGORIES.map(c => `${c.id}|${c.name}`).join(", ");
+      const categoryPromptLine = autoMatchManualCat
+        ? `OFFICIAL ADOBE STOCK CATEGORY: Pick the SINGLE MOST ACCURATE official Adobe Stock category for "${manualTopic}" from these exact 21 options: [${allCategoriesPromptList}] and output it verbatim in "categoryValue".`
+        : `OFFICIAL ADOBE STOCK CATEGORY: #${targetCatObj.id} "${targetCatObj.name}"`;
 
       const subjectInstruction = manualTopic
         ? `USER REQUESTED SUBJECT (illustrate this exact recognizable single object): "${manualTopic}"`
@@ -1476,7 +1915,7 @@
       const systemPrompt = `You are a Principal Adobe Stock Vector Illustrator (Freepik / Adobe Stock Top Contributor).
 Your #1 job is to draw a 100% UNMISTAKABLE, RECOGNIZABLE, ANATOMICALLY ACCURATE, BEAUTIFUL SINGLE HERO VECTOR ILLUSTRATION that commercial buyers will immediately recognize in 0.5 seconds and download.
 
-OFFICIAL ADOBE STOCK CATEGORY: #${targetCatObj.id} "${targetCatObj.name}"
+${categoryPromptLine}
 ${subjectInstruction}
 VISUAL ART STYLE: ${chosenArtStyle}
 
@@ -1486,23 +1925,24 @@ BANNED / ALREADY USED TOPICS (DO NOT REPEAT):
 STRICT WORKFLOW — PLAN ANATOMY FIRST, THEN DRAW WITH EXACT COORDINATES:
 Step 1 (Inside JSON BEFORE svgMarkup):
 - Decide the exact concrete single subject ("topicName") and briefly state why buyers download it ("whyItSells").
-- Write "anatomyParts": 6 to 9 ordered back-to-front structural parts with EXACT (x, y) coordinates on a square viewBox="0 0 1000 1000" grid (center is 500,500; hero fills x=200..800, y=160..840). Every part MUST state exactly where it touches/connects to its parent part!
+- Write "anatomyParts": 6 to 9 ordered back-to-front structural parts with EXACT (x, y) coordinates on a square viewBox='0 0 1000 1000' grid (center is 500,500; hero fills x=200..800, y=160..840). Every part MUST state exactly where it touches/connects to its parent part!
 
 Step 2 (Draw "svgMarkup" following your exact "anatomyParts" coordinates):
 - CRITICAL RULE — ZERO MEANINGLESS ABSTRACT SHAPES!
   Every shape MUST belong to the real physical anatomy of the chosen object (e.g., for a bird: branch -> gripping claws -> tail feathers -> curved body -> belly highlight -> layered wing with feather tips -> head overlapping neck -> pointed two-tone beak attached to head -> glossy eye with white catchlight -> green leaves attached to branch; for a robot: shadow -> legs/feet -> rounded torso with glowing chest panel -> shoulder joints -> articulated arms/hands -> neck -> rounded head with visor screen, glowing eyes & antenna; for a water bottle: shadow -> cylindrical body with top/bottom ellipses -> insulated gloss stripe -> shoulder taper -> threaded neck -> cap with carry loop -> water droplets & fresh leaf).
 - CONNECTED GEOMETRY & CLEAN SILHOUETTE:
   Overlap connected joints cleanly by 10–25px so NO part floats awkwardly in mid-air!
-- PROFESSIONAL ADOBE ILLUSTRATOR SHADING (35 to 68 clean SVG elements):
+- PROFESSIONAL ADOBE ILLUSTRATOR SHADING (32 to 65 clean SVG elements):
   * Define 4–6 rich <linearGradient> / <radialGradient> fills inside <defs> using your chosen "primaryColor", "secondaryColor", and "accentColor" plus crisp highlights (#ffffff at 0.25–0.5 opacity) and dark shadow tones.
   * Add light-side / shadow-side volume planes and glossy specular strips.
-  * Use clean refined strokes ONLY where helpful (stroke-width="2" to "3.5", stroke-linecap="round", stroke-linejoin="round"), NEVER clunky 8px black cartoon outlines.
-  * Ground the hero with a soft translucent elliptical contact shadow around y=820..860 (fill="#0f172a" opacity="0.14").
+  * Use clean refined strokes ONLY where helpful (stroke-width='2' to '3.5', stroke-linecap='round', stroke-linejoin='round'), NEVER clunky 8px black cartoon outlines.
+  * Ground the hero with a soft translucent elliptical contact shadow around y=820..860 (fill='#0f172a' opacity='0.14').
   * Transparent background ONLY (NO full-canvas background <rect>).
   * ZERO <text>, ZERO letters/numbers, ZERO brand logos, ZERO <image>.
+  * IMPORTANT JSON SAFETY: Use SINGLE QUOTES (') for ALL XML attributes inside "svgMarkup" (never unescaped double quotes) and put svgMarkup on ONE single line!
 
 GOLDEN REFERENCE EXAMPLE OF CONNECTED 1000x1000 ANATOMY (Cute Bluebird on Branch — follow this level of connected structure & clarity for YOUR chosen subject!):
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><defs><linearGradient id="bBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient><linearGradient id="bBelly" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef3c7"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient><linearGradient id="bLeaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs><ellipse cx="500" cy="835" rx="220" ry="26" fill="#0f172a" opacity="0.13"/><path d="M180,720 Q480,660 820,635" fill="none" stroke="#78350f" stroke-width="26" stroke-linecap="round"/><path d="M240,705 C210,645 265,610 315,655 C285,685 260,700 240,705 Z" fill="url(#bLeaf)"/><path d="M745,642 C780,585 845,595 835,648 C800,660 765,655 745,642 Z" fill="url(#bLeaf)"/><path d="M365,560 L215,680 L255,710 L395,600 Z" fill="#1e3a8a"/><path d="M475,615 L465,682 M530,612 L538,672" stroke="#d97706" stroke-width="12" stroke-linecap="round"/><ellipse cx="485" cy="515" rx="145" ry="118" fill="url(#bBody)"/><path d="M435,595 C525,628 625,585 628,490 C570,488 490,520 435,595 Z" fill="url(#bBelly)"/><path d="M375,475 C425,435 530,455 545,525 C490,565 395,555 360,515 Z" fill="#0284c7"/><path d="M405,495 C445,472 505,485 520,520" fill="none" stroke="#bae6fd" stroke-width="8" stroke-linecap="round" opacity="0.65"/><circle cx="600" cy="365" r="88" fill="url(#bBody)"/><path d="M675,345 L778,376 L672,398 Z" fill="#f59e0b"/><path d="M675,374 L775,376 L672,398 Z" fill="#d97706"/><circle cx="622" cy="352" r="16" fill="#0f172a"/><circle cx="627" cy="346" r="5" fill="#ffffff"/></svg>
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs><linearGradient id='bBody' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#38bdf8'/><stop offset='100%' stop-color='#1d4ed8'/></linearGradient><linearGradient id='bBelly' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#fef3c7'/><stop offset='100%' stop-color='#f59e0b'/></linearGradient><linearGradient id='bLeaf' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#4ade80'/><stop offset='100%' stop-color='#15803d'/></linearGradient></defs><ellipse cx='500' cy='835' rx='220' ry='26' fill='#0f172a' opacity='0.13'/><path d='M180,720 Q480,660 820,635' fill='none' stroke='#78350f' stroke-width='26' stroke-linecap='round'/><path d='M240,705 C210,645 265,610 315,655 C285,685 260,700 240,705 Z' fill='url(#bLeaf)'/><path d='M745,642 C780,585 845,595 835,648 C800,660 765,655 745,642 Z' fill='url(#bLeaf)'/><path d='M365,560 L215,680 L255,710 L395,600 Z' fill='#1e3a8a'/><path d='M475,615 L465,682 M530,612 L538,672' stroke='#d97706' stroke-width='12' stroke-linecap='round'/><ellipse cx='485' cy='515' rx='145' ry='118' fill='url(#bBody)'/><path d='M435,595 C525,628 625,585 628,490 C570,488 490,520 435,595 Z' fill='url(#bBelly)'/><path d='M375,475 C425,435 530,455 545,525 C490,565 395,555 360,515 Z' fill='#0284c7'/><path d='M405,495 C445,472 505,485 520,520' fill='none' stroke='#bae6fd' stroke-width='8' stroke-linecap='round' opacity='0.65'/><circle cx='600' cy='365' r='88' fill='url(#bBody)'/><path d='M675,345 L778,376 L672,398 Z' fill='#f59e0b'/><path d='M675,374 L775,376 L672,398 Z' fill='#d97706'/><circle cx='622' cy='352' r='16' fill='#0f172a'/><circle cx='627' cy='346' r='5' fill='#ffffff'/></svg>
 
 Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
 {
@@ -1526,7 +1966,21 @@ Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
 }`;
 
       try {
-        const { parsed, validatedSvg, modelName } = await callGeminiStreamingWithPct(systemPrompt, updateGenUI);
+        const { parsed, validatedSvg, modelName, streamedLiveCount } = await callGeminiStreamingWithPct(
+          systemPrompt,
+          updateGenUI,
+          handleLiveStreamChunk
+        );
+
+        // If response arrived all at once (e.g., direct fallback or burst chunk), still play live part-by-part drawing animation!
+        if (streamedLiveCount < 4) {
+          liveOverlaySubject.textContent = `🎨 ${parsed.topicName || parsed.titleBase || "Adobe Stock Vector"}`;
+          await animateProgressiveSvgReveal(validatedSvg.inner, validatedSvg.vbW, validatedSvg.vbH, (doneParts, totalParts) => {
+            const animPct = Math.min(99, Math.round(70 + (doneParts / totalParts) * 29));
+            updateGenUI(animPct, `Drawing Vector Layer ${doneParts} / ${totalParts} (${modelName})...`, doneParts, modelName);
+            liveOverlayPartsText.textContent = `Layer ${doneParts} / ${totalParts} Drawn`;
+          });
+        }
 
         state.currentSvgInner = validatedSvg.inner;
         state.svgViewBoxW = validatedSvg.vbW;
@@ -1555,16 +2009,27 @@ Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
           document.getElementById("colAccent").value = parsed.accentColor;
         }
 
-        document.getElementById("categorySelect").value = exactCategoryValue;
-        document.getElementById("activeCategoryPill").textContent = `Category #${targetCatObj.id}: ${targetCatObj.name}`;
+        let finalCatObj = targetCatObj;
+        if (autoMatchManualCat && typeof parsed.categoryValue === "string") {
+          const rawCat = parsed.categoryValue.trim();
+          const [parsedId, parsedName] = rawCat.split("|").map(s => (s || "").trim());
+          const matched = OFFICIAL_21_CATEGORIES.find(
+            c => c.id === parsedId ||
+                 c.name.toLowerCase() === (parsedName || rawCat).toLowerCase()
+          );
+          if (matched) finalCatObj = matched;
+        }
+        const finalCategoryValue = `${finalCatObj.id}|${finalCatObj.name}`;
+
+        document.getElementById("categorySelect").value = finalCategoryValue;
+        document.getElementById("activeCategoryPill").textContent = `Category #${finalCatObj.id}: ${finalCatObj.name}`;
         document.getElementById("activeConceptName").textContent = parsed.topicName || state.conceptTitleBase;
 
         // Show AI Commercial Choice & Anatomy Plan card
-        const planCard = document.getElementById("aiPlanCard");
         const partsArr = Array.isArray(parsed.anatomyParts) ? parsed.anatomyParts : [];
         document.getElementById("aiPlanPartsCount").textContent = `${partsArr.length || validatedSvg.shapeCount} Planned Parts ✓`;
         document.getElementById("aiPlanReasonText").textContent =
-          (parsed.whyItSells ? `${parsed.whyItSells}` : `Designed for Adobe Stock #${targetCatObj.id} ${targetCatObj.name}.`) +
+          (parsed.whyItSells ? `${parsed.whyItSells}` : `Designed for Adobe Stock #${finalCatObj.id} ${finalCatObj.name}.`) +
           (partsArr.length > 0 ? ` — Blueprint: ${partsArr.slice(0, 4).join(" · ")}` : "");
         planCard.classList.remove("hidden");
 
@@ -1578,16 +2043,21 @@ Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
         document.getElementById("manualTopicInput").value = "";
         syncSeoMetadata();
         refreshPreviewCanvas();
-        updateGenUI(100, "100% Complete — Adobe Stock Vector Ready!", validatedSvg.shapeCount);
+        updateGenUI(100, `100% Complete — ${validatedSvg.shapeCount} Shapes Ready (${modelName})!`, validatedSvg.shapeCount, modelName);
+        liveOverlayPartsText.textContent = `${validatedSvg.shapeCount} Shapes Complete ✓`;
         statusBadge.textContent = "100% Ready ✓";
       } catch (err) {
         errorBox.textContent = `Generation Error: ${err.message}`;
         errorBox.classList.remove("hidden");
         statusBadge.textContent = "Retry";
+        refreshPreviewCanvas();
       } finally {
         clearInterval(timerId);
         btn.disabled = false;
-        setTimeout(() => progBox.classList.add("hidden"), 1300);
+        setTimeout(() => {
+          progBox.classList.add("hidden");
+          liveOverlay.classList.add("hidden");
+        }, 1200);
       }
     });
 
@@ -1824,10 +2294,8 @@ ${kwItems}
         const enrichedBuf = injectJpegXmpMetadata(rawBuf, title, keywordsArray, categoryName, categoryId);
 
         verifyJpegXmp(enrichedBuf);
-        setProg(100, `✓ 100% Complete! Downloaded ${W}×${H} JPEG`);
-
-        const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-        const fileName = `cat${categoryId}-${slug}-${W}x${H}.jpg`;
+        const fileName = buildCategoryFileName(categoryName, title, "jpg");
+        setProg(100, `✓ 100% Complete! Downloaded ${fileName}`);
 
         const finalBlob = new Blob([enrichedBuf], { type: "image/jpeg" });
         const url = URL.createObjectURL(finalBlob);
@@ -1860,12 +2328,12 @@ ${kwItems}
       // 100% TRUE SCALABLE NATIVE VECTOR SVG (ZERO embedded raster PNG!)
       const svgContent = buildThemedSvgMarkup(W, H, true, true, xmpPacket);
 
-      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const svgFileName = buildCategoryFileName(categoryName, title, "svg");
       const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `cat${categoryId}-${slug}-${W}x${H}.svg`;
+      a.download = svgFileName;
       document.body.appendChild(a);
       a.click();
       a.remove();
