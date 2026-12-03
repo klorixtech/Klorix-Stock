@@ -52,6 +52,7 @@ export interface StudioUsageStats {
   apiKeysCount: number;
   videosGeneratedCount: number;
   imagesGeneratedCount: number;
+  imagesTaggedCount: number;
 }
 
 export type AppView =
@@ -199,7 +200,15 @@ export function readStudioUsageStats(): StudioUsageStats {
     imagesGeneratedCount = 0;
   }
 
-  return { apiKeysCount, videosGeneratedCount, imagesGeneratedCount };
+  let imagesTaggedCount = 0;
+
+  try {
+    imagesTaggedCount = Number(localStorage.getItem('as_tagged_images_v1') || '0') || 0;
+  } catch {
+    imagesTaggedCount = 0;
+  }
+
+  return { apiKeysCount, videosGeneratedCount, imagesGeneratedCount, imagesTaggedCount };
 }
 
 const STUDIO_GRANT_KEY = 'klorix_studio_grant';

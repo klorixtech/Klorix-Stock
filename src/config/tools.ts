@@ -47,6 +47,37 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
       'Auto Binary XMP & 49 Keywords',
     ],
   },
+  {
+    id: 'stock-image-tagger',
+    name: 'Stock Image Tagger Pro',
+    shortName: 'Image Tagger',
+    tagline: 'AI Vision Scanner · XMP & IPTC Metadata Embedder',
+    description:
+      'Gemini, ChatGPT বা যেকোনো জায়গার ইমেজ আপলোড করলেই AI Vision অটোমেটিক স্ক্যান করে Adobe Stock টাইটেল, ৪৯টি কিওয়ার্ড ও ক্যাটাগরি বসিয়ে দেবে — ডাউনলোডে XMP/IPTC এমবেড ও ক্যাটাগরি নামে অটো-রিনেম হবে।',
+    status: 'live',
+    iframeSrc: '/image_tagger.html',
+    highlights: [
+      'Auto AI Vision Scan (Single & Batch)',
+      'Dual XMP APP1 + IPTC APP13 Embed',
+      'Category-Printed Auto File Renaming',
+      'Auto 4.5MP+ Upscale & Adobe CSV',
+    ],
+  },
+  {
+    id: 'stock-video-tagger',
+    name: 'Stock Video Tagger Pro',
+    shortName: 'Video Tagger',
+    tagline: 'AI Frame Scanner · MP4 XMP Metadata Embedder',
+    description:
+      'যেকোনো জায়গার স্টক ভিডিও আপলোড করলে ফ্রেম স্ক্যান করে অটোমেটিক Adobe Stock টাইটেল, ৪৮টি কিওয়ার্ড ও ক্যাটাগরি MP4 XMP-তে এমবেড করে ডাউনলোড করবে।',
+    status: 'coming-soon',
+    highlights: [
+      'Multi-Frame AI Vision Analysis',
+      'Binary MP4 XMP UUID & UDTA Embed',
+      'Category-Printed Auto File Renaming',
+      'Batch Adobe Stock CSV Export',
+    ],
+  },
 ];
 
 export const DEFAULT_ACTIVE_TOOL_ID = 'vector-video-generator';

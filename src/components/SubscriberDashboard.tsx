@@ -9,6 +9,7 @@ import {
   Lock,
   LogOut,
   RefreshCw,
+  ScanSearch,
   ShieldCheck,
 } from 'lucide-react';
 import { DEFAULT_ACTIVE_TOOL_ID, STUDIO_TOOLS } from '../config/tools';
@@ -86,6 +87,7 @@ export function SubscriberDashboard({
         e.key === 'as_gemini_api_keys_v1' ||
         e.key === 'as_used_topics_v1' ||
         e.key === 'as_used_img_topics_v2' ||
+        e.key === 'as_tagged_images_v1' ||
         e.key === null
       ) {
         refreshUsage();
@@ -120,7 +122,7 @@ export function SubscriberDashboard({
             <BrandLogo size="sm" />
 
             {/* Compact Multi-Tool Switcher */}
-            <div className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-slate-950/80 border border-white/[0.08]">
+            <div className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-slate-950/80 border border-white/[0.08] overflow-x-auto max-w-[64vw]">
               {STUDIO_TOOLS.map((tool) => {
                 const isSelected = activeTool.id === tool.id;
                 const isLive = tool.status === 'live';
@@ -129,7 +131,7 @@ export function SubscriberDashboard({
                     key={tool.id}
                     type="button"
                     onClick={() => setActiveToolId(tool.id)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isSelected
                         ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
                         : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -138,6 +140,8 @@ export function SubscriberDashboard({
                     {isLive ? (
                       tool.id === 'ai-image-generator' ? (
                         <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                      ) : tool.id === 'stock-image-tagger' ? (
+                        <ScanSearch className="w-3.5 h-3.5 shrink-0" />
                       ) : (
                         <Film className="w-3.5 h-3.5 shrink-0" />
                       )
@@ -248,10 +252,18 @@ export function SubscriberDashboard({
                 <strong className="text-emerald-300">{usage.imagesGeneratedCount}</strong>
               </span>
             </span>
+            <span aria-hidden="true" className="text-slate-700">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <ScanSearch className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>
+                Tagged:{' '}
+                <strong className="text-cyan-300">{usage.imagesTaggedCount}</strong>
+              </span>
+            </span>
           </div>
 
           {/* Mobile Tool Switcher */}
-          <div className="flex md:hidden items-center gap-1.5 w-full pt-1">
+          <div className="grid grid-cols-2 md:hidden gap-1.5 w-full pt-1">
             {STUDIO_TOOLS.map((tool) => {
               const isSelected = activeTool.id === tool.id;
               const isLive = tool.status === 'live';
@@ -260,7 +272,7 @@ export function SubscriberDashboard({
                   key={tool.id}
                   type="button"
                   onClick={() => setActiveToolId(tool.id)}
-                  className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`py-1.5 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
                       : 'bg-slate-950/70 text-slate-400 border border-white/[0.08]'
@@ -269,6 +281,8 @@ export function SubscriberDashboard({
                   {isLive ? (
                     tool.id === 'ai-image-generator' ? (
                       <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                    ) : tool.id === 'stock-image-tagger' ? (
+                      <ScanSearch className="w-3.5 h-3.5 shrink-0" />
                     ) : (
                       <Film className="w-3.5 h-3.5 shrink-0" />
                     )
@@ -311,7 +325,11 @@ export function SubscriberDashboard({
         <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
           <div className="max-w-lg w-full glass-surface rounded-2xl p-7 sm:p-8 text-center space-y-5">
             <div className="w-12 h-12 rounded-xl bg-sky-500/12 border border-sky-400/25 flex items-center justify-center mx-auto">
-              <ImageIcon className="w-6 h-6 text-sky-400" />
+              {activeTool.id === 'stock-video-tagger' ? (
+                <Film className="w-6 h-6 text-sky-400" />
+              ) : (
+                <ImageIcon className="w-6 h-6 text-sky-400" />
+              )}
             </div>
             <div>
               <div className="text-xs font-mono text-sky-400 mb-1.5">

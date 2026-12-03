@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      function blockAccess() {
+        try { document.documentElement.style.display = "none"; window.stop(); } catch (_) {}
+        try {
+          if (window.top && window.top !== window.self) window.top.location.replace("/?access=restricted");
+          else window.location.replace("/?access=restricted");
+        } catch (_) { window.location.replace("/?access=restricted"); }
+      }
+      function hasValidGrant() {
+        try {
+          if (window.self === window.top) return false;
+          var raw = sessionStorage.getItem("klorix_studio_grant");
+          if (!raw) return false;
+          var g = JSON.parse(raw);
+          if (!g || !g.uid) return false;
+          if (typeof g.issuedAt !== "number" || Date.now() - g.issuedAt > 12 * 60 * 60 * 1000) return false;
+          if (g.isAdmin === true) return true;
+          return typeof g.expiresAt === "number" && g.expiresAt > Date.now();
+        } catch (_) { return false; }
+      }
+      if (!hasValidGrant()) { blockAccess(); return; }
+      try {
+        var origSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          origSetItem.call(this, key, value);
+          if (
+            key === "as_gemini_api_keys_v1" ||
+            key === "as_used_topics_v1" ||
+            key === "as_used_img_topics_v2" ||
+            key === "as_tagged_images_v1"
+          ) {
+            try { window.parent.postMessage({ type: "KLORIX_USAGE_SYNC" }, window.location.origin); } catch (_) {}
+          }
+        };
+      } catch (_) {}
+    })();
+  </script>
+  <title>Stock Image Tagger Pro — AI Vision Metadata &amp; XMP Embedder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background: #060911;
+      color: #e2e8f0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono, .tabular-nums {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070b14; }
+    ::-webkit-scrollbar-thumb { background: #263248; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #384a69; }
+    .studio-panel {
+      background: rgba(13, 19, 34, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .checker-bg {
+      background-color: #0b1120;
+      background-image:
+        linear-gradient(45deg, rgba(148, 163, 184, 0.06) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148, 163, 184, 0.06) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.06) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.06) 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+    @keyframes scanSweep {
+      0% { transform: translateY(-100%); opacity: 0.2; }
+      50% { opacity: 0.95; }
+      100% { transform: translateY(420%); opacity: 0.2; }
+    }
+    .scan-beam {
+      animation: scanSweep 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .scan-beam { animation: none; }
+    }
+    .dropzone-active {
+      border-color: #38bdf8 !important;
+      background: rgba(14, 165, 233, 0.1) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- COMPACT WORKSPACE ACTION BAR (Zero Duplicate Brand Logo) -->
+  <div class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#070b15]/95 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
+      <span class="font-semibold text-white">Stock Image Tagger Pro</span>
+      <span aria-hidden="true" class="text-slate-600">·</span>
+      <span id="topQueueSummary" class="font-mono text-slate-400">0 images loaded</span>
+      <span aria-hidden="true" class="text-slate-600">·</span>
+      <span class="text-slate-400">Active Key: <strong id="activeKeyBadge" class="font-mono text-amber-300">None</strong></span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="exportCsvBtn" type="button" disabled
+        class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Export Adobe CSV
+      </button>
+      <button id="downloadAllBtn" type="button" disabled
+        class="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Download All Ready (0)
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN 3-COLUMN WORKSPACE -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 w-full">
+
+    <!-- LEFT SIDEBAR (COL 1-3): SHARED API KEYS + IMAGE UPLOAD QUEUE -->
+    <aside class="lg:col-span-3 flex flex-col gap-4 min-w-0">
+
+      <!-- 1. SHARED GEMINI API KEYS -->
+      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-bold text-sky-400">1. Gemini Vision API Keys</h2>
+          <span id="keyCountBadge" class="text-[11px] font-mono text-slate-400">0 keys</span>
+        </div>
+
+        <textarea id="apiKeysInput" rows="2" placeholder="Paste Google AI Studio API keys (one per line)"
+          class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs font-mono text-emerald-300 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-y"></textarea>
+
+        <div>
+          <label for="geminiModelSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+            Vision Model (Free API Supported)
+          </label>
+          <select id="geminiModelSelect"
+            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs font-mono text-sky-300 focus:outline-none focus:border-sky-400">
+            <option value="AUTO_36_35">Smart Auto (3.6 → 3.5-lite → latest → 2.5)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast Free Vision)</option>
+            <option value="gemini-flash-latest">gemini-flash-latest</option>
+            <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+            <option value="CUSTOM">Custom Model...</option>
+          </select>
+          <input id="customModelInput" type="text" placeholder="e.g. gemini-3.5-flash-lite"
+            class="hidden w-full mt-2 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="saveKeysBtn" type="button"
+            class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+            Save Keys
+          </button>
+          <button id="testKeysBtn" type="button"
+            class="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+            Ping Test
+          </button>
+        </div>
+
+        <div id="keyTestResultBox"
+          class="hidden rounded-lg bg-slate-950/90 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-300 max-h-28 overflow-y-auto leading-relaxed"></div>
+      </section>
+
+      <!-- 2. UPLOAD & BATCH QUEUE -->
+      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3 flex-1 min-h-[340px]">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-bold text-white">2. Upload Images (Single or Batch)</h2>
+          <button id="clearQueueBtn" type="button" disabled
+            class="text-[11px] text-slate-400 hover:text-rose-300 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Clear All
+          </button>
+        </div>
+
+        <!-- Drag & Drop Zone -->
+        <label id="dropZone" for="imageFileInput"
+          class="rounded-xl border border-dashed border-slate-600 hover:border-sky-400/80 bg-slate-950/60 p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1.5">
+          <svg class="w-6 h-6 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span class="text-xs font-semibold text-slate-100">Drop images here or click to browse</span>
+          <span class="text-[11px] text-slate-400">JPG, PNG, WEBP · From Gemini, ChatGPT or anywhere</span>
+          <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
+        </label>
+
+        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input id="autoScanToggle" type="checkbox" checked class="accent-sky-500 rounded w-3.5 h-3.5" />
+            <span>Auto-scan on upload</span>
+          </label>
+          <button id="scanAllPendingBtn" type="button" disabled
+            class="px-2.5 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-semibold disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Scan Pending
+          </button>
+        </div>
+
+        <!-- Queue List -->
+        <div id="queueList" class="flex-1 overflow-y-auto space-y-2 max-h-[380px] pr-0.5">
+          <div class="py-8 px-3 text-center text-xs text-slate-500 border border-slate-800/80 rounded-lg">
+            কোনো ইমেজ আপলোড করা হয়নি। উপরে ছবি ড্রপ করলে অটোমেটিক স্ক্যান শুরু হবে।
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER STAGE (COL 4-8): IMAGE PREVIEW + EXPORT PIPELINE -->
+    <section class="lg:col-span-5 flex flex-col gap-4 min-w-0">
+
+      <!-- PREVIEW FRAME -->
+      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 id="activeFileNameLabel" class="text-sm font-bold text-white truncate">
+              No image selected
+            </h2>
+            <p id="activeSpecLine" class="text-[11px] font-mono text-slate-400 mt-0.5">
+              Upload an image to inspect dimensions &amp; Adobe Stock readiness
+            </p>
+          </div>
+          <span id="activeStatusText" class="text-xs font-mono font-semibold text-slate-400 shrink-0">
+            Idle
+          </span>
+        </div>
+
+        <!-- Preview Viewport -->
+        <div id="previewFrame"
+          class="relative w-full aspect-[4/3] rounded-xl overflow-hidden border border-slate-800 checker-bg flex items-center justify-center">
+          <div id="emptyStageState" class="text-center px-6 max-w-sm space-y-2">
+            <p class="text-sm font-semibold text-slate-200">AI Vision Stock Inspector</p>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Gemini বা ChatGPT থেকে তৈরি যেকোনো ইমেজ আপলোড করুন। টুলটি ছবিটি স্ক্যান করে Adobe Stock ক্যাটাগরি, কমার্শিয়াল টাইটেল ও ৪৮+ কিওয়ার্ড বসিয়ে দেবে।
+            </p>
+            <button id="emptyUploadTrigger" type="button"
+              class="mt-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer">
+              Select Image(s)
+            </button>
+          </div>
+
+          <img id="previewImage" src="" alt="Uploaded artwork preview"
+            class="hidden max-w-full max-h-full object-contain select-none" />
+
+          <!-- Live Vision Scanning Overlay (Visible ONLY while actively scanning) -->
+          <div id="scanningOverlay"
+            class="hidden absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center">
+            <div class="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-sky-400/25 via-sky-400/10 to-transparent border-b border-sky-400/70 scan-beam pointer-events-none"></div>
+            <div class="relative z-10 px-4 py-3 rounded-xl bg-slate-950/90 border border-sky-500/40 max-w-xs space-y-1">
+              <div class="text-xs font-bold text-sky-300">Scanning Image with Gemini Vision...</div>
+              <div id="scanStepHint" class="text-[11px] font-mono text-slate-300">
+                Detecting subject, category &amp; commercial keywords
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resolution Notice (shown if source < 4MP) -->
+        <div id="mpWarningBox"
+          class="hidden rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">
+        </div>
+
+        <!-- Error Box -->
+        <div id="scanErrorBox"
+          class="hidden rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-200 leading-relaxed">
+        </div>
+      </div>
+
+      <!-- EXPORT CONTROLS & ACTION BAR -->
+      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold text-white">3. Embed Metadata &amp; Download</h3>
+          <span id="exportFormatMeta" class="text-[11px] font-mono text-slate-400">
+            JPEG 98% · XMP APP1 + IPTC APP13
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="exportScaleMode" class="block text-[11px] font-medium text-slate-400 mb-1">
+              Export Resolution Mode
+            </label>
+            <select id="exportScaleMode"
+              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
+              <option value="AUTO_4MP">Auto Adobe 4.5MP+ (Upscale if &lt; 4.2MP)</option>
+              <option value="ORIGINAL">Keep Original Resolution</option>
+              <option value="UPSCALE_8MP">Upscale to ~8.5 MP (High Detail)</option>
+              <option value="UPSCALE_16MP">Upscale to ~16 MP (Ultra Stock)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="scanHintInput" class="block text-[11px] font-medium text-slate-400 mb-1">
+              Optional Scan Context (for Re-scan)
+            </label>
+            <input id="scanHintInput" type="text" placeholder="e.g. Eid greeting, minimalist icon, isolated..."
+              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button id="rescanCurrentBtn" type="button" disabled
+            class="py-2.5 px-4 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-sky-300 font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Re-Scan This Image
+          </button>
+
+          <button id="downloadCurrentBtn" type="button" disabled
+            class="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Download Embedded JPEG
+          </button>
+        </div>
+
+        <!-- Export Progress Bar -->
+        <div id="exportProgressWrap" class="hidden space-y-1.5 pt-1">
+          <div class="flex items-center justify-between text-[11px] font-mono">
+            <span id="exportProgressText" class="text-sky-300 truncate">Processing...</span>
+            <span id="exportProgressPct" class="text-slate-300 shrink-0">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="exportProgressBar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUILT-IN METADATA VERIFIER -->
+      <div class="studio-panel rounded-xl p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-bold text-slate-200">Binary XMP + IPTC Verifier</h3>
+          <label for="verifyJpegInput"
+            class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 cursor-pointer whitespace-nowrap">
+            Inspect Any Saved JPEG
+            <input id="verifyJpegInput" type="file" accept="image/jpeg" class="hidden" />
+          </label>
+        </div>
+        <div id="verifyReportBox"
+          class="rounded-lg bg-slate-950/90 border border-slate-800/90 p-2.5 text-[11px] font-mono text-slate-400 leading-relaxed">
+          Download করার পর এখানে স্বয়ংক্রিয়ভাবে XMP ও IPTC মেটাডেটা ভেরিফিকেশন রিপোর্ট দেখাবে।
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT INSPECTOR (COL 9-12): ADOBE STOCK METADATA EDITOR -->
+    <aside class="lg:col-span-4 flex flex-col gap-4 min-w-0">
+      <section class="studio-panel rounded-xl p-4 flex flex-col gap-4 flex-1">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-3">
+          <div>
+            <h2 class="text-xs font-bold text-white">Adobe Stock SEO Metadata</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Auto-filled by AI Vision · Fully editable before download</p>
+          </div>
+          <span id="usedModelMeta" class="text-[11px] font-mono text-slate-500 truncate max-w-[140px]">—</span>
+        </div>
+
+        <!-- Category Select (Official 1-21) -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="categorySelect" class="text-xs font-semibold text-slate-200">
+              Adobe Stock Category (1–21)
+            </label>
+            <span id="catIdDisplay" class="text-[11px] font-mono text-sky-400">ID #8</span>
+          </div>
+          <select id="categorySelect"
+            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+            <option value="1|Animals">1 — Animals</option>
+            <option value="2|Buildings and Architecture">2 — Buildings and Architecture</option>
+            <option value="3|Business">3 — Business</option>
+            <option value="4|Drinks">4 — Drinks</option>
+            <option value="5|The Environment">5 — The Environment</option>
+            <option value="6|States of Mind">6 — States of Mind</option>
+            <option value="7|Food">7 — Food</option>
+            <option value="8|Graphic Resources" selected>8 — Graphic Resources</option>
+            <option value="9|Hobbies and Leisure">9 — Hobbies and Leisure</option>
+            <option value="10|Industry">10 — Industry</option>
+            <option value="11|Landscapes">11 — Landscapes</option>
+            <option value="12|Lifestyle">12 — Lifestyle</option>
+            <option value="13|People">13 — People</option>
+            <option value="14|Plants and Flowers">14 — Plants and Flowers</option>
+            <option value="15|Culture and Religion">15 — Culture and Religion</option>
+            <option value="16|Science">16 — Science</option>
+            <option value="17|Social Issues">17 — Social Issues</option>
+            <option value="18|Sports">18 — Sports</option>
+            <option value="19|Technology">19 — Technology</option>
+            <option value="20|Transport">20 — Transport</option>
+            <option value="21|Travel">21 — Travel</option>
+          </select>
+
+          <!-- Live Category-Renamed Download Filename Preview -->
+          <div class="rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-2 text-[11px]">
+            <div class="text-slate-400 mb-0.5">Download File Name (Category Printed)</div>
+            <div id="downloadNamePreview" class="font-mono text-emerald-300 break-all">
+              Graphic Resources - Untitled.jpg
+            </div>
+          </div>
+        </div>
+
+        <!-- Commercial Title -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="seoTitleInput" class="text-xs font-semibold text-slate-200">
+              Commercial Title (XMP dc:title + IPTC)
+            </label>
+            <div class="flex items-center gap-2">
+              <span id="titleCharBadge" class="text-[11px] font-mono text-slate-400">0 / 70 chars</span>
+              <button id="copyTitleBtn" type="button"
+                class="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+                Copy
+              </button>
+            </div>
+          </div>
+          <textarea id="seoTitleInput" rows="2" placeholder="Upload an image to auto-generate a clean Adobe Stock title..."
+            class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-none"></textarea>
+        </div>
+
+        <!-- Keywords Textarea + Interactive Tag Cleaner -->
+        <div class="space-y-1.5 flex-1 flex flex-col">
+          <div class="flex items-center justify-between gap-2">
+            <label for="seoKeywordsInput" class="text-xs font-semibold text-slate-200">
+              Keywords (Top 10 Most Important First)
+            </label>
+            <div class="flex items-center gap-2">
+              <span id="kwCountBadge" class="text-[11px] font-mono text-slate-400">0 / 49 words</span>
+              <button id="copyKeywordsBtn" type="button"
+                class="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+                Copy
+              </button>
+            </div>
+          </div>
+          <textarea id="seoKeywordsInput" rows="6" placeholder="keyword1, keyword2, keyword3..."
+            class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 leading-relaxed resize-y"></textarea>
+
+          <!-- Interactive Keyword Quick-Remove List -->
+          <div class="pt-1">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+              <span>Quick Keyword Review (click × to remove)</span>
+              <button id="dedupeKeywordsBtn" type="button"
+                class="text-sky-400 hover:text-sky-300 font-medium cursor-pointer">
+                Clean &amp; Dedupe
+              </button>
+            </div>
+            <div id="keywordReviewList"
+              class="max-h-40 overflow-y-auto rounded-lg bg-slate-950/75 border border-slate-800/90 p-2 flex flex-wrap gap-1.5 text-[11px] text-slate-300">
+              <span class="text-slate-500">Keywords will appear here after scanning.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extra Toggle: Mark as Generative AI in Filename/Metadata Note -->
+        <div class="pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>Banned words (AI, 8K, ChatGPT, brands) auto-filtered</span>
+          <span id="taggedTotalCounter" class="font-mono text-slate-300">0 exported</span>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    /********************************************************************
+     * 1. OFFICIAL ADOBE STOCK CATEGORIES (1-21) & CONSTANTS
+     ********************************************************************/
+    const ADOBE_STOCK_CATEGORIES = [
+      { id: 1, name: "Animals" },
+      { id: 2, name: "Buildings and Architecture" },
+      { id: 3, name: "Business" },
+      { id: 4, name: "Drinks" },
+      { id: 5, name: "The Environment" },
+      { id: 6, name: "States of Mind" },
+      { id: 7, name: "Food" },
+      { id: 8, name: "Graphic Resources" },
+      { id: 9, name: "Hobbies and Leisure" },
+      { id: 10, name: "Industry" },
+      { id: 11, name: "Landscapes" },
+      { id: 12, name: "Lifestyle" },
+      { id: 13, name: "People" },
+      { id: 14, name: "Plants and Flowers" },
+      { id: 15, name: "Culture and Religion" },
+      { id: 16, name: "Science" },
+      { id: 17, name: "Social Issues" },
+      { id: 18, name: "Sports" },
+      { id: 19, name: "Technology" },
+      { id: 20, name: "Transport" },
+      { id: 21, name: "Travel" }
+    ];
+
+    const FORBIDDEN_KEYWORDS = new Set([
+      "ai", "ai generated", "generated", "midjourney", "chatgpt", "openai", "dalle", "dall-e",
+      "gemini", "google", "adobe", "stock", "shutterstock", "freepik", "8k", "4k", "uhd",
+      "hd", "high resolution", "high quality", "ultra detailed", "masterpiece", "best quality",
+      "apple", "iphone", "nike", "adidas", "coca cola", "disney", "marvel", "tesla", "bmw",
+      "mercedes", "visa", "mastercard", "rolex", "gucci", "louis vuitton", "samsung", "sony",
+      "watermark", "royalty free", "copyright", "svg", "jpg", "jpeg", "png", "webp"
+    ]);
+
+    const STORAGE_KEYS = {
+      API_KEYS: "as_gemini_api_keys_v1",
+      MODEL_PREF: "as_tagger_model_pref_v1",
+      SCALE_PREF: "as_tagger_scale_pref_v1",
+      TAGGED_COUNT: "as_tagged_images_v1"
+    };
+
+    const textEncoder = new TextEncoder();
+    const textDecoder = new TextDecoder("utf-8", { fatal: false });
+
+    /********************************************************************
+     * 2. APPLICATION STATE
+     ********************************************************************/
+    const appState = {
+      apiKeys: [],
+      keyIndex: 0,
+      items: [], // { id, file, origName, objectUrl, imgEl, width, height, mp, status, title, keywords, categoryId, categoryName, modelUsed, errorMsg, exported }
+      activeId: null,
+      isBatchScanning: false,
+      isBatchDownloading: false
+    };
+
+    /********************************************************************
+     * 3. API KEY STORAGE & MODEL PRIORITY (SHARED WITH VIDEO & IMAGE TOOLS)
+     ********************************************************************/
+    function parseKeysString(raw) {
+      return (raw || "")
+        .split(/[\n,]+/)
+        .map(k => k.trim())
+        .filter(k => k.length > 8);
+    }
+
+    function loadSavedKeysAndPrefs() {
+      const savedKeys = localStorage.getItem(STORAGE_KEYS.API_KEYS) || "";
+      document.getElementById("apiKeysInput").value = savedKeys;
+      appState.apiKeys = parseKeysString(savedKeys);
+      updateKeyBadges();
+
+      const savedModel = localStorage.getItem(STORAGE_KEYS.MODEL_PREF);
+      const modelSelect = document.getElementById("geminiModelSelect");
+      if (savedModel) {
+        const hasOpt = [...modelSelect.options].some(o => o.value === savedModel);
+        if (hasOpt) {
+          modelSelect.value = savedModel;
+        } else {
+          modelSelect.value = "CUSTOM";
+          document.getElementById("customModelInput").value = savedModel;
+          document.getElementById("customModelInput").classList.remove("hidden");
+        }
+      }
+
+      const savedScale = localStorage.getItem(STORAGE_KEYS.SCALE_PREF);
+      if (savedScale) {
+        const scaleSel = document.getElementById("exportScaleMode");
+        if ([...scaleSel.options].some(o => o.value === savedScale)) {
+          scaleSel.value = savedScale;
+        }
+      }
+
+      updateTaggedCounterDisplay();
+    }
+
+    function updateKeyBadges() {
+      const count = appState.apiKeys.length;
+      document.getElementById("keyCountBadge").textContent = `${count} ${count === 1 ? "key" : "keys"}`;
+      const activeBadge = document.getElementById("activeKeyBadge");
+      if (count > 0) {
+        const k = appState.apiKeys[appState.keyIndex % count];
+        activeBadge.textContent = `Key #${(appState.keyIndex % count) + 1} (…${k.slice(-4)})`;
+        activeBadge.className = "font-mono text-emerald-300";
+      } else {
+        activeBadge.textContent = "None";
+        activeBadge.className = "font-mono text-amber-300";
+      }
+    }
+
+    function incrementExportedCounter() {
+      const prev = Number(localStorage.getItem(STORAGE_KEYS.TAGGED_COUNT) || "0") || 0;
+      localStorage.setItem(STORAGE_KEYS.TAGGED_COUNT, String(prev + 1));
+      updateTaggedCounterDisplay();
+    }
+
+    function updateTaggedCounterDisplay() {
+      const count = Number(localStorage.getItem(STORAGE_KEYS.TAGGED_COUNT) || "0") || 0;
+      document.getElementById("taggedTotalCounter").textContent = `${count} exported`;
+    }
+
+    document.getElementById("geminiModelSelect").addEventListener("change", e => {
+      const val = e.target.value;
+      const customInp = document.getElementById("customModelInput");
+      if (val === "CUSTOM") {
+        customInp.classList.remove("hidden");
+        customInp.focus();
+      } else {
+        customInp.classList.add("hidden");
+        localStorage.setItem(STORAGE_KEYS.MODEL_PREF, val);
+      }
+    });
+
+    document.getElementById("customModelInput").addEventListener("change", e => {
+      const v = e.target.value.trim();
+      if (v) localStorage.setItem(STORAGE_KEYS.MODEL_PREF, v);
+    });
+
+    document.getElementById("exportScaleMode").addEventListener("change", e => {
+      localStorage.setItem(STORAGE_KEYS.SCALE_PREF, e.target.value);
+      renderActiveInspector();
+    });
+
+    document.getElementById("saveKeysBtn").addEventListener("click", () => {
+      const raw = document.getElementById("apiKeysInput").value.trim();
+      localStorage.setItem(STORAGE_KEYS.API_KEYS, raw);
+      appState.apiKeys = parseKeysString(raw);
+      appState.keyIndex = 0;
+      updateKeyBadges();
+
+      const resBox = document.getElementById("keyTestResultBox");
+      resBox.classList.remove("hidden");
+      resBox.innerHTML = appState.apiKeys.length > 0
+        ? `<span class="text-emerald-400">Saved ${appState.apiKeys.length} API key(s) &amp; synced across all Klorix tools.</span>`
+        : `<span class="text-amber-300">No valid API keys found. Paste your Google AI Studio key above.</span>`;
+    });
+
+    function getModelCandidateList() {
+      const selected = document.getElementById("geminiModelSelect").value;
+      const defaults = [
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-flash-latest",
+        "gemini-flash-lite-latest",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite"
+      ];
+      if (selected === "AUTO_36_35") return defaults;
+      if (selected === "CUSTOM") {
+        const custom = document.getElementById("customModelInput").value.trim();
+        return custom ? [custom, ...defaults.filter(m => m !== custom)] : defaults;
+      }
+      return [selected, ...defaults.filter(m => m !== selected)];
+    }
+
+    async function pingSingleKey(apiKey) {
+      const probeModels = getModelCandidateList().slice(0, 4);
+      const ctrl = new AbortController();
+      const timeout = setTimeout(() => ctrl.abort(), 7000);
+      try {
+        for (const model of probeModels) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: ctrl.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: "Reply OK" }] }],
+              generationConfig: { maxOutputTokens: 8 }
+            })
+          });
+          if (res.ok) {
+            return { ok: true, model };
+          }
+          if (res.status === 401 || res.status === 403) {
+            return { ok: false, error: "Invalid or unauthorized key (401/403)" };
+          }
+          if (res.status === 429) {
+            return { ok: false, error: `Rate limited (429) on ${model}` };
+          }
+        }
+        return { ok: false, error: "No compatible model responded" };
+      } catch (err) {
+        return { ok: false, error: err.name === "AbortError" ? "Timeout" : err.message };
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    document.getElementById("testKeysBtn").addEventListener("click", async () => {
+      const raw = document.getElementById("apiKeysInput").value.trim();
+      const keys = parseKeysString(raw);
+      const resBox = document.getElementById("keyTestResultBox");
+      resBox.classList.remove("hidden");
+
+      if (!keys.length) {
+        resBox.innerHTML = `<span class="text-rose-400">Paste at least one Gemini API key first.</span>`;
+        return;
+      }
+
+      appState.apiKeys = keys;
+      localStorage.setItem(STORAGE_KEYS.API_KEYS, raw);
+      updateKeyBadges();
+
+      const btn = document.getElementById("testKeysBtn");
+      btn.disabled = true;
+      btn.textContent = "Testing...";
+      resBox.innerHTML = `<span class="text-sky-300">Testing ${keys.length} key(s) for Vision scanning...</span>`;
+
+      const lines = [];
+      for (let i = 0; i < keys.length; i++) {
+        const result = await pingSingleKey(keys[i]);
+        if (result.ok) {
+          lines.push(`<div class="text-emerald-400">✓ Key #${i + 1} (…${keys[i].slice(-4)}): Online (${result.model})</div>`);
+        } else {
+          lines.push(`<div class="text-rose-400">✗ Key #${i + 1} (…${keys[i].slice(-4)}): ${escapeHtml(result.error)}</div>`);
+        }
+      }
+      resBox.innerHTML = lines.join("");
+      btn.disabled = false;
+      btn.textContent = "Ping Test";
+    });
+
+    /********************************************************************
+     * 4. HELPER UTILITIES (SANITIZATION, FILENAME, HTML ESCAPE)
+     ********************************************************************/
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeXml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+    }
+
+    function getCategoryById(idNum) {
+      const n = Number(idNum);
+      return ADOBE_STOCK_CATEGORIES.find(c => c.id === n) || ADOBE_STOCK_CATEGORIES[7];
+    }
+
+    function cleanCommercialTitle(rawTitle) {
+      let t = String(rawTitle || "")
+        .replace(/[\r\n\t]+/g, " ")
+        .replace(/\b(AI|AI-generated|Generated|ChatGPT|Gemini|Midjourney|DALL-E|8K|4K|UHD|HD|Royalty[\s-]*Free|Stock\s*Photo|Stock\s*Image|Masterpiece)\b/gi, "")
+        .replace(/["""'']/g, "")
+        .replace(/\s+/g, " ")
+        .replace(/^[\s\-:,.;]+|[\s\-:,.;]+$/g, "")
+        .trim();
+
+      if (t.length > 70) {
+        t = t.slice(0, 70).replace(/\s+\S*$/, "").trim();
+      }
+      t = t.replace(/\s+\b(with|on|in|for|of|and|to|a|an|the|by|at|from|or|as)$/i, "").trim();
+      if (!t) t = "Commercial Stock Artwork";
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    }
+
+    function cleanCommercialKeywords(rawInput, categoryName) {
+      const list = Array.isArray(rawInput)
+        ? rawInput
+        : String(rawInput || "").split(/[,;\n]+/);
+
+      const seen = new Set();
+      const out = [];
+
+      const pushWord = raw => {
+        const w = String(raw || "")
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (!w || w.length < 2 || w.length > 40) return;
+        if (FORBIDDEN_KEYWORDS.has(w)) return;
+        if (/\b(chatgpt|midjourney|gemini|openai|dalle|adobe|shutterstock|8k|4k)\b/i.test(w)) return;
+        if (seen.has(w)) return;
+        seen.add(w);
+        out.push(w);
+      };
+
+      for (const item of list) {
+        pushWord(item);
+        if (out.length >= 49) break;
+      }
+
+      if (out.length < 30 && categoryName) {
+        categoryName.toLowerCase().split(/\s+and\s+|\s+/).forEach(w => {
+          if (w.length > 2 && out.length < 49) pushWord(w);
+        });
+      }
+
+      return out.slice(0, 49);
+    }
+
+    function buildCategoryFileName(categoryName, title, ext = "jpg") {
+      const safeCat = (categoryName || "Graphic Resources")
+        .replace(/[<>:"/\\|?*]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const rawTitle = (title || "Artwork")
+        .replace(/[<>:"/\\|?*]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const shortTitle = rawTitle.length > 52
+        ? rawTitle.slice(0, 52).replace(/\s+\S*$/, "").trim()
+        : rawTitle;
+      return shortTitle ? `${safeCat} - ${shortTitle}.${ext}` : `${safeCat}.${ext}`;
+    }
+
+    function computeTargetExportSize(origW, origH, mode) {
+      const origMp = (origW * origH) / 1e6;
+      if (mode === "ORIGINAL") {
+        return { w: origW, h: origH, upscaled: false };
+      }
+      let targetMp = 4.6;
+      if (mode === "UPSCALE_8MP") targetMp = 8.6;
+      else if (mode === "UPSCALE_16MP") targetMp = 16.0;
+      else {
+        // AUTO_4MP: Only upscale if below Adobe Stock 4.2MP safety threshold
+        if (origMp >= 4.2) return { w: origW, h: origH, upscaled: false };
+        targetMp = 4.6;
+      }
+
+      if (origMp >= targetMp) return { w: origW, h: origH, upscaled: false };
+      const factor = Math.sqrt(targetMp / Math.max(0.05, origMp));
+      const cappedFactor = Math.min(factor, 4.0);
+      const w = Math.min(6400, Math.max(origW, Math.round(origW * cappedFactor)));
+      const h = Math.min(6400, Math.max(origH, Math.round(origH * cappedFactor)));
+      return { w, h, upscaled: w > origW || h > origH };
+    }
+
+    /********************************************************************
+     * 5. IMAGE LOADING & FAST VISION DOWNSCALING (LOW TOKENS, FAST SCAN)
+     ********************************************************************/
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => resolve({ img, objectUrl });
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error(`Could not decode ${file.name}`));
+        };
+        img.src = objectUrl;
+      });
+    }
+
+    function createVisionScanBase64(imgEl) {
+      const maxDim = 960;
+      const srcW = imgEl.naturalWidth || imgEl.width;
+      const srcH = imgEl.naturalHeight || imgEl.height;
+      const ratio = Math.min(1, maxDim / Math.max(srcW, srcH));
+      const w = Math.max(64, Math.round(srcW * ratio));
+      const h = Math.max(64, Math.round(srcH * ratio));
+
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const cx = c.getContext("2d", { alpha: false });
+      cx.fillStyle = "#FFFFFF";
+      cx.fillRect(0, 0, w, h);
+      cx.imageSmoothingEnabled = true;
+      cx.imageSmoothingQuality = "high";
+      cx.drawImage(imgEl, 0, 0, w, h);
+
+      const dataUrl = c.toDataURL("image/jpeg", 0.84);
+      return dataUrl.split(",")[1];
+    }
+
+    /********************************************************************
+     * 6. GEMINI VISION SCANNER WITH AUTOMATIC KEY & MODEL ROTATION
+     ********************************************************************/
+    function extractJsonPayload(rawText) {
+      const cleaned = String(rawText || "").trim();
+      // Pass 1: Direct parse
+      try { return JSON.parse(cleaned); } catch (_) {}
+      // Pass 2: Strip markdown fences
+      const fenced = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      try { return JSON.parse(fenced); } catch (_) {}
+      // Pass 3: Outermost braces
+      const first = cleaned.indexOf("{");
+      const last = cleaned.lastIndexOf("}");
+      if (first !== -1 && last > first) {
+        try { return JSON.parse(cleaned.slice(first, last + 1)); } catch (_) {}
+      }
+      throw new Error("Vision model returned unreadable JSON.");
+    }
+
+    function buildVisionPrompt(extraHint) {
+      const catList = ADOBE_STOCK_CATEGORIES.map(c => `${c.id}: ${c.name}`).join("\n");
+      const hintLine = extraHint ? `\nUser context hint: "${extraHint}"` : "";
+
+      return `You are an elite Adobe Stock Contributor SEO Specialist.
+Carefully inspect the attached image and generate commercial stock metadata that maximizes buyer search discovery and passes Adobe Stock moderation 100%.${hintLine}
+
+STRICT ADOBE STOCK RULES:
+1. "title": Clear, natural, descriptive commercial English title (45 to 70 characters max). Describe the exact visible subject, action/style, lighting, or background (e.g. "isolated on white background" ONLY if the image actually has a plain white background). NEVER include words like "AI", "generated", "ChatGPT", "Gemini", "8K", "4K", "HD", "stock photo", or brand/trademark names. Do not end with a preposition or incomplete word.
+2. "categoryId": Pick the SINGLE most accurate official Adobe Stock Category ID (integer 1 to 21) from this exact list:
+${catList}
+3. "keywords": Array of 45 to 49 highly relevant, commercial English keywords/short phrases (1-2 words each, lowercase, no duplicates). ORDER IS CRITICAL: put the 10 most important and specific visual/conceptual keywords FIRST, followed by style, mood, colors, composition, and commercial use-case keywords. NEVER include banned words ("ai", "generated", "8k", "4k", "adobe", "stock", brand names, or artist names).
+
+Return ONLY a valid JSON object matching this exact schema:
+{
+  "title": "string",
+  "categoryId": 8,
+  "keywords": ["word1", "word2"]
+}`;
+    }
+
+    async function callGeminiVisionOnce(apiKey, model, base64Jpeg, extraHint) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 45000);
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: "image/jpeg",
+                      data: base64Jpeg
+                    }
+                  },
+                  {
+                    text: buildVisionPrompt(extraHint)
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.35,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) errMsg = `${res.status}: ${errJson.error.message}`;
+          } catch (_) {}
+          const error = new Error(errMsg);
+          error.status = res.status;
+          throw error;
+        }
+
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const textOut = parts.map(p => p.text || "").join("\n").trim();
+        if (!textOut) throw new Error("Empty response from Vision model.");
+
+        const parsed = extractJsonPayload(textOut);
+        const cat = getCategoryById(parsed.categoryId);
+        const title = cleanCommercialTitle(parsed.title);
+        const keywords = cleanCommercialKeywords(parsed.keywords, cat.name);
+
+        if (keywords.length < 5) {
+          throw new Error("Vision model returned too few keywords.");
+        }
+
+        return {
+          title,
+          categoryId: cat.id,
+          categoryName: cat.name,
+          keywords,
+          modelUsed: model
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function scanItemWithVision(item) {
+      // Refresh keys from input if user pasted without clicking Save
+      const inputKeys = parseKeysString(document.getElementById("apiKeysInput").value);
+      if (inputKeys.length && !appState.apiKeys.length) {
+        appState.apiKeys = inputKeys;
+        localStorage.setItem(STORAGE_KEYS.API_KEYS, document.getElementById("apiKeysInput").value.trim());
+        updateKeyBadges();
+      }
+
+      if (!appState.apiKeys.length) {
+        item.status = "error";
+        item.errorMsg = "অনুগ্রহ করে ১ নম্বর বক্সে আপনার Gemini API Key দিয়ে Save Keys চাপুন।";
+        renderAll();
+        return false;
+      }
+
+      item.status = "scanning";
+      item.errorMsg = "";
+      renderAll();
+
+      const base64Jpeg = createVisionScanBase64(item.imgEl);
+      const extraHint = document.getElementById("scanHintInput").value.trim();
+      const models = getModelCandidateList();
+      const totalKeys = appState.apiKeys.length;
+      let lastError = "Vision scan failed.";
+
+      for (let kAttempt = 0; kAttempt < totalKeys; kAttempt++) {
+        const keyIdx = (appState.keyIndex + kAttempt) % totalKeys;
+        const apiKey = appState.apiKeys[keyIdx];
+
+        for (const model of models) {
+          if (appState.activeId === item.id) {
+            document.getElementById("scanStepHint").textContent = `Key #${keyIdx + 1} · ${model}`;
+          }
+          try {
+            const result = await callGeminiVisionOnce(apiKey, model, base64Jpeg, extraHint);
+            appState.keyIndex = (keyIdx + 1) % totalKeys;
+            updateKeyBadges();
+
+            item.title = result.title;
+            item.categoryId = result.categoryId;
+            item.categoryName = result.categoryName;
+            item.keywords = result.keywords;
+            item.modelUsed = result.modelUsed;
+            item.status = "ready";
+            item.errorMsg = "";
+            renderAll();
+            return true;
+          } catch (err) {
+            lastError = `${model}: ${err.message}`;
+            // On rate limit or auth error, rotate to next key immediately
+            if (err.status === 429 || err.status === 401 || err.status === 403) {
+              break;
+            }
+          }
+        }
+      }
+
+      item.status = "error";
+      item.errorMsg = `স্ক্যান ব্যর্থ হয়েছে (${lastError}). Ping Test করে API Key যাচাই করুন।`;
+      renderAll();
+      return false;
+    }
+
+    async function scanPendingQueue() {
+      if (appState.isBatchScanning) return;
+      appState.isBatchScanning = true;
+      updateActionButtons();
+
+      try {
+        while (true) {
+          const next = appState.items.find(it => it.status === "queued");
+          if (!next) break;
+          if (!appState.activeId) appState.activeId = next.id;
+          await scanItemWithVision(next);
+          await new Promise(r => setTimeout(r, 250));
+        }
+      } finally {
+        appState.isBatchScanning = false;
+        renderAll();
+      }
+    }
+
+    /********************************************************************
+     * 7. BINARY JPEG METADATA ENGINE (ADOBE XMP APP1 + IPTC-IIM APP13)
+     ********************************************************************/
+    function buildAdobeXmpPacket(title, keywordsArray, categoryName, categoryId) {
+      const safeTitle = escapeXml(title);
+      const safeCat = escapeXml(categoryName);
+      const safeCatId = escapeXml(String(categoryId));
+      const kwString = escapeXml(keywordsArray.join(", "));
+      const bagItems = keywordsArray
+        .map(kw => `        <rdf:li>${escapeXml(kw)}</rdf:li>`)
+        .join("\n");
+
+      return `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Klorix Stock Image Tagger Pro">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+      xmlns:dc="http://purl.org/dc/elements/1.1/"
+      xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+      xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+      xmlns:pdf="http://ns.adobe.com/pdf/1.3/"
+      xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/">
+      <dc:title>
+        <rdf:Alt>
+          <rdf:li xml:lang="x-default">${safeTitle}</rdf:li>
+        </rdf:Alt>
+      </dc:title>
+      <dc:description>
+        <rdf:Alt>
+          <rdf:li xml:lang="x-default">${safeTitle}</rdf:li>
+        </rdf:Alt>
+      </dc:description>
+      <dc:subject>
+        <rdf:Bag>
+${bagItems}
+        </rdf:Bag>
+      </dc:subject>
+      <photoshop:Headline>${safeTitle}</photoshop:Headline>
+      <photoshop:Category>${safeCat}</photoshop:Category>
+      <photoshop:SupplementalCategories>
+        <rdf:Bag>
+          <rdf:li>${safeCat}</rdf:li>
+          <rdf:li>ADOBE_STOCK_CATEGORY_ID:${safeCatId}</rdf:li>
+        </rdf:Bag>
+      </photoshop:SupplementalCategories>
+      <xmp:Label>ADOBE_STOCK_CATEGORY_ID:${safeCatId}|${safeCat}</xmp:Label>
+      <pdf:Keywords>${kwString}</pdf:Keywords>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+    }
+
+    function encodeIptcDataset(record, dataset, valueBytes) {
+      const len = Math.min(valueBytes.byteLength, 32767);
+      const out = new Uint8Array(5 + len);
+      out[0] = 0x1C;
+      out[1] = record & 0xFF;
+      out[2] = dataset & 0xFF;
+      out[3] = (len >> 8) & 0xFF;
+      out[4] = len & 0xFF;
+      out.set(valueBytes.subarray(0, len), 5);
+      return out;
+    }
+
+    function buildIptcApp13Segment(title, keywordsArray, categoryName) {
+      const datasets = [];
+      // Coded Character Set = UTF-8 (ESC % G)
+      datasets.push(encodeIptcDataset(1, 90, new Uint8Array([0x1B, 0x25, 0x47])));
+      // Record Version = 4
+      datasets.push(encodeIptcDataset(2, 0, new Uint8Array([0x00, 0x04])));
+      // ObjectName / Title (2:05)
+      datasets.push(encodeIptcDataset(2, 5, textEncoder.encode(title.slice(0, 64))));
+      // Headline (2:105)
+      datasets.push(encodeIptcDataset(2, 105, textEncoder.encode(title.slice(0, 200))));
+      // Caption-Abstract (2:120)
+      datasets.push(encodeIptcDataset(2, 120, textEncoder.encode(title)));
+      // Supplemental Category (2:20)
+      if (categoryName) {
+        datasets.push(encodeIptcDataset(2, 20, textEncoder.encode(categoryName.slice(0, 32))));
+      }
+      // Keywords (2:25) — one record per keyword (Adobe Stock / Bridge standard)
+      for (const kw of keywordsArray.slice(0, 49)) {
+        const kwBytes = textEncoder.encode(kw.slice(0, 64));
+        if (kwBytes.byteLength > 0) {
+          datasets.push(encodeIptcDataset(2, 25, kwBytes));
+        }
+      }
+
+      const iptcLen = datasets.reduce((sum, d) => sum + d.byteLength, 0);
+      const iptcPaddedLen = iptcLen + (iptcLen % 2);
+      const headerStr = "Photoshop 3.0\0";
+      const headerBytes = textEncoder.encode(headerStr); // 14 bytes
+
+      // 8BIM resource block: "8BIM" (4) + ID 0x0404 (2) + Pascal Name "" padded (2) + size (4) + data (padded)
+      const resourceLen = 12 + iptcPaddedLen;
+      const segDataLen = 2 + headerBytes.byteLength + resourceLen;
+      if (segDataLen > 65533) return null;
+
+      const seg = new Uint8Array(2 + segDataLen);
+      let p = 0;
+      seg[p++] = 0xFF;
+      seg[p++] = 0xED; // APP13
+      seg[p++] = (segDataLen >> 8) & 0xFF;
+      seg[p++] = segDataLen & 0xFF;
+      seg.set(headerBytes, p);
+      p += headerBytes.byteLength;
+
+      // "8BIM"
+      seg[p++] = 0x38; seg[p++] = 0x42; seg[p++] = 0x49; seg[p++] = 0x4D;
+      // Resource ID 0x0404 (IPTC-NAA)
+      seg[p++] = 0x04; seg[p++] = 0x04;
+      // Empty Pascal string padded to even bytes
+      seg[p++] = 0x00; seg[p++] = 0x00;
+      // IPTC byte length (big-endian uint32)
+      seg[p++] = (iptcLen >>> 24) & 0xFF;
+      seg[p++] = (iptcLen >>> 16) & 0xFF;
+      seg[p++] = (iptcLen >>> 8) & 0xFF;
+      seg[p++] = iptcLen & 0xFF;
+
+      for (const d of datasets) {
+        seg.set(d, p);
+        p += d.byteLength;
+      }
+      return seg;
+    }
+
+    function injectJpegMetadata(jpegArrayBuffer, title, keywordsArray, categoryName, categoryId) {
+      const src = new Uint8Array(jpegArrayBuffer);
+      if (src.byteLength < 4 || src[0] !== 0xFF || src[1] !== 0xD8) {
+        throw new Error("Encoded image is not a valid JPEG.");
+      }
+
+      // Build APP1 XMP segment
+      const xmpPacket = buildAdobeXmpPacket(title, keywordsArray, categoryName, categoryId);
+      const nsBytes = textEncoder.encode("http://ns.adobe.com/xap/1.0/\0");
+      const xmpUtf8 = textEncoder.encode(xmpPacket);
+      const xmpSegDataLen = 2 + nsBytes.byteLength + xmpUtf8.byteLength;
+      if (xmpSegDataLen > 65533) {
+        throw new Error("XMP metadata exceeds 64KB JPEG APP1 segment limit.");
+      }
+
+      const app1Seg = new Uint8Array(2 + xmpSegDataLen);
+      app1Seg[0] = 0xFF;
+      app1Seg[1] = 0xE1;
+      app1Seg[2] = (xmpSegDataLen >> 8) & 0xFF;
+      app1Seg[3] = xmpSegDataLen & 0xFF;
+      app1Seg.set(nsBytes, 4);
+      app1Seg.set(xmpUtf8, 4 + nsBytes.byteLength);
+
+      // Build APP13 IPTC segment
+      const app13Seg = buildIptcApp13Segment(title, keywordsArray, categoryName);
+
+      // Strip any pre-existing XMP (APP1) or IPTC (APP13) while keeping JFIF/EXIF/ICC intact
+      const chunks = [src.subarray(0, 2)]; // SOI 0xFFD8
+      let offset = 2;
+      let inserted = false;
+
+      const pushNewMetadata = () => {
+        if (inserted) return;
+        chunks.push(app1Seg);
+        if (app13Seg) chunks.push(app13Seg);
+        inserted = true;
+      };
+
+      while (offset + 4 <= src.byteLength && src[offset] === 0xFF) {
+        const marker = src[offset + 1];
+        if (marker === 0xDA || marker === 0xD9) {
+          pushNewMetadata();
+          chunks.push(src.subarray(offset));
+          offset = src.byteLength;
+          break;
+        }
+        const segLen = (src[offset + 2] << 8) | src[offset + 3];
+        const segEnd = offset + 2 + segLen;
+        if (segEnd > src.byteLength) {
+          pushNewMetadata();
+          chunks.push(src.subarray(offset));
+          offset = src.byteLength;
+          break;
+        }
+
+        let skip = false;
+        if (marker === 0xE1 && segLen > 30) {
+          const head = textDecoder.decode(src.subarray(offset + 4, Math.min(segEnd, offset + 40)));
+          if (head.includes("http://ns.adobe.com/xap/1.0/")) skip = true;
+        } else if (marker === 0xED) {
+          skip = true;
+        }
+
+        if (!skip) {
+          chunks.push(src.subarray(offset, segEnd));
+          // Insert right after APP0 (JFIF) if present
+          if (marker === 0xE0) pushNewMetadata();
+        }
+        offset = segEnd;
+      }
+
+      if (!inserted) pushNewMetadata();
+      if (offset < src.byteLength) chunks.push(src.subarray(offset));
+
+      const totalLen = chunks.reduce((sum, c) => sum + c.byteLength, 0);
+      const out = new Uint8Array(totalLen);
+      let cursor = 0;
+      for (const c of chunks) {
+        out.set(c, cursor);
+        cursor += c.byteLength;
+      }
+      return out.buffer;
+    }
+
+    function verifyJpegMetadata(arrayBuffer, fileNameLabel) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const reportEl = document.getElementById("verifyReportBox");
+      if (bytes.byteLength < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) {
+        reportEl.innerHTML = `<div class="text-rose-400 font-bold">Not a valid JPEG file.</div>`;
+        return;
+      }
+
+      let offset = 2;
+      let foundXmp = false;
+      let foundIptc = false;
+      let extractedTitle = "";
+      let extractedKws = [];
+      let extractedCat = "";
+      let extractedCatId = "";
+
+      while (offset + 4 < bytes.byteLength && bytes[offset] === 0xFF) {
+        const marker = bytes[offset + 1];
+        if (marker === 0xDA || marker === 0xD9) break;
+        const segLen = (bytes[offset + 2] << 8) | bytes[offset + 3];
+        if (marker === 0xE1 && segLen > 32) {
+          const payloadStr = textDecoder.decode(bytes.subarray(offset + 4, offset + 2 + segLen));
+          if (payloadStr.includes("http://ns.adobe.com/xap/1.0/")) {
+            foundXmp = true;
+            const tMatch = payloadStr.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([\s\S]*?)<\/rdf:li>/);
+            if (tMatch) extractedTitle = tMatch[1];
+            const cMatch = payloadStr.match(/<photoshop:Category>([\s\S]*?)<\/photoshop:Category>/);
+            if (cMatch) extractedCat = cMatch[1];
+            const idMatch = payloadStr.match(/ADOBE_STOCK_CATEGORY_ID:(\d+)/);
+            if (idMatch) extractedCatId = idMatch[1];
+            const sMatch = payloadStr.match(/<dc:subject>[\s\S]*?<rdf:Bag>([\s\S]*?)<\/rdf:Bag>/);
+            if (sMatch) {
+              extractedKws = [...sMatch[1].matchAll(/<rdf:li>([\s\S]*?)<\/rdf:li>/g)].map(m => m[1]);
+            }
+          }
+        } else if (marker === 0xED && segLen > 20) {
+          const headStr = textDecoder.decode(bytes.subarray(offset + 4, Math.min(bytes.byteLength, offset + 24)));
+          if (headStr.includes("Photoshop 3.0")) foundIptc = true;
+        }
+        offset += 2 + segLen;
+      }
+
+      const sizeMB = (bytes.byteLength / (1024 * 1024)).toFixed(2);
+      if (foundXmp) {
+        reportEl.innerHTML = `
+          <div class="text-emerald-400 font-bold">VERIFIED: XMP APP1 ${foundIptc ? "+ IPTC APP13 " : ""}(${sizeMB} MB)</div>
+          ${fileNameLabel ? `<div class="text-slate-300 truncate">File: ${escapeHtml(fileNameLabel)}</div>` : ""}
+          <div>Category: <span class="text-sky-300 font-semibold">#${escapeHtml(extractedCatId || "?")} ${escapeHtml(extractedCat || "Unknown")}</span></div>
+          <div class="truncate">Title: <span class="text-white">${escapeHtml(extractedTitle)}</span></div>
+          <div>Keywords: <span class="text-amber-300 font-semibold">${extractedKws.length} embedded tags</span></div>
+        `;
+      } else {
+        reportEl.innerHTML = `<div class="text-rose-400 font-bold">No Adobe XMP APP1 metadata found in this JPEG (${sizeMB} MB).</div>`;
+      }
+    }
+
+    document.getElementById("verifyJpegInput").addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const buf = await file.arrayBuffer();
+      verifyJpegMetadata(buf, file.name);
+      e.target.value = "";
+    });
+
+    /********************************************************************
+     * 8. RENDER & EXPORT PIPELINE (HIGH-QUALITY JPEG + METADATA)
+     ********************************************************************/
+    async function exportSingleItem(item, onProgress) {
+      const scaleMode = document.getElementById("exportScaleMode").value;
+      const target = computeTargetExportSize(item.width, item.height, scaleMode);
+
+      if (onProgress) onProgress(20, `Preparing ${target.w}×${target.h} canvas...`);
+      await new Promise(r => setTimeout(r, 15));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = target.w;
+      canvas.height = target.h;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, target.w, target.h);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(item.imgEl, 0, 0, target.w, target.h);
+
+      if (onProgress) onProgress(60, "Encoding 98% commercial JPEG...");
+      const rawBlob = await new Promise((resolve, reject) => {
+        canvas.toBlob(b => (b ? resolve(b) : reject(new Error("JPEG encoding failed"))), "image/jpeg", 0.98);
+      });
+
+      if (onProgress) onProgress(82, "Injecting XMP APP1 + IPTC APP13 metadata...");
+      const rawBuf = await rawBlob.arrayBuffer();
+      const title = cleanCommercialTitle(item.title || item.origName.replace(/\.[^.]+$/, ""));
+      const keywords = cleanCommercialKeywords(item.keywords, item.categoryName);
+      const enrichedBuf = injectJpegMetadata(rawBuf, title, keywords, item.categoryName, item.categoryId);
+
+      const fileName = buildCategoryFileName(item.categoryName, title, "jpg");
+      verifyJpegMetadata(enrichedBuf, fileName);
+
+      if (onProgress) onProgress(100, `Downloaded ${fileName}`);
+
+      const finalBlob = new Blob([enrichedBuf], { type: "image/jpeg" });
+      const url = URL.createObjectURL(finalBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+
+      item.exported = true;
+      item.lastExportedFileName = fileName;
+      incrementExportedCounter();
+      renderQueue();
+    }
+
+    /********************************************************************
+     * 9. UI RENDERING & STATE SYNCHRONIZATION
+     ********************************************************************/
+    function getActiveItem() {
+      return appState.items.find(it => it.id === appState.activeId) || null;
+    }
+
+    function renderAll() {
+      renderQueue();
+      renderActiveInspector();
+      updateActionButtons();
+    }
+
+    function renderQueue() {
+      const listEl = document.getElementById("queueList");
+      const total = appState.items.length;
+      const readyCount = appState.items.filter(it => it.status === "ready").length;
+      const scanningCount = appState.items.filter(it => it.status === "scanning").length;
+
+      document.getElementById("topQueueSummary").textContent =
+        `${total} ${total === 1 ? "image" : "images"} · ${readyCount} ready${scanningCount ? " · scanning" : ""}`;
+
+      if (total === 0) {
+        listEl.innerHTML = `
+          <div class="py-8 px-3 text-center text-xs text-slate-500 border border-slate-800/80 rounded-lg">
+            কোনো ইমেজ আপলোড করা হয়নি। উপরে ছবি ড্রপ করলে অটোমেটিক স্ক্যান শুরু হবে।
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = appState.items.map(it => {
+        const isActive = it.id === appState.activeId;
+        let statusLabel = "Queued";
+        let statusClass = "text-slate-400";
+        if (it.status === "scanning") { statusLabel = "Scanning..."; statusClass = "text-sky-400"; }
+        else if (it.status === "ready") { statusLabel = it.exported ? "Exported" : "Ready"; statusClass = it.exported ? "text-sky-300" : "text-emerald-400"; }
+        else if (it.status === "error") { statusLabel = "Error"; statusClass = "text-rose-400"; }
+
+        const subtitle = it.status === "ready"
+          ? `${it.categoryName} · ${it.keywords.length} kw`
+          : `${it.width}×${it.height} · ${it.mp.toFixed(1)} MP`;
+
+        return `
+          <div data-select-id="${it.id}"
+            class="group rounded-lg p-2 border transition-colors cursor-pointer flex items-center gap-2.5 ${
+              isActive
+                ? "bg-sky-500/12 border-sky-400/50"
+                : "bg-slate-950/65 border-slate-800/90 hover:border-slate-700"
+            }">
+            <img src="${it.objectUrl}" alt="${escapeHtml(it.origName)}"
+              class="w-11 h-11 rounded-md object-cover bg-slate-900 shrink-0 border border-slate-800" />
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(it.title || it.origName)}</div>
+              <div class="flex items-center justify-between gap-2 text-[10px] font-mono mt-0.5">
+                <span class="text-slate-400 truncate">${escapeHtml(subtitle)}</span>
+                <span class="${statusClass} font-semibold shrink-0">${statusLabel}</span>
+              </div>
+            </div>
+            <button type="button" data-remove-id="${it.id}" title="Remove"
+              class="p-1 text-slate-500 hover:text-rose-400 transition-colors shrink-0 cursor-pointer">
+              ×
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderKeywordChips(keywords) {
+      const box = document.getElementById("keywordReviewList");
+      if (!keywords || !keywords.length) {
+        box.innerHTML = `<span class="text-slate-500">Keywords will appear here after scanning.</span>`;
+        return;
+      }
+      box.innerHTML = keywords.map((kw, idx) => `
+        <button type="button" data-kw-idx="${idx}" title="Click to remove keyword"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-slate-200 hover:text-rose-200 transition-colors cursor-pointer">
+          <span>${idx < 10 ? `<strong class="text-sky-300">${escapeHtml(kw)}</strong>` : escapeHtml(kw)}</span>
+          <span class="text-slate-500">×</span>
+        </button>
+      `).join("");
+    }
+
+    function renderActiveInspector() {
+      const item = getActiveItem();
+      const emptyEl = document.getElementById("emptyStageState");
+      const imgEl = document.getElementById("previewImage");
+      const scanOverlay = document.getElementById("scanningOverlay");
+      const mpWarn = document.getElementById("mpWarningBox");
+      const errBox = document.getElementById("scanErrorBox");
+
+      if (!item) {
+        emptyEl.classList.remove("hidden");
+        imgEl.classList.add("hidden");
+        scanOverlay.classList.add("hidden");
+        mpWarn.classList.add("hidden");
+        errBox.classList.add("hidden");
+        document.getElementById("activeFileNameLabel").textContent = "No image selected";
+        document.getElementById("activeSpecLine").textContent = "Upload an image to inspect dimensions & Adobe Stock readiness";
+        document.getElementById("activeStatusText").textContent = "Idle";
+        document.getElementById("activeStatusText").className = "text-xs font-mono font-semibold text-slate-400 shrink-0";
+        document.getElementById("seoTitleInput").value = "";
+        document.getElementById("seoKeywordsInput").value = "";
+        document.getElementById("usedModelMeta").textContent = "—";
+        renderKeywordChips([]);
+        updateSeoCounters();
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      imgEl.classList.remove("hidden");
+      imgEl.src = item.objectUrl;
+      scanOverlay.classList.toggle("hidden", item.status !== "scanning");
+
+      const scaleMode = document.getElementById("exportScaleMode").value;
+      const target = computeTargetExportSize(item.width, item.height, scaleMode);
+      const targetMp = (target.w * target.h) / 1e6;
+
+      document.getElementById("activeFileNameLabel").textContent = item.origName;
+      document.getElementById("activeSpecLine").textContent =
+        `${item.width}×${item.height} (${item.mp.toFixed(2)} MP) → Export ${target.w}×${target.h} (${targetMp.toFixed(2)} MP JPEG)`;
+
+      const statusEl = document.getElementById("activeStatusText");
+      if (item.status === "scanning") {
+        statusEl.textContent = "Scanning...";
+        statusEl.className = "text-xs font-mono font-semibold text-sky-400 shrink-0";
+      } else if (item.status === "ready") {
+        statusEl.textContent = item.exported ? "Exported" : "Ready";
+        statusEl.className = "text-xs font-mono font-semibold text-emerald-400 shrink-0";
+      } else if (item.status === "error") {
+        statusEl.textContent = "Scan Error";
+        statusEl.className = "text-xs font-mono font-semibold text-rose-400 shrink-0";
+      } else {
+        statusEl.textContent = "Queued";
+        statusEl.className = "text-xs font-mono font-semibold text-amber-300 shrink-0";
+      }
+
+      // Adobe Stock 4MP advisory
+      if (item.mp < 4.0) {
+        mpWarn.classList.remove("hidden");
+        mpWarn.textContent = target.upscaled
+          ? `Original image is ${item.mp.toFixed(2)} MP (below Adobe Stock 4 MP minimum). Auto-Upscale is active and will export at ${target.w}×${target.h} (${targetMp.toFixed(2)} MP) JPEG.`
+          : `Warning: Image is ${item.mp.toFixed(2)} MP. Adobe Stock requires at least 4.0 MP — switch Export Resolution Mode to "Auto Adobe 4.5MP+" to upscale automatically.`;
+      } else {
+        mpWarn.classList.add("hidden");
+      }
+
+      if (item.errorMsg) {
+        errBox.classList.remove("hidden");
+        errBox.textContent = item.errorMsg;
+      } else {
+        errBox.classList.add("hidden");
+      }
+
+      // Sync metadata fields
+      document.getElementById("categorySelect").value = `${item.categoryId}|${item.categoryName}`;
+      document.getElementById("catIdDisplay").textContent = `ID #${item.categoryId}`;
+      document.getElementById("seoTitleInput").value = item.title || "";
+      document.getElementById("seoKeywordsInput").value = (item.keywords || []).join(", ");
+      document.getElementById("usedModelMeta").textContent = item.modelUsed || "—";
+
+      renderKeywordChips(item.keywords || []);
+      updateSeoCounters();
+    }
+
+    function updateSeoCounters() {
+      const titleVal = document.getElementById("seoTitleInput").value.trim();
+      const kws = document.getElementById("seoKeywordsInput").value
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+      const [catId, catName] = document.getElementById("categorySelect").value.split("|");
+
+      document.getElementById("catIdDisplay").textContent = `ID #${catId}`;
+      const titleBadge = document.getElementById("titleCharBadge");
+      titleBadge.textContent = `${titleVal.length} / 70 chars`;
+      titleBadge.className = titleVal.length > 200
+        ? "text-[11px] font-mono text-rose-400"
+        : (titleVal.length > 70 ? "text-[11px] font-mono text-amber-300" : "text-[11px] font-mono text-slate-400");
+
+      const kwBadge = document.getElementById("kwCountBadge");
+      kwBadge.textContent = `${kws.length} / 49 words`;
+      kwBadge.className = kws.length > 49
+        ? "text-[11px] font-mono text-rose-400"
+        : "text-[11px] font-mono text-slate-400";
+
+      const previewName = buildCategoryFileName(catName, titleVal || "Untitled", "jpg");
+      document.getElementById("downloadNamePreview").textContent = previewName;
+    }
+
+    function updateActionButtons() {
+      const active = getActiveItem();
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      const pendingItems = appState.items.filter(it => it.status === "queued" || it.status === "error");
+
+      document.getElementById("clearQueueBtn").disabled = appState.items.length === 0 || appState.isBatchScanning;
+      document.getElementById("scanAllPendingBtn").disabled = pendingItems.length === 0 || appState.isBatchScanning;
+      document.getElementById("rescanCurrentBtn").disabled = !active || active.status === "scanning";
+      document.getElementById("downloadCurrentBtn").disabled = !active || active.status === "scanning" || appState.isBatchDownloading;
+
+      const dlAllBtn = document.getElementById("downloadAllBtn");
+      dlAllBtn.textContent = `Download All Ready (${readyItems.length})`;
+      dlAllBtn.disabled = readyItems.length === 0 || appState.isBatchDownloading;
+
+      document.getElementById("exportCsvBtn").disabled = readyItems.length === 0;
+    }
+
+    /********************************************************************
+     * 10. EVENT BINDINGS (UPLOAD, QUEUE, LIVE EDITING, EXPORT, CSV)
+     ********************************************************************/
+    async function handleIncomingFiles(fileList) {
+      const files = [...fileList].filter(f => /^image\/(jpeg|png|webp)$/i.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name));
+      if (!files.length) return;
+
+      for (const file of files) {
+        try {
+          const { img, objectUrl } = await loadImageFromFile(file);
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          const id = `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+          appState.items.push({
+            id,
+            file,
+            origName: file.name,
+            objectUrl,
+            imgEl: img,
+            width: w,
+            height: h,
+            mp: (w * h) / 1e6,
+            status: "queued",
+            title: "",
+            keywords: [],
+            categoryId: 8,
+            categoryName: "Graphic Resources",
+            modelUsed: "",
+            errorMsg: "",
+            exported: false
+          });
+
+          if (!appState.activeId) appState.activeId = id;
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      renderAll();
+
+      if (document.getElementById("autoScanToggle").checked) {
+        scanPendingQueue();
+      }
+    }
+
+    const fileInput = document.getElementById("imageFileInput");
+    fileInput.addEventListener("change", e => {
+      if (e.target.files?.length) handleIncomingFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    document.getElementById("emptyUploadTrigger").addEventListener("click", () => fileInput.click());
+
+    const dropZone = document.getElementById("dropZone");
+    ["dragenter", "dragover"].forEach(ev => {
+      dropZone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropZone.classList.add("dropzone-active");
+      });
+    });
+    ["dragleave", "drop"].forEach(ev => {
+      dropZone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropZone.classList.remove("dropzone-active");
+      });
+    });
+    dropZone.addEventListener("drop", e => {
+      if (e.dataTransfer?.files?.length) handleIncomingFiles(e.dataTransfer.files);
+    });
+
+    // Also allow dropping anywhere on the center preview frame
+    const previewFrame = document.getElementById("previewFrame");
+    previewFrame.addEventListener("dragover", e => e.preventDefault());
+    previewFrame.addEventListener("drop", e => {
+      e.preventDefault();
+      if (e.dataTransfer?.files?.length) handleIncomingFiles(e.dataTransfer.files);
+    });
+
+    // Queue item click / remove delegation
+    document.getElementById("queueList").addEventListener("click", e => {
+      const remBtn = e.target.closest("[data-remove-id]");
+      if (remBtn) {
+        e.stopPropagation();
+        const removeId = remBtn.getAttribute("data-remove-id");
+        const idx = appState.items.findIndex(it => it.id === removeId);
+        if (idx !== -1) {
+          URL.revokeObjectURL(appState.items[idx].objectUrl);
+          appState.items.splice(idx, 1);
+          if (appState.activeId === removeId) {
+            appState.activeId = appState.items[0]?.id || null;
+          }
+          renderAll();
+        }
+        return;
+      }
+
+      const row = e.target.closest("[data-select-id]");
+      if (row) {
+        appState.activeId = row.getAttribute("data-select-id");
+        renderAll();
+      }
+    });
+
+    document.getElementById("clearQueueBtn").addEventListener("click", () => {
+      for (const it of appState.items) URL.revokeObjectURL(it.objectUrl);
+      appState.items = [];
+      appState.activeId = null;
+      renderAll();
+    });
+
+    document.getElementById("scanAllPendingBtn").addEventListener("click", () => {
+      for (const it of appState.items) {
+        if (it.status === "error") it.status = "queued";
+      }
+      renderQueue();
+      scanPendingQueue();
+    });
+
+    document.getElementById("rescanCurrentBtn").addEventListener("click", () => {
+      const item = getActiveItem();
+      if (!item || item.status === "scanning") return;
+      scanItemWithVision(item);
+    });
+
+    // Live Metadata Edits Sync Back to Active Item
+    document.getElementById("categorySelect").addEventListener("change", e => {
+      const [idStr, catName] = e.target.value.split("|");
+      const item = getActiveItem();
+      if (item) {
+        item.categoryId = Number(idStr) || 8;
+        item.categoryName = catName || "Graphic Resources";
+        renderQueue();
+      }
+      updateSeoCounters();
+    });
+
+    document.getElementById("seoTitleInput").addEventListener("input", e => {
+      const item = getActiveItem();
+      if (item) {
+        item.title = e.target.value;
+        renderQueue();
+      }
+      updateSeoCounters();
+    });
+
+    document.getElementById("seoKeywordsInput").addEventListener("input", e => {
+      const kws = e.target.value.split(",").map(s => s.trim()).filter(Boolean);
+      const item = getActiveItem();
+      if (item) {
+        item.keywords = kws;
+        renderQueue();
+      }
+      renderKeywordChips(kws);
+      updateSeoCounters();
+    });
+
+    document.getElementById("keywordReviewList").addEventListener("click", e => {
+      const chip = e.target.closest("[data-kw-idx]");
+      if (!chip) return;
+      const idx = Number(chip.getAttribute("data-kw-idx"));
+      const item = getActiveItem();
+      if (!item || !Array.isArray(item.keywords)) return;
+      item.keywords.splice(idx, 1);
+      document.getElementById("seoKeywordsInput").value = item.keywords.join(", ");
+      renderKeywordChips(item.keywords);
+      renderQueue();
+      updateSeoCounters();
+    });
+
+    document.getElementById("dedupeKeywordsBtn").addEventListener("click", () => {
+      const item = getActiveItem();
+      if (!item) return;
+      item.keywords = cleanCommercialKeywords(document.getElementById("seoKeywordsInput").value, item.categoryName);
+      document.getElementById("seoKeywordsInput").value = item.keywords.join(", ");
+      renderKeywordChips(item.keywords);
+      renderQueue();
+      updateSeoCounters();
+    });
+
+    // Copy Helpers
+    async function copyFieldText(text, btnEl) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btnEl.textContent;
+        btnEl.textContent = "Copied";
+        setTimeout(() => { btnEl.textContent = orig; }, 1200);
+      } catch (_) {}
+    }
+
+    document.getElementById("copyTitleBtn").addEventListener("click", e => {
+      copyFieldText(document.getElementById("seoTitleInput").value.trim(), e.currentTarget);
+    });
+    document.getElementById("copyKeywordsBtn").addEventListener("click", e => {
+      copyFieldText(document.getElementById("seoKeywordsInput").value.trim(), e.currentTarget);
+    });
+
+    // Single Download Handler
+    document.getElementById("downloadCurrentBtn").addEventListener("click", async () => {
+      const item = getActiveItem();
+      if (!item || appState.isBatchDownloading) return;
+
+      const wrap = document.getElementById("exportProgressWrap");
+      const txt = document.getElementById("exportProgressText");
+      const pct = document.getElementById("exportProgressPct");
+      const bar = document.getElementById("exportProgressBar");
+
+      appState.isBatchDownloading = true;
+      updateActionButtons();
+      wrap.classList.remove("hidden");
+
+      try {
+        await exportSingleItem(item, (p, msg) => {
+          pct.textContent = `${p}%`;
+          bar.style.width = `${p}%`;
+          txt.textContent = msg;
+        });
+      } catch (err) {
+        txt.textContent = `Export failed: ${err.message}`;
+      } finally {
+        appState.isBatchDownloading = false;
+        updateActionButtons();
+        setTimeout(() => wrap.classList.add("hidden"), 2000);
+      }
+    });
+
+    // Batch Download All Ready Handler
+    document.getElementById("downloadAllBtn").addEventListener("click", async () => {
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      if (!readyItems.length || appState.isBatchDownloading) return;
+
+      const wrap = document.getElementById("exportProgressWrap");
+      const txt = document.getElementById("exportProgressText");
+      const pct = document.getElementById("exportProgressPct");
+      const bar = document.getElementById("exportProgressBar");
+
+      appState.isBatchDownloading = true;
+      updateActionButtons();
+      wrap.classList.remove("hidden");
+
+      try {
+        for (let i = 0; i < readyItems.length; i++) {
+          const it = readyItems[i];
+          const basePct = Math.round((i / readyItems.length) * 100);
+          pct.textContent = `${basePct}%`;
+          bar.style.width = `${basePct}%`;
+          txt.textContent = `Exporting ${i + 1}/${readyItems.length}: ${it.categoryName}...`;
+          await exportSingleItem(it);
+          await new Promise(r => setTimeout(r, 320));
+        }
+        pct.textContent = "100%";
+        bar.style.width = "100%";
+        txt.textContent = `Exported all ${readyItems.length} embedded JPEGs!`;
+      } catch (err) {
+        txt.textContent = `Batch export error: ${err.message}`;
+      } finally {
+        appState.isBatchDownloading = false;
+        updateActionButtons();
+        setTimeout(() => wrap.classList.add("hidden"), 2500);
+      }
+    });
+
+    // Adobe Stock Official CSV Export (Filename,Title,Keywords,Category,Releases)
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      if (!readyItems.length) return;
+
+      const csvCell = val => `"${String(val || "").replace(/"/g, '""')}"`;
+      const rows = ["Filename,Title,Keywords,Category,Releases"];
+      for (const it of readyItems) {
+        const title = cleanCommercialTitle(it.title || it.origName.replace(/\.[^.]+$/, ""));
+        const kws = cleanCommercialKeywords(it.keywords, it.categoryName);
+        const fileName = it.lastExportedFileName || buildCategoryFileName(it.categoryName, title, "jpg");
+        rows.push([
+          csvCell(fileName),
+          csvCell(title),
+          csvCell(kws.join(", ")),
+          String(it.categoryId),
+          ""
+        ].join(","));
+      }
+
+      const blob = new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Adobe_Stock_Metadata_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    });
+
+    // Initialize
+    loadSavedKeysAndPrefs();
+    renderAll();
+  </script>
+</body>
+</html>

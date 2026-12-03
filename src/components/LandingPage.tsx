@@ -10,6 +10,7 @@ import {
   Lock,
   Menu,
   Palette,
+  ScanSearch,
   X,
 } from 'lucide-react';
 import { STUDIO_TOOLS } from '../config/tools';
@@ -352,7 +353,7 @@ export function LandingPage({
                 মডিউলার স্টক ক্রিয়েশন টুলস ইকোসিস্টেম
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
-                বর্তমান সাবস্ক্রিপশনে আপনি <strong>Vector Video Generator</strong> এবং <strong>Vector Image Generator (16MP)</strong> — দুটি টুলেরই পূর্ণ অ্যাক্সেস ও শেয়ার্ড Gemini API সাপোর্ট পাবেন।
+                বর্তমান সাবস্ক্রিপশনে আপনি <strong>Vector Video Generator</strong>, <strong>Vector Image Generator (16MP)</strong> এবং নতুন <strong>Stock Image Tagger Pro</strong> — সবগুলো টুলের পূর্ণ অ্যাক্সেস ও শেয়ার্ড Gemini API সাপোর্ট পাবেন।
               </p>
             </div>
 
@@ -371,6 +372,8 @@ export function LandingPage({
                       <span className="inline-flex items-center gap-2 text-xs font-medium text-sky-400">
                         {tool.id === 'ai-image-generator' ? (
                           <ImageIcon className={`w-4 h-4 shrink-0 ${isLive ? 'text-sky-400' : 'text-slate-400'}`} />
+                        ) : tool.id === 'stock-image-tagger' ? (
+                          <ScanSearch className={`w-4 h-4 shrink-0 ${isLive ? 'text-sky-400' : 'text-slate-400'}`} />
                         ) : (
                           <Film className={`w-4 h-4 shrink-0 ${isLive ? 'text-sky-400' : 'text-slate-400'}`} />
                         )}
