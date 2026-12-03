@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      function blockAccess() {
+        try { document.documentElement.style.display = "none"; window.stop(); } catch (_) {}
+        try {
+          if (window.top && window.top !== window.self) window.top.location.replace("/?access=restricted");
+          else window.location.replace("/?access=restricted");
+        } catch (_) { window.location.replace("/?access=restricted"); }
+      }
+      function hasValidGrant() {
+        try {
+          if (window.self === window.top) return false;
+          var raw = sessionStorage.getItem("klorix_studio_grant");
+          if (!raw) return false;
+          var g = JSON.parse(raw);
+          if (!g || !g.uid) return false;
+          if (typeof g.issuedAt !== "number" || Date.now() - g.issuedAt > 12 * 60 * 60 * 1000) return false;
+          if (g.isAdmin === true) return true;
+          return typeof g.expiresAt === "number" && g.expiresAt > Date.now();
+        } catch (_) { return false; }
+      }
+      if (!hasValidGrant()) { blockAccess(); return; }
+      try {
+        var origSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          origSetItem.call(this, key, value);
+          if (
+            key === "as_gemini_api_keys_v1" ||
+            key === "as_used_topics_v1" ||
+            key === "as_used_img_topics_v2" ||
+            key === "as_tagged_images_v1" ||
+            key === "as_tagged_videos_v1"
+          ) {
+            try { window.parent.postMessage({ type: "KLORIX_USAGE_SYNC" }, window.location.origin); } catch (_) {}
+          }
+        };
+      } catch (_) {}
+    })();
+  </script>
+  <title>Stock Video Tagger Pro — AI Frame Scanner, Mute &amp; Adobe Stock MP4 Optimizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background: #060911;
+      color: #e2e8f0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono, .tabular-nums {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070b14; }
+    ::-webkit-scrollbar-thumb { background: #263248; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #384a69; }
+    .studio-panel {
+      background: rgba(13, 19, 34, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    @keyframes scanSweep {
+      0% { transform: translateY(-100%); opacity: 0.2; }
+      50% { opacity: 0.95; }
+      100% { transform: translateY(420%); opacity: 0.2; }
+    }
+    .scan-beam {
+      animation: scanSweep 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .scan-beam { animation: none; }
+    }
+    .dropzone-active {
+      border-color: #38bdf8 !important;
+      background: rgba(14, 165, 233, 0.1) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- COMPACT WORKSPACE ACTION BAR (Zero Duplicate Brand Logo) -->
+  <div class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#070b15]/95 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
+      <span class="font-semibold text-white">Stock Video Tagger Pro</span>
+      <span aria-hidden="true" class="text-slate-600">·</span>
+      <span id="topQueueSummary" class="font-mono text-slate-400">0 videos loaded</span>
+      <span aria-hidden="true" class="text-slate-600">·</span>
+      <span id="webcodecsStatusText" class="font-mono text-emerald-400">WebCodecs H.264 Ready</span>
+      <span aria-hidden="true" class="text-slate-600">·</span>
+      <span class="text-slate-400">Active Key: <strong id="activeKeyBadge" class="font-mono text-amber-300">None</strong></span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="exportCsvBtn" type="button" disabled
+        class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Export Adobe CSV
+      </button>
+      <button id="downloadAllBtn" type="button" disabled
+        class="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Process &amp; Download All (0)
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN 3-COLUMN WORKSPACE -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 w-full">
+
+    <!-- LEFT SIDEBAR (COL 1-3): SHARED API KEYS + VIDEO UPLOAD QUEUE -->
+    <aside class="lg:col-span-3 flex flex-col gap-4 min-w-0">
+
+      <!-- 1. SHARED GEMINI API KEYS -->
+      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-bold text-sky-400">1. Gemini Vision API Keys</h2>
+          <span id="keyCountBadge" class="text-[11px] font-mono text-slate-400">0 keys</span>
+        </div>
+
+        <textarea id="apiKeysInput" rows="2" placeholder="Paste Google AI Studio API keys (one per line)"
+          class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs font-mono text-emerald-300 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-y"></textarea>
+
+        <div>
+          <label for="geminiModelSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+            Vision Model (Multi-Frame Free API)
+          </label>
+          <select id="geminiModelSelect"
+            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs font-mono text-sky-300 focus:outline-none focus:border-sky-400">
+            <option value="AUTO_36_35">Smart Auto (3.6 → 3.5-lite → latest → 2.5)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast Free Vision)</option>
+            <option value="gemini-flash-latest">gemini-flash-latest</option>
+            <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+            <option value="CUSTOM">Custom Model...</option>
+          </select>
+          <input id="customModelInput" type="text" placeholder="e.g. gemini-3.5-flash-lite"
+            class="hidden w-full mt-2 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="saveKeysBtn" type="button"
+            class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+            Save Keys
+          </button>
+          <button id="testKeysBtn" type="button"
+            class="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+            Ping Test
+          </button>
+        </div>
+
+        <div id="keyTestResultBox"
+          class="hidden rounded-lg bg-slate-950/90 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-300 max-h-28 overflow-y-auto leading-relaxed"></div>
+      </section>
+
+      <!-- 2. VIDEO UPLOAD & QUEUE -->
+      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3 flex-1 min-h-[340px]">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-bold text-white">2. Upload Videos (Single or Batch)</h2>
+          <button id="clearQueueBtn" type="button" disabled
+            class="text-[11px] text-slate-400 hover:text-rose-300 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Clear All
+          </button>
+        </div>
+
+        <label id="dropZone" for="videoFileInput"
+          class="rounded-xl border border-dashed border-slate-600 hover:border-sky-400/80 bg-slate-950/60 p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1.5">
+          <svg class="w-6 h-6 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+          </svg>
+          <span class="text-xs font-semibold text-slate-100">Drop videos here or click to browse</span>
+          <span class="text-[11px] text-slate-400">MP4, MOV, WEBM · Veo, Sora, Kling, Runway or camera</span>
+          <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm" multiple class="hidden" />
+        </label>
+
+        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input id="autoScanToggle" type="checkbox" checked class="accent-sky-500 rounded w-3.5 h-3.5" />
+            <span>Auto-scan frames</span>
+          </label>
+          <button id="scanAllPendingBtn" type="button" disabled
+            class="px-2.5 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-semibold disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Scan Pending
+          </button>
+        </div>
+
+        <div id="queueList" class="flex-1 overflow-y-auto space-y-2 max-h-[380px] pr-0.5">
+          <div class="py-8 px-3 text-center text-xs text-slate-500 border border-slate-800/80 rounded-lg">
+            কোনো ভিডিও আপলোড করা হয়নি। উপরে ভিডিও ড্রপ করলে অটোমেটিক ফ্রেম স্ক্যান শুরু হবে।
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER STAGE (COL 4-8): VIDEO PLAYER, 4-FRAME STRIP & ADOBE STOCK ENCODER -->
+    <section class="lg:col-span-5 flex flex-col gap-4 min-w-0">
+
+      <!-- VIDEO PREVIEW & FILMSTRIP -->
+      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 id="activeFileNameLabel" class="text-sm font-bold text-white truncate">No video selected</h2>
+            <p id="activeSpecLine" class="text-[11px] font-mono text-slate-400 mt-0.5">
+              Upload a video to inspect resolution, duration, bitrate &amp; Adobe Stock readiness
+            </p>
+          </div>
+          <span id="activeStatusText" class="text-xs font-mono font-semibold text-slate-400 shrink-0">Idle</span>
+        </div>
+
+        <!-- Video Viewport -->
+        <div id="previewFrame"
+          class="relative w-full aspect-video rounded-xl overflow-hidden border border-slate-800 bg-[#04070e] flex items-center justify-center">
+          <div id="emptyStageState" class="text-center px-6 max-w-sm space-y-2">
+            <p class="text-sm font-semibold text-slate-200">AI Multi-Frame Stock Video Processor</p>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              যেকোনো ভিডিও আপলোড করুন—টুলটি ৪টি কী-ফ্রেম স্ক্যান করে টাইটেল, কিওয়ার্ড, ক্যাটাগরি, Adobe Stock টিক-চিহ্ন গাইড বসিয়ে দেবে এবং সাউন্ড মিউট করে ৩৫–৬০ Mbps MP4 রেন্ডার করবে।
+            </p>
+            <button id="emptyUploadTrigger" type="button"
+              class="mt-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer">
+              Select Video(s)
+            </button>
+          </div>
+
+          <video id="previewVideo" controls playsinline muted
+            class="hidden w-full h-full object-contain bg-black"></video>
+
+          <!-- Live Vision Scanning Overlay -->
+          <div id="scanningOverlay"
+            class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center pointer-events-none">
+            <div class="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-sky-400/25 via-sky-400/10 to-transparent border-b border-sky-400/70 scan-beam"></div>
+            <div class="relative z-10 px-4 py-3 rounded-xl bg-slate-950/90 border border-sky-500/40 max-w-xs space-y-1">
+              <div class="text-xs font-bold text-sky-300">Scanning Video Keyframes...</div>
+              <div id="scanStepHint" class="text-[11px] font-mono text-slate-300">
+                Extracting 4 frames &amp; analyzing Adobe Stock rules
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extracted 4-Frame Strip -->
+        <div id="frameStripWrap" class="hidden space-y-1">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>AI Analyzed Keyframes (4 samples across clip)</span>
+            <span id="audioDetectLine" class="font-mono text-amber-300">Audio: Will be muted on export</span>
+          </div>
+          <div id="frameStrip" class="grid grid-cols-4 gap-2"></div>
+        </div>
+
+        <!-- Technical Acceptance Advisory (Duration / Resolution / Bitrate) -->
+        <div id="techAdvisoryBox"
+          class="hidden rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200 leading-relaxed space-y-1">
+        </div>
+
+        <!-- Error Box -->
+        <div id="scanErrorBox"
+          class="hidden rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-200 leading-relaxed">
+        </div>
+      </div>
+
+      <!-- 3. ADOBE STOCK VIDEO EXPORT SETTINGS -->
+      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold text-white">3. Adobe Stock Video Optimizer &amp; XMP Export</h3>
+          <span id="targetExportBadge" class="text-[11px] font-mono text-emerald-300">
+            1080p · 35 Mbps · Muted · XMP
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="exportPresetSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+              Resolution Preset
+            </label>
+            <select id="exportPresetSelect"
+              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
+              <option value="AUTO_STOCK">Auto Adobe Stock (1080p / 4K)</option>
+              <option value="HD_1080">Full HD 1920×1080 (16:9)</option>
+              <option value="UHD_4K">4K UHD 3840×2160 (16:9)</option>
+              <option value="VERT_1080">Vertical 1080×1920 (9:16)</option>
+              <option value="ORIGINAL">Keep Source Dimensions</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="exportBitrateSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+              Target Bitrate (Mbps)
+            </label>
+            <select id="exportBitrateSelect"
+              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs font-mono text-emerald-300 focus:outline-none focus:border-sky-400">
+              <option value="AUTO">Auto (35M HD / 60M 4K)</option>
+              <option value="25">25 Mbps (Standard HD)</option>
+              <option value="35">35 Mbps (HD Pro Accept)</option>
+              <option value="45">45 Mbps (High Detail HD)</option>
+              <option value="60">60 Mbps (4K UHD Pro)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="exportFpsSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
+              Frame Rate (FPS)
+            </label>
+            <select id="exportFpsSelect"
+              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400">
+              <option value="30" selected>30 FPS (Adobe Standard)</option>
+              <option value="24">24 FPS (Cinematic)</option>
+              <option value="60">60 FPS (Smooth Motion)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Audio Mute, Duration Compliance & Scan Hint -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5 text-[11px] text-slate-200">
+          <label class="flex items-center gap-2 rounded-lg bg-slate-950/75 border border-slate-800 px-3 py-2 cursor-pointer select-none">
+            <input id="muteAudioToggle" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5" />
+            <span><strong>Mute Audio</strong> (Recommended · Strip Sound)</span>
+          </label>
+          <label class="flex items-center gap-2 rounded-lg bg-slate-950/75 border border-slate-800 px-3 py-2 cursor-pointer select-none">
+            <input id="enforceDurationToggle" type="checkbox" checked class="accent-sky-500 w-3.5 h-3.5" />
+            <span><strong>Auto 5–59s Rule</strong> (Loop &lt;5s / Trim &gt;59s)</span>
+          </label>
+        </div>
+
+        <div>
+          <label for="scanHintInput" class="block text-[11px] font-medium text-slate-400 mb-1">
+            Optional Scan Context (for Re-scan)
+          </label>
+          <input id="scanHintInput" type="text" placeholder="e.g. seamless abstract loop, slow motion nature, AI generated..."
+            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button id="rescanCurrentBtn" type="button" disabled
+            class="py-2.5 px-4 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-sky-300 font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Re-Scan Video Frames
+          </button>
+          <button id="downloadCurrentBtn" type="button" disabled
+            class="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Render Muted MP4 + XMP
+          </button>
+        </div>
+
+        <!-- Fast XMP-Only Secondary Option -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>Re-encode strips audio &amp; upgrades bitrate for higher Adobe Stock acceptance.</span>
+          <button id="fastPatchMp4Btn" type="button" disabled
+            class="text-sky-400 hover:text-sky-300 disabled:opacity-35 font-medium underline underline-offset-2 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap">
+            Fast XMP-Only (No Re-encode)
+          </button>
+        </div>
+
+        <!-- Export Progress Bar -->
+        <div id="exportProgressWrap" class="hidden space-y-1.5 pt-1">
+          <div class="flex items-center justify-between text-[11px] font-mono gap-2">
+            <span id="exportProgressText" class="text-sky-300 truncate">Encoding...</span>
+            <span id="exportProgressPct" class="text-slate-300 shrink-0">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="exportProgressBar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+          <div id="exportSubMeta" class="text-[10px] font-mono text-slate-400"></div>
+        </div>
+      </div>
+
+      <!-- BUILT-IN MP4 XMP VERIFIER -->
+      <div class="studio-panel rounded-xl p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-bold text-slate-200">Binary MP4 XMP + UDTA Verifier</h3>
+          <label for="verifyMp4Input"
+            class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 cursor-pointer whitespace-nowrap">
+            Inspect Any Saved MP4
+            <input id="verifyMp4Input" type="file" accept="video/mp4,.mp4" class="hidden" />
+          </label>
+        </div>
+        <div id="verifyReportBox"
+          class="rounded-lg bg-slate-950/90 border border-slate-800/90 p-2.5 text-[11px] font-mono text-slate-400 leading-relaxed">
+          Render করার পর এখানে স্বয়ংক্রিয়ভাবে MP4 XMP UUID, Bitrate ও Category ভেরিফিকেশন রিপোর্ট দেখাবে।
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT INSPECTOR (COL 9-12): ADOBE STOCK SUBMISSION CHECKLIST + SEO METADATA -->
+    <aside class="lg:col-span-4 flex flex-col gap-4 min-w-0">
+
+      <!-- ADOBE STOCK SUBMISSION CHECKBOX GUIDE (Matches Contributor Portal Screenshot) -->
+      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-2.5">
+          <div>
+            <h2 class="text-xs font-bold text-sky-400">Adobe Stock Upload Checklist Guide</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">আপলোডের সময় কোন বক্সে টিক দেবেন ও কোনটা Yes/No দেবেন</p>
+          </div>
+          <span id="guideSourceTag" class="text-[10px] font-mono text-slate-400 shrink-0">Waiting</span>
+        </div>
+
+        <div id="adobeChecklistBody" class="space-y-2.5 text-xs">
+          <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 p-3 text-[11px] text-slate-400">
+            ভিডিও স্ক্যান হলে এখানে Adobe Stock-এর <strong>"Created using generative AI tools"</strong>, <strong>"People and Property are fictional"</strong> এবং <strong>"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখানো হবে।
+          </div>
+        </div>
+      </section>
+
+      <!-- ADOBE STOCK SEO METADATA EDITOR -->
+      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3.5 flex-1">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-2.5">
+          <div>
+            <h2 class="text-xs font-bold text-white">Adobe Stock SEO Metadata</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Embedded in MP4 XMP UUID &amp; iTunes UDTA</p>
+          </div>
+          <span id="usedModelMeta" class="text-[11px] font-mono text-slate-500 truncate max-w-[140px]">—</span>
+        </div>
+
+        <!-- Category Select (Official 1-21) -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="categorySelect" class="text-xs font-semibold text-slate-200">
+              Adobe Stock Category (1–21)
+            </label>
+            <span id="catIdDisplay" class="text-[11px] font-mono text-sky-400">ID #8</span>
+          </div>
+          <select id="categorySelect"
+            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+            <option value="1|Animals">1 — Animals</option>
+            <option value="2|Buildings and Architecture">2 — Buildings and Architecture</option>
+            <option value="3|Business">3 — Business</option>
+            <option value="4|Drinks">4 — Drinks</option>
+            <option value="5|The Environment">5 — The Environment</option>
+            <option value="6|States of Mind">6 — States of Mind</option>
+            <option value="7|Food">7 — Food</option>
+            <option value="8|Graphic Resources" selected>8 — Graphic Resources</option>
+            <option value="9|Hobbies and Leisure">9 — Hobbies and Leisure</option>
+            <option value="10|Industry">10 — Industry</option>
+            <option value="11|Landscapes">11 — Landscapes</option>
+            <option value="12|Lifestyle">12 — Lifestyle</option>
+            <option value="13|People">13 — People</option>
+            <option value="14|Plants and Flowers">14 — Plants and Flowers</option>
+            <option value="15|Culture and Religion">15 — Culture and Religion</option>
+            <option value="16|Science">16 — Science</option>
+            <option value="17|Social Issues">17 — Social Issues</option>
+            <option value="18|Sports">18 — Sports</option>
+            <option value="19|Technology">19 — Technology</option>
+            <option value="20|Transport">20 — Transport</option>
+            <option value="21|Travel">21 — Travel</option>
+          </select>
+
+          <div class="rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-2 text-[11px]">
+            <div class="text-slate-400 mb-0.5">Download File Name (Category Printed)</div>
+            <div id="downloadNamePreview" class="font-mono text-emerald-300 break-all">
+              Graphic Resources - Untitled.mp4
+            </div>
+          </div>
+        </div>
+
+        <!-- Commercial Title -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="seoTitleInput" class="text-xs font-semibold text-slate-200">
+              Commercial Title (XMP + UDTA)
+            </label>
+            <div class="flex items-center gap-2">
+              <span id="titleCharBadge" class="text-[11px] font-mono text-slate-400">0 / 70 chars</span>
+              <button id="copyTitleBtn" type="button"
+                class="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+                Copy
+              </button>
+            </div>
+          </div>
+          <textarea id="seoTitleInput" rows="2" placeholder="Upload a video to auto-generate a clean Adobe Stock title..."
+            class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-none"></textarea>
+        </div>
+
+        <!-- Keywords -->
+        <div class="space-y-1.5 flex-1 flex flex-col">
+          <div class="flex items-center justify-between gap-2">
+            <label for="seoKeywordsInput" class="text-xs font-semibold text-slate-200">
+              Keywords (Top 10 Most Important First)
+            </label>
+            <div class="flex items-center gap-2">
+              <span id="kwCountBadge" class="text-[11px] font-mono text-slate-400">0 / 48 words</span>
+              <button id="copyKeywordsBtn" type="button"
+                class="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+                Copy
+              </button>
+            </div>
+          </div>
+          <textarea id="seoKeywordsInput" rows="5" placeholder="keyword1, keyword2, keyword3..."
+            class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 leading-relaxed resize-y"></textarea>
+
+          <div class="pt-1">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+              <span>Quick Keyword Review (click × to remove)</span>
+              <button id="dedupeKeywordsBtn" type="button"
+                class="text-sky-400 hover:text-sky-300 font-medium cursor-pointer">
+                Clean &amp; Dedupe
+              </button>
+            </div>
+            <div id="keywordReviewList"
+              class="max-h-32 overflow-y-auto rounded-lg bg-slate-950/75 border border-slate-800/90 p-2 flex flex-wrap gap-1.5 text-[11px] text-slate-300">
+              <span class="text-slate-500">Keywords will appear here after scanning.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>Banned words auto-filtered</span>
+          <span id="taggedTotalCounter" class="font-mono text-slate-300">0 exported</span>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    /********************************************************************
+     * 1. OFFICIAL ADOBE STOCK CATEGORIES (1-21) & CONSTANTS
+     ********************************************************************/
+    const ADOBE_STOCK_CATEGORIES = [
+      { id: 1, name: "Animals" },
+      { id: 2, name: "Buildings and Architecture" },
+      { id: 3, name: "Business" },
+      { id: 4, name: "Drinks" },
+      { id: 5, name: "The Environment" },
+      { id: 6, name: "States of Mind" },
+      { id: 7, name: "Food" },
+      { id: 8, name: "Graphic Resources" },
+      { id: 9, name: "Hobbies and Leisure" },
+      { id: 10, name: "Industry" },
+      { id: 11, name: "Landscapes" },
+      { id: 12, name: "Lifestyle" },
+      { id: 13, name: "People" },
+      { id: 14, name: "Plants and Flowers" },
+      { id: 15, name: "Culture and Religion" },
+      { id: 16, name: "Science" },
+      { id: 17, name: "Social Issues" },
+      { id: 18, name: "Sports" },
+      { id: 19, name: "Technology" },
+      { id: 20, name: "Transport" },
+      { id: 21, name: "Travel" }
+    ];
+
+    const FORBIDDEN_KEYWORDS = new Set([
+      "ai", "ai generated", "generated", "sora", "veo", "runway", "kling", "pika", "hailuo",
+      "midjourney", "chatgpt", "openai", "gemini", "google", "adobe", "stock", "shutterstock",
+      "freepik", "8k", "4k", "uhd", "hd", "high resolution", "high quality", "masterpiece",
+      "apple", "iphone", "nike", "adidas", "coca cola", "disney", "marvel", "tesla", "bmw",
+      "mercedes", "visa", "mastercard", "rolex", "gucci", "samsung", "sony", "watermark",
+      "royalty free", "copyright", "mp4", "mov", "webm"
+    ]);
+
+    const STORAGE_KEYS = {
+      API_KEYS: "as_gemini_api_keys_v1",
+      MODEL_PREF: "as_video_tagger_model_v1",
+      PRESET_PREF: "as_video_tagger_preset_v1",
+      TAGGED_VIDEOS: "as_tagged_videos_v1"
+    };
+
+    const textEncoder = new TextEncoder();
+    const textDecoder = new TextDecoder("utf-8", { fatal: false });
+    const fastYieldChannel = new MessageChannel();
+    function fastYieldToUI() {
+      return new Promise(resolve => {
+        fastYieldChannel.port1.onmessage = resolve;
+        fastYieldChannel.port2.postMessage(null);
+      });
+    }
+
+    /********************************************************************
+     * 2. APPLICATION STATE
+     ********************************************************************/
+    const appState = {
+      apiKeys: [],
+      keyIndex: 0,
+      items: [],
+      activeId: null,
+      isBatchScanning: false,
+      isExporting: false
+    };
+
+    /********************************************************************
+     * 3. API KEYS & MODEL MANAGEMENT (SHARED)
+     ********************************************************************/
+    function parseKeysString(raw) {
+      return (raw || "")
+        .split(/[\n,]+/)
+        .map(k => k.trim())
+        .filter(k => k.length > 8);
+    }
+
+    function loadSavedPrefs() {
+      const savedKeys = localStorage.getItem(STORAGE_KEYS.API_KEYS) || "";
+      document.getElementById("apiKeysInput").value = savedKeys;
+      appState.apiKeys = parseKeysString(savedKeys);
+      updateKeyBadges();
+
+      const savedModel = localStorage.getItem(STORAGE_KEYS.MODEL_PREF);
+      const modelSelect = document.getElementById("geminiModelSelect");
+      if (savedModel) {
+        if ([...modelSelect.options].some(o => o.value === savedModel)) {
+          modelSelect.value = savedModel;
+        } else {
+          modelSelect.value = "CUSTOM";
+          document.getElementById("customModelInput").value = savedModel;
+          document.getElementById("customModelInput").classList.remove("hidden");
+        }
+      }
+
+      const savedPreset = localStorage.getItem(STORAGE_KEYS.PRESET_PREF);
+      if (savedPreset) {
+        const sel = document.getElementById("exportPresetSelect");
+        if ([...sel.options].some(o => o.value === savedPreset)) sel.value = savedPreset;
+      }
+
+      const wcEl = document.getElementById("webcodecsStatusText");
+      if (typeof VideoEncoder === "undefined") {
+        wcEl.textContent = "WebCodecs Unavailable (Use Chrome/Edge)";
+        wcEl.className = "font-mono text-rose-400";
+      }
+      updateExportedCounterUI();
+    }
+
+    function updateKeyBadges() {
+      const count = appState.apiKeys.length;
+      document.getElementById("keyCountBadge").textContent = `${count} ${count === 1 ? "key" : "keys"}`;
+      const badge = document.getElementById("activeKeyBadge");
+      if (count > 0) {
+        const k = appState.apiKeys[appState.keyIndex % count];
+        badge.textContent = `Key #${(appState.keyIndex % count) + 1} (…${k.slice(-4)})`;
+        badge.className = "font-mono text-emerald-300";
+      } else {
+        badge.textContent = "None";
+        badge.className = "font-mono text-amber-300";
+      }
+    }
+
+    function incrementExportedCounter() {
+      const prev = Number(localStorage.getItem(STORAGE_KEYS.TAGGED_VIDEOS) || "0") || 0;
+      localStorage.setItem(STORAGE_KEYS.TAGGED_VIDEOS, String(prev + 1));
+      updateExportedCounterUI();
+    }
+
+    function updateExportedCounterUI() {
+      const c = Number(localStorage.getItem(STORAGE_KEYS.TAGGED_VIDEOS) || "0") || 0;
+      document.getElementById("taggedTotalCounter").textContent = `${c} exported`;
+    }
+
+    document.getElementById("geminiModelSelect").addEventListener("change", e => {
+      const val = e.target.value;
+      const customInp = document.getElementById("customModelInput");
+      if (val === "CUSTOM") {
+        customInp.classList.remove("hidden");
+        customInp.focus();
+      } else {
+        customInp.classList.add("hidden");
+        localStorage.setItem(STORAGE_KEYS.MODEL_PREF, val);
+      }
+    });
+    document.getElementById("customModelInput").addEventListener("change", e => {
+      const v = e.target.value.trim();
+      if (v) localStorage.setItem(STORAGE_KEYS.MODEL_PREF, v);
+    });
+    document.getElementById("exportPresetSelect").addEventListener("change", e => {
+      localStorage.setItem(STORAGE_KEYS.PRESET_PREF, e.target.value);
+      updateTargetExportBadge();
+    });
+    document.getElementById("exportBitrateSelect").addEventListener("change", updateTargetExportBadge);
+    document.getElementById("exportFpsSelect").addEventListener("change", updateTargetExportBadge);
+    document.getElementById("muteAudioToggle").addEventListener("change", updateTargetExportBadge);
+
+    document.getElementById("saveKeysBtn").addEventListener("click", () => {
+      const raw = document.getElementById("apiKeysInput").value.trim();
+      localStorage.setItem(STORAGE_KEYS.API_KEYS, raw);
+      appState.apiKeys = parseKeysString(raw);
+      appState.keyIndex = 0;
+      updateKeyBadges();
+      const box = document.getElementById("keyTestResultBox");
+      box.classList.remove("hidden");
+      box.innerHTML = appState.apiKeys.length
+        ? `<span class="text-emerald-400">Saved ${appState.apiKeys.length} API key(s) &amp; synced across Klorix tools.</span>`
+        : `<span class="text-amber-300">No valid keys found. Paste your Google AI Studio API key above.</span>`;
+    });
+
+    function getModelCandidateList() {
+      const selected = document.getElementById("geminiModelSelect").value;
+      const defaults = [
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-flash-latest",
+        "gemini-flash-lite-latest",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite"
+      ];
+      if (selected === "AUTO_36_35") return defaults;
+      if (selected === "CUSTOM") {
+        const custom = document.getElementById("customModelInput").value.trim();
+        return custom ? [custom, ...defaults.filter(m => m !== custom)] : defaults;
+      }
+      return [selected, ...defaults.filter(m => m !== selected)];
+    }
+
+    async function pingSingleKey(apiKey) {
+      const probeModels = getModelCandidateList().slice(0, 4);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 7000);
+      try {
+        for (const model of probeModels) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: ctrl.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: "Reply OK" }] }],
+              generationConfig: { maxOutputTokens: 8 }
+            })
+          });
+          if (res.ok) return { ok: true, model };
+          if (res.status === 401 || res.status === 403) return { ok: false, error: "Invalid/Unauthorized (401/403)" };
+          if (res.status === 429) return { ok: false, error: `Rate limited (429) on ${model}` };
+        }
+        return { ok: false, error: "No compatible model responded" };
+      } catch (err) {
+        return { ok: false, error: err.name === "AbortError" ? "Timeout" : err.message };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    document.getElementById("testKeysBtn").addEventListener("click", async () => {
+      const raw = document.getElementById("apiKeysInput").value.trim();
+      const keys = parseKeysString(raw);
+      const box = document.getElementById("keyTestResultBox");
+      box.classList.remove("hidden");
+      if (!keys.length) {
+        box.innerHTML = `<span class="text-rose-400">Paste at least one Gemini API key first.</span>`;
+        return;
+      }
+      appState.apiKeys = keys;
+      localStorage.setItem(STORAGE_KEYS.API_KEYS, raw);
+      updateKeyBadges();
+
+      const btn = document.getElementById("testKeysBtn");
+      btn.disabled = true;
+      btn.textContent = "Testing...";
+      box.innerHTML = `<span class="text-sky-300">Testing ${keys.length} key(s)...</span>`;
+
+      const lines = [];
+      for (let i = 0; i < keys.length; i++) {
+        const r = await pingSingleKey(keys[i]);
+        lines.push(r.ok
+          ? `<div class="text-emerald-400">✓ Key #${i + 1} (…${keys[i].slice(-4)}): Online (${r.model})</div>`
+          : `<div class="text-rose-400">✗ Key #${i + 1} (…${keys[i].slice(-4)}): ${escapeHtml(r.error)}</div>`);
+      }
+      box.innerHTML = lines.join("");
+      btn.disabled = false;
+      btn.textContent = "Ping Test";
+    });
+
+    /********************************************************************
+     * 4. HELPERS (SANITIZATION, FILENAME, TARGET VIDEO PARAMS)
+     ********************************************************************/
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeXml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+    }
+
+    function getCategoryById(idNum) {
+      const n = Number(idNum);
+      return ADOBE_STOCK_CATEGORIES.find(c => c.id === n) || ADOBE_STOCK_CATEGORIES[7];
+    }
+
+    function cleanCommercialTitle(rawTitle) {
+      let t = String(rawTitle || "")
+        .replace(/[\r\n\t]+/g, " ")
+        .replace(/\b(AI|AI-generated|Generated|Sora|Veo|Runway|Kling|Pika|ChatGPT|Gemini|8K|4K|UHD|HD|Royalty[\s-]*Free|Stock\s*Video|Stock\s*Footage|Masterpiece)\b/gi, "")
+        .replace(/["""'']/g, "")
+        .replace(/\s+/g, " ")
+        .replace(/^[\s\-:,.;]+|[\s\-:,.;]+$/g, "")
+        .trim();
+      if (t.length > 70) {
+        t = t.slice(0, 70).replace(/\s+\S*$/, "").trim();
+      }
+      t = t.replace(/\s+\b(with|on|in|for|of|and|to|a|an|the|by|at|from|or|as)$/i, "").trim();
+      if (!t) t = "Commercial Stock Video Clip";
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    }
+
+    function cleanCommercialKeywords(rawInput, categoryName) {
+      const list = Array.isArray(rawInput)
+        ? rawInput
+        : String(rawInput || "").split(/[,;\n]+/);
+      const seen = new Set();
+      const out = [];
+      const pushWord = raw => {
+        const w = String(raw || "")
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (!w || w.length < 2 || w.length > 40) return;
+        if (FORBIDDEN_KEYWORDS.has(w)) return;
+        if (/\b(sora|veo|runway|kling|pika|chatgpt|gemini|openai|adobe|shutterstock|8k|4k)\b/i.test(w)) return;
+        if (seen.has(w)) return;
+        seen.add(w);
+        out.push(w);
+      };
+      for (const item of list) {
+        pushWord(item);
+        if (out.length >= 48) break;
+      }
+      if (out.length < 28 && categoryName) {
+        categoryName.toLowerCase().split(/\s+and\s+|\s+/).forEach(w => {
+          if (w.length > 2 && out.length < 48) pushWord(w);
+        });
+      }
+      return out.slice(0, 48);
+    }
+
+    function buildCategoryFileName(categoryName, title, ext = "mp4") {
+      const safeCat = (categoryName || "Graphic Resources")
+        .replace(/[<>:"/\\|?*]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const rawTitle = (title || "Stock Video")
+        .replace(/[<>:"/\\|?*]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const shortTitle = rawTitle.length > 52
+        ? rawTitle.slice(0, 52).replace(/\s+\S*$/, "").trim()
+        : rawTitle;
+      return shortTitle ? `${safeCat} - ${shortTitle}.${ext}` : `${safeCat}.${ext}`;
+    }
+
+    function computeExportSpec(item) {
+      const preset = document.getElementById("exportPresetSelect").value;
+      const bitrateChoice = document.getElementById("exportBitrateSelect").value;
+      const fps = Number(document.getElementById("exportFpsSelect").value) || 30;
+      const srcW = item ? item.width : 1920;
+      const srcH = item ? item.height : 1080;
+      const isVertical = srcH > srcW;
+
+      let w = 1920, h = 1080;
+      if (preset === "HD_1080") { w = 1920; h = 1080; }
+      else if (preset === "UHD_4K") { w = 3840; h = 2160; }
+      else if (preset === "VERT_1080") { w = 1080; h = 1920; }
+      else if (preset === "ORIGINAL") {
+        // Ensure even dimensions required by H.264 YUV420
+        w = Math.max(640, srcW - (srcW % 2));
+        h = Math.max(360, srcH - (srcH % 2));
+      } else {
+        // AUTO_STOCK: Respect orientation; keep 4K if source >= 3000px wide, else crisp 1080p
+        if (isVertical) {
+          w = srcH >= 3000 ? 2160 : 1080;
+          h = srcH >= 3000 ? 3840 : 1920;
+        } else {
+          w = srcW >= 3000 ? 3840 : 1920;
+          h = srcW >= 3000 ? 2160 : 1080;
+        }
+      }
+
+      const is4K = Math.max(w, h) >= 3000;
+      let mbps = is4K ? 60 : 35;
+      if (bitrateChoice !== "AUTO") {
+        mbps = Number(bitrateChoice) || mbps;
+      }
+
+      const codec = is4K ? "avc1.640034" : "avc1.64002a";
+      return { w, h, fps, mbps, bitrate: mbps * 1_000_000, codec, is4K };
+    }
+
+    function updateTargetExportBadge() {
+      const item = getActiveItem();
+      const spec = computeExportSpec(item);
+      const muted = document.getElementById("muteAudioToggle").checked;
+      document.getElementById("targetExportBadge").textContent =
+        `${spec.w}×${spec.h} · ${spec.mbps} Mbps · ${spec.fps}fps · ${muted ? "Muted" : "Video-Only"} · XMP`;
+    }
+
+    /********************************************************************
+     * 5. VIDEO METADATA LOADER & 4-KEYFRAME EXTRACTOR
+     ********************************************************************/
+    function seekVideoTo(videoEl, timeSec) {
+      return new Promise(resolve => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          videoEl.removeEventListener("seeked", onSeeked);
+          clearTimeout(timer);
+          resolve();
+        };
+        const onSeeked = () => finish();
+        const timer = setTimeout(finish, 3500);
+        videoEl.addEventListener("seeked", onSeeked, { once: true });
+        try {
+          videoEl.currentTime = Math.max(0, Math.min(timeSec, Math.max(0, (videoEl.duration || 1) - 0.04)));
+        } catch (_) {
+          finish();
+        }
+      });
+    }
+
+    async function inspectVideoFileAndExtractFrames(file) {
+      const objectUrl = URL.createObjectURL(file);
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      v.src = objectUrl;
+
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`Timed out loading ${file.name}`)), 15000);
+        v.onloadeddata = () => { clearTimeout(timer); resolve(); };
+        v.onerror = () => { clearTimeout(timer); reject(new Error(`Unsupported video format: ${file.name}`)); };
+      });
+
+      const width = v.videoWidth || 1920;
+      const height = v.videoHeight || 1080;
+      const duration = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 5;
+      const estMbps = (file.size * 8) / (duration * 1_000_000);
+
+      // Extract 4 keyframes (10%, 35%, 65%, 88%)
+      const ratios = [0.10, 0.35, 0.65, 0.88];
+      const maxDim = 768;
+      const scale = Math.min(1, maxDim / Math.max(width, height));
+      const fw = Math.max(120, Math.round(width * scale));
+      const fh = Math.max(120, Math.round(height * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = fw;
+      canvas.height = fh;
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      const framesBase64 = [];
+      const frameThumbUrls = [];
+
+      for (const r of ratios) {
+        await seekVideoTo(v, duration * r);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, fw, fh);
+        ctx.drawImage(v, 0, 0, fw, fh);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.80);
+        frameThumbUrls.push(dataUrl);
+        framesBase64.push(dataUrl.split(",")[1]);
+      }
+
+      // Rough audio track presence check (best effort in browser)
+      let hasAudioTrack = null;
+      if (typeof v.mozHasAudio === "boolean") hasAudioTrack = v.mozHasAudio;
+      else if (v.audioTracks && typeof v.audioTracks.length === "number") hasAudioTrack = v.audioTracks.length > 0;
+
+      v.removeAttribute("src");
+      v.load();
+
+      return {
+        objectUrl,
+        width,
+        height,
+        duration,
+        estMbps,
+        hasAudioTrack,
+        framesBase64,
+        frameThumbUrls
+      };
+    }
+
+    /********************************************************************
+     * 6. GEMINI MULTI-FRAME VISION SCANNER + ADOBE STOCK CHECKLIST AI
+     ********************************************************************/
+    function extractJsonPayload(rawText) {
+      const cleaned = String(rawText || "").trim();
+      try { return JSON.parse(cleaned); } catch (_) {}
+      const fenced = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      try { return JSON.parse(fenced); } catch (_) {}
+      const first = cleaned.indexOf("{");
+      const last = cleaned.lastIndexOf("}");
+      if (first !== -1 && last > first) {
+        try { return JSON.parse(cleaned.slice(first, last + 1)); } catch (_) {}
+      }
+      throw new Error("Vision model returned unreadable JSON.");
+    }
+
+    function buildVideoVisionPrompt(item, extraHint) {
+      const catList = ADOBE_STOCK_CATEGORIES.map(c => `${c.id}: ${c.name}`).join("\n");
+      const hintLine = extraHint ? `\nUser context hint: "${extraHint}"` : "";
+      const metaLine = `Video specs: ${item.width}x${item.height}, ${item.duration.toFixed(1)}s, ~${item.estMbps.toFixed(1)} Mbps.`;
+
+      return `You are an elite Adobe Stock Contributor Video Reviewer & SEO Specialist.
+You are given 4 sequential keyframes extracted from a single video clip (${metaLine}).${hintLine}
+Analyze the subject, motion/action across frames, lighting, visual style (AI-generated vs real camera footage), people/faces, buildings/property, and any logos/trademarks.
+
+RETURN STRICT JSON ONLY matching this exact schema:
+{
+  "title": "string (45-70 chars, clean commercial English, describe subject + motion/mood, NO banned words like AI/generated/4K/8K/Sora/Veo/Runway/Kling/stock/brands, no dangling preposition)",
+  "categoryId": 8,
+  "keywords": ["45 to 48 lowercase commercial English keywords/short phrases, TOP 10 MOST IMPORTANT FIRST, include motion words like slow motion, timelapse, panning, seamless loop ONLY if visually true, NO banned words or brands"],
+  "adobeGuidance": {
+    "isGenerativeAi": true,
+    "aiReasonBn": "Short 1-sentence Bengali explanation of why 'Created using generative AI tools' should be checked or unchecked",
+    "hasPeopleOrProperty": false,
+    "peoplePropertyFictional": false,
+    "recognizablePeopleOrProperty": "No",
+    "releaseReasonBn": "Short 1-sentence Bengali explanation of why 'People and Property are fictional' and 'Recognizable people or property? Yes/No' should be set this way",
+    "riskWarningBn": "Empty string if clean, OR short Bengali warning if any visible watermark, brand logo, text, deformed hands/faces, or real celebrity/landmark could cause Adobe Stock rejection"
+  }
+}
+
+ADOBE STOCK CHECKLIST RULES (CRITICAL):
+- If the clip looks AI-generated (Veo, Sora, Kling, Runway, Midjourney-to-video, synthetic CGI/AI look): set "isGenerativeAi": true.
+  - If "isGenerativeAi" is true AND there are people, faces, silhouettes of people, or identifiable buildings/interiors/vehicles/property: set "hasPeopleOrProperty": true, "peoplePropertyFictional": true, and "recognizablePeopleOrProperty": "No" (because Adobe Stock uses the "People and Property are fictional" checkbox for fictional AI depictions).
+  - If "isGenerativeAi" is true AND there are NO people and NO identifiable property (e.g. abstract waves, pure nature, space, food, flowers): set "hasPeopleOrProperty": false, "peoplePropertyFictional": false, and "recognizablePeopleOrProperty": "No".
+- If the clip looks like REAL live-action camera footage: set "isGenerativeAi": false, "peoplePropertyFictional": false.
+  - If a recognizable human face or private trademarked building/brand is visible: set "hasPeopleOrProperty": true and "recognizablePeopleOrProperty": "Yes" (warn that Model/Property Release is required!).
+  - Otherwise set "hasPeopleOrProperty": false and "recognizablePeopleOrProperty": "No".
+
+Official Adobe Stock Categories (1-21):
+${catList}`;
+    }
+
+    async function callGeminiVideoVisionOnce(apiKey, model, item, extraHint) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 50000);
+
+      try {
+        const parts = item.framesBase64.map(b64 => ({
+          inlineData: { mimeType: "image/jpeg", data: b64 }
+        }));
+        parts.push({ text: buildVideoVisionPrompt(item, extraHint) });
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            contents: [{ role: "user", parts }],
+            generationConfig: {
+              temperature: 0.3,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        if (!res.ok) {
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const j = await res.json();
+            if (j?.error?.message) errMsg = `${res.status}: ${j.error.message}`;
+          } catch (_) {}
+          const e = new Error(errMsg);
+          e.status = res.status;
+          throw e;
+        }
+
+        const data = await res.json();
+        const textOut = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("\n").trim();
+        if (!textOut) throw new Error("Empty response from Vision model.");
+
+        const parsed = extractJsonPayload(textOut);
+        const cat = getCategoryById(parsed.categoryId);
+        const title = cleanCommercialTitle(parsed.title);
+        const keywords = cleanCommercialKeywords(parsed.keywords, cat.name);
+        if (keywords.length < 5) throw new Error("Too few keywords returned.");
+
+        const g = parsed.adobeGuidance || {};
+        const isGenAi = Boolean(g.isGenerativeAi);
+        const hasPP = Boolean(g.hasPeopleOrProperty);
+        const fictional = isGenAi ? Boolean(g.peoplePropertyFictional ?? hasPP) : false;
+        const recog = isGenAi
+          ? (String(g.recognizablePeopleOrProperty || "").toLowerCase() === "yes" && !fictional ? "Yes" : "No")
+          : (String(g.recognizablePeopleOrProperty || "").toLowerCase() === "yes" ? "Yes" : "No");
+
+        return {
+          title,
+          categoryId: cat.id,
+          categoryName: cat.name,
+          keywords,
+          modelUsed: model,
+          guidance: {
+            isGenerativeAi: isGenAi,
+            hasPeopleOrProperty: hasPP,
+            peoplePropertyFictional: fictional,
+            recognizablePeopleOrProperty: recog,
+            aiReasonBn: String(g.aiReasonBn || (isGenAi
+              ? "এটি AI-জেনারেটেড ভিজ্যুয়াল হিসেবে শনাক্ত হয়েছে, তাই Adobe Stock-এ Generative AI বক্সে টিক দিন।"
+              : "এটি সাধারণ ক্যামেরা/ভেক্টর ফুটেজ মনে হচ্ছে, AI না হলে বক্সটি খালি রাখুন।")),
+            releaseReasonBn: String(g.releaseReasonBn || (fictional
+              ? "ভিডিওতে কাল্পনিক মানুষ বা প্রপার্টি আছে—তাই 'People and Property are fictional'-এ টিক দিন এবং Recognizable-এ No দিন।"
+              : (recog === "Yes"
+                ? "ভিডিওতে চেনা যায় এমন মানুষ বা প্রপার্টি আছে—Recognizable-এ Yes দিয়ে Model/Property Release দিতে হবে।"
+                : "চেনা যায় এমন কোনো বাস্তব মানুষ বা প্রপার্টি নেই—Recognizable-এ No সিলেক্ট করুন।"))),
+            riskWarningBn: String(g.riskWarningBn || "").trim()
+          }
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function scanItemWithVision(item) {
+      const inputKeys = parseKeysString(document.getElementById("apiKeysInput").value);
+      if (inputKeys.length && !appState.apiKeys.length) {
+        appState.apiKeys = inputKeys;
+        localStorage.setItem(STORAGE_KEYS.API_KEYS, document.getElementById("apiKeysInput").value.trim());
+        updateKeyBadges();
+      }
+      if (!appState.apiKeys.length) {
+        item.status = "error";
+        item.errorMsg = "অনুগ্রহ করে ১ নম্বর বক্সে আপনার Gemini API Key দিয়ে Save Keys চাপুন।";
+        renderAll();
+        return false;
+      }
+
+      item.status = "scanning";
+      item.errorMsg = "";
+      renderAll();
+
+      const extraHint = document.getElementById("scanHintInput").value.trim();
+      const models = getModelCandidateList();
+      const totalKeys = appState.apiKeys.length;
+      let lastError = "Scan failed";
+
+      for (let kAttempt = 0; kAttempt < totalKeys; kAttempt++) {
+        const keyIdx = (appState.keyIndex + kAttempt) % totalKeys;
+        const apiKey = appState.apiKeys[keyIdx];
+        for (const model of models) {
+          if (appState.activeId === item.id) {
+            document.getElementById("scanStepHint").textContent = `Key #${keyIdx + 1} · ${model} (4 keyframes)`;
+          }
+          try {
+            const res = await callGeminiVideoVisionOnce(apiKey, model, item, extraHint);
+            appState.keyIndex = (keyIdx + 1) % totalKeys;
+            updateKeyBadges();
+
+            item.title = res.title;
+            item.categoryId = res.categoryId;
+            item.categoryName = res.categoryName;
+            item.keywords = res.keywords;
+            item.modelUsed = res.modelUsed;
+            item.guidance = res.guidance;
+            item.status = "ready";
+            item.errorMsg = "";
+            renderAll();
+            return true;
+          } catch (err) {
+            lastError = `${model}: ${err.message}`;
+            if (err.status === 429 || err.status === 401 || err.status === 403) break;
+          }
+        }
+      }
+
+      item.status = "error";
+      item.errorMsg = `স্ক্যান ব্যর্থ হয়েছে (${lastError}). Ping Test করে API Key যাচাই করুন।`;
+      renderAll();
+      return false;
+    }
+
+    async function scanPendingQueue() {
+      if (appState.isBatchScanning) return;
+      appState.isBatchScanning = true;
+      updateActionButtons();
+      try {
+        while (true) {
+          const next = appState.items.find(it => it.status === "queued");
+          if (!next) break;
+          if (!appState.activeId) appState.activeId = next.id;
+          await scanItemWithVision(next);
+          await new Promise(r => setTimeout(r, 250));
+        }
+      } finally {
+        appState.isBatchScanning = false;
+        renderAll();
+      }
+    }
+
+    /********************************************************************
+     * 7. BINARY MP4 METADATA ENGINE (ADOBE XMP UUID + ITUNES UDTA)
+     ********************************************************************/
+    function concatUint8Arrays(arrays) {
+      let total = 0;
+      for (const a of arrays) total += a.byteLength;
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const a of arrays) {
+        out.set(a, off);
+        off += a.byteLength;
+      }
+      return out;
+    }
+
+    function writeBox(typeStr, payloadBytes) {
+      const total = 8 + payloadBytes.byteLength;
+      const box = new Uint8Array(total);
+      const dv = new DataView(box.buffer);
+      dv.setUint32(0, total, false);
+      for (let i = 0; i < 4; i++) box[4 + i] = typeStr.charCodeAt(i) & 0xFF;
+      box.set(payloadBytes, 8);
+      return box;
+    }
+
+    function buildItunesDataAtom(fourCC, strValue) {
+      const strBytes = textEncoder.encode(strValue);
+      const dataPayload = new Uint8Array(8 + strBytes.byteLength);
+      const dv = new DataView(dataPayload.buffer);
+      dv.setUint32(0, 1, false);
+      dv.setUint32(4, 0, false);
+      dataPayload.set(strBytes, 8);
+      return writeBox(fourCC, writeBox("data", dataPayload));
+    }
+
+    function buildUdtaBox(title, keywordsArray, categoryName, categoryId) {
+      const hdlrPayload = new Uint8Array(25);
+      const tag = "mdirappl";
+      for (let i = 0; i < tag.length; i++) hdlrPayload[8 + i] = tag.charCodeAt(i);
+      const hdlrBox = writeBox("hdlr", hdlrPayload);
+
+      const namAtom = buildItunesDataAtom("\xA9nam", title);
+      const descAtom = buildItunesDataAtom("desc", title);
+      const keywAtom = buildItunesDataAtom("keyw", keywordsArray.join(", "));
+      const grpAtom = buildItunesDataAtom("\xA9grp", categoryName);
+      const catgAtom = buildItunesDataAtom("catg", `${categoryId}:${categoryName}`);
+
+      const ilstBox = writeBox("ilst", concatUint8Arrays([namAtom, descAtom, keywAtom, grpAtom, catgAtom]));
+      const metaBox = writeBox("meta", concatUint8Arrays([new Uint8Array(4), hdlrBox, ilstBox]));
+      return writeBox("udta", metaBox);
+    }
+
+    function buildXmpUuidBox(title, keywordsArray, categoryName, categoryId) {
+      const escapedTitle = escapeXml(title);
+      const escapedCat = escapeXml(categoryName);
+      const escapedCatId = escapeXml(String(categoryId));
+      const kwItems = keywordsArray.map(k => `            <rdf:li>${escapeXml(k)}</rdf:li>`).join("\n");
+
+      const xmpXml = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Klorix Stock Video Tagger Pro">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+        xmlns:dc="http://purl.org/dc/elements/1.1/"
+        xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+        xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+        xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/">
+      <xmp:CreatorTool>Klorix Stock Video Tagger Pro</xmp:CreatorTool>
+      <photoshop:Headline>${escapedTitle}</photoshop:Headline>
+      <photoshop:Category>${escapedCat}</photoshop:Category>
+      <photoshop:SupplementalCategories>
+        <rdf:Bag>
+          <rdf:li>${escapedCat}</rdf:li>
+          <rdf:li>ADOBE_STOCK_CATEGORY_ID:${escapedCatId}</rdf:li>
+        </rdf:Bag>
+      </photoshop:SupplementalCategories>
+      <Iptc4xmpCore:SubjectCode>
+        <rdf:Bag>
+          <rdf:li>${escapedCatId}</rdf:li>
+        </rdf:Bag>
+      </Iptc4xmpCore:SubjectCode>
+      <xmp:Label>ADOBE_STOCK_CATEGORY_ID:${escapedCatId}|${escapedCat}</xmp:Label>
+      <dc:title>
+        <rdf:Alt>
+          <rdf:li xml:lang="x-default">${escapedTitle}</rdf:li>
+        </rdf:Alt>
+      </dc:title>
+      <dc:description>
+        <rdf:Alt>
+          <rdf:li xml:lang="x-default">${escapedTitle}</rdf:li>
+        </rdf:Alt>
+      </dc:description>
+      <dc:subject>
+        <rdf:Bag>
+${kwItems}
+        </rdf:Bag>
+      </dc:subject>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+
+      const xmpBytes = textEncoder.encode(xmpXml);
+      const adobeXmpUuid = new Uint8Array([
+        0xBE, 0x7A, 0xCF, 0xCB, 0x97, 0xA9, 0x42, 0xE8,
+        0x9C, 0x71, 0x99, 0x94, 0x91, 0xE3, 0xAF, 0xAC
+      ]);
+      return writeBox("uuid", concatUint8Arrays([adobeXmpUuid, xmpBytes]));
+    }
+
+    function injectMp4AdobeMetadata(mp4ArrayBuffer, title, keywordsArray, categoryName, categoryId) {
+      const src = new Uint8Array(mp4ArrayBuffer);
+      const dv = new DataView(mp4ArrayBuffer);
+      let offset = 0;
+      let mdatOffset = -1;
+      let moovOffset = -1;
+      let moovSize = 0;
+
+      while (offset + 8 <= src.byteLength) {
+        let size = dv.getUint32(offset, false);
+        const type = String.fromCharCode(src[offset + 4], src[offset + 5], src[offset + 6], src[offset + 7]);
+        let headerSize = 8;
+        if (size === 1) {
+          size = dv.getUint32(offset + 8, false) * 4294967296 + dv.getUint32(offset + 12, false);
+          headerSize = 16;
+        } else if (size === 0) {
+          size = src.byteLength - offset;
+        }
+        if (type === "mdat") mdatOffset = offset;
+        if (type === "moov") { moovOffset = offset; moovSize = size; }
+        if (size < headerSize) break;
+        offset += size;
+      }
+
+      const xmpUuidBox = buildXmpUuidBox(title, keywordsArray, categoryName, categoryId);
+
+      // Safe full UDTA + XMP splice when mdat precedes moov (our WebCodecs output)
+      if (moovOffset !== -1 && mdatOffset !== -1 && mdatOffset < moovOffset) {
+        const udtaBox = buildUdtaBox(title, keywordsArray, categoryName, categoryId);
+        const beforeMoov = src.subarray(0, moovOffset);
+        const moovBytes = src.subarray(moovOffset, moovOffset + moovSize);
+        const afterMoov = src.subarray(moovOffset + moovSize);
+
+        const newMoov = new Uint8Array(moovSize + udtaBox.byteLength);
+        newMoov.set(moovBytes, 0);
+        newMoov.set(udtaBox, moovSize);
+        new DataView(newMoov.buffer).setUint32(0, newMoov.byteLength, false);
+
+        return concatUint8Arrays([beforeMoov, newMoov, afterMoov, xmpUuidBox]).buffer;
+      }
+
+      // Safe fallback for external fast-start MP4s: strip old Adobe XMP uuid boxes & append fresh top-level XMP uuid at EOF (zero stco offset shift!)
+      const kept = [];
+      let p = 0;
+      while (p + 8 <= src.byteLength) {
+        let sz = dv.getUint32(p, false);
+        const tp = String.fromCharCode(src[p + 4], src[p + 5], src[p + 6], src[p + 7]);
+        if (sz === 1) sz = dv.getUint32(p + 8, false) * 4294967296 + dv.getUint32(p + 12, false);
+        else if (sz === 0) sz = src.byteLength - p;
+        if (sz < 8 || p + sz > src.byteLength) {
+          kept.push(src.subarray(p));
+          break;
+        }
+        let isOldXmp = false;
+        if (tp === "uuid" && sz > 24) {
+          const xmlHead = textDecoder.decode(src.subarray(p + 24, Math.min(p + sz, p + 120)));
+          if (xmlHead.includes("x:xmpmeta") || xmlHead.includes("xpacket")) isOldXmp = true;
+        }
+        if (!isOldXmp) kept.push(src.subarray(p, p + sz));
+        p += sz;
+      }
+      kept.push(xmpUuidBox);
+      return concatUint8Arrays(kept).buffer;
+    }
+
+    function verifyMp4Metadata(arrayBuffer, fileNameLabel, durationSec) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const dv = new DataView(arrayBuffer);
+      let offset = 0;
+      const topBoxes = [];
+      let foundXmp = false;
+      let extractedTitle = "";
+      let extractedKws = [];
+      let extractedCat = "";
+      let extractedCatId = "";
+
+      while (offset + 8 <= bytes.byteLength) {
+        let size = dv.getUint32(offset, false);
+        const type = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
+        if (size === 1) size = dv.getUint32(offset + 8, false) * 4294967296 + dv.getUint32(offset + 12, false);
+        else if (size === 0) size = bytes.byteLength - offset;
+        topBoxes.push(type);
+
+        if (type === "uuid" && size > 24) {
+          const xmlStr = textDecoder.decode(bytes.subarray(offset + 24, offset + size));
+          if (xmlStr.includes("x:xmpmeta")) {
+            foundXmp = true;
+            const tMatch = xmlStr.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([\s\S]*?)<\/rdf:li>/);
+            if (tMatch) extractedTitle = tMatch[1];
+            const cMatch = xmlStr.match(/<photoshop:Category>([\s\S]*?)<\/photoshop:Category>/);
+            if (cMatch) extractedCat = cMatch[1];
+            const idMatch = xmlStr.match(/ADOBE_STOCK_CATEGORY_ID:(\d+)/);
+            if (idMatch) extractedCatId = idMatch[1];
+            const sMatch = xmlStr.match(/<dc:subject>[\s\S]*?<rdf:Bag>([\s\S]*?)<\/rdf:Bag>/);
+            if (sMatch) {
+              extractedKws = [...sMatch[1].matchAll(/<rdf:li>([\s\S]*?)<\/rdf:li>/g)].map(m => m[1]);
+            }
+          }
+        }
+        if (size < 8) break;
+        offset += size;
+      }
+
+      const sizeMB = (bytes.byteLength / (1024 * 1024)).toFixed(2);
+      const actualMbps = durationSec ? ((bytes.byteLength * 8) / (durationSec * 1_000_000)).toFixed(1) : null;
+      const reportEl = document.getElementById("verifyReportBox");
+
+      if (foundXmp) {
+        reportEl.innerHTML = `
+          <div class="text-emerald-400 font-bold">VERIFIED MP4 XMP UUID (${sizeMB} MB${actualMbps ? ` · ~${actualMbps} Mbps` : ""})</div>
+          ${fileNameLabel ? `<div class="text-slate-300 truncate">File: ${escapeHtml(fileNameLabel)}</div>` : ""}
+          <div>Boxes: <span class="text-slate-300">${escapeHtml(topBoxes.join(" → "))}</span></div>
+          <div>Category: <span class="text-sky-300 font-semibold">#${escapeHtml(extractedCatId || "?")} ${escapeHtml(extractedCat || "Unknown")}</span></div>
+          <div class="truncate">Title: <span class="text-white">${escapeHtml(extractedTitle)}</span></div>
+          <div>Keywords: <span class="text-amber-300 font-semibold">${extractedKws.length} embedded tags</span></div>
+        `;
+      } else {
+        reportEl.innerHTML = `<div class="text-rose-400 font-bold">No Adobe XMP UUID found in MP4 (${sizeMB} MB).</div>`;
+      }
+    }
+
+    document.getElementById("verifyMp4Input").addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const buf = await file.arrayBuffer();
+      verifyMp4Metadata(buf, file.name);
+      e.target.value = "";
+    });
+
+    /********************************************************************
+     * 8. WEBCODECS MUTED H.264 RE-ENCODER (ADOBE STOCK BITRATE + XMP)
+     ********************************************************************/
+    async function renderAndDownloadVideo(item, onProgress) {
+      if (typeof VideoEncoder === "undefined") {
+        throw new Error("WebCodecs VideoEncoder is required. Please use Google Chrome or Microsoft Edge.");
+      }
+
+      const spec = computeExportSpec(item);
+      const enforceDuration = document.getElementById("enforceDurationToggle").checked;
+      let targetDuration = item.duration;
+      if (enforceDuration) {
+        if (targetDuration > 59.0) targetDuration = 59.0;
+        if (targetDuration < 5.2) targetDuration = 5.5;
+      }
+
+      const totalFrames = Math.max(30, Math.round(targetDuration * spec.fps));
+      const frameDurationUs = Math.round(1_000_000 / spec.fps);
+      const keyframeInterval = Math.max(12, Math.round(spec.fps / 2));
+
+      if (onProgress) onProgress(2, `Configuring H.264 ${spec.w}×${spec.h} @ ${spec.mbps} Mbps...`, "");
+
+      // Probe supported H.264 configs gracefully
+      const codecsToTry = spec.is4K
+        ? ["avc1.640034", "avc1.640033", "avc1.4d0034"]
+        : ["avc1.64002a", "avc1.640028", "avc1.4d002a"];
+
+      let activeConfig = null;
+      for (const c of codecsToTry) {
+        const candidates = [
+          {
+            codec: c,
+            width: spec.w,
+            height: spec.h,
+            bitrate: spec.bitrate,
+            framerate: spec.fps,
+            hardwareAcceleration: "prefer-hardware",
+            bitrateMode: "constant",
+            avc: { format: "avc" }
+          },
+          {
+            codec: c,
+            width: spec.w,
+            height: spec.h,
+            bitrate: spec.bitrate,
+            framerate: spec.fps,
+            hardwareAcceleration: "prefer-hardware"
+          },
+          {
+            codec: c,
+            width: spec.w,
+            height: spec.h,
+            bitrate: spec.bitrate,
+            framerate: spec.fps
+          }
+        ];
+        for (const cfg of candidates) {
+          try {
+            const sup = await VideoEncoder.isConfigSupported(cfg);
+            if (sup.supported) {
+              activeConfig = cfg;
+              break;
+            }
+          } catch (_) {}
+        }
+        if (activeConfig) break;
+      }
+
+      if (!activeConfig) {
+        throw new Error(`H.264 encoding at ${spec.w}×${spec.h} is not supported on this device.`);
+      }
+
+      // Dedicated offscreen muted decoder video element
+      const decVideo = document.createElement("video");
+      decVideo.muted = true;
+      decVideo.playsInline = true;
+      decVideo.preload = "auto";
+      decVideo.src = item.objectUrl;
+
+      await new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error("Decoder video load timeout")), 15000);
+        decVideo.onloadeddata = () => { clearTimeout(t); resolve(); };
+        decVideo.onerror = () => { clearTimeout(t); reject(new Error("Could not load video for encoding")); };
+      });
+
+      const muxer = new Mp4Muxer.Muxer({
+        target: new Mp4Muxer.ArrayBufferTarget(),
+        video: { codec: "avc", width: spec.w, height: spec.h },
+        fastStart: false
+      });
+
+      let encoderErr = null;
+      const encoder = new VideoEncoder({
+        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+        error: e => { encoderErr = e; }
+      });
+      encoder.configure(activeConfig);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = spec.w;
+      canvas.height = spec.h;
+      const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      // Center-cover draw geometry (clean aspect fit with zero black bars when ratios nearly match)
+      const srcW = decVideo.videoWidth || item.width;
+      const srcH = decVideo.videoHeight || item.height;
+      const scaleCover = Math.max(spec.w / srcW, spec.h / srcH);
+      const drawW = srcW * scaleCover;
+      const drawH = srcH * scaleCover;
+      const drawX = (spec.w - drawW) / 2;
+      const drawY = (spec.h - drawH) / 2;
+
+      const srcDur = Math.max(0.1, item.duration);
+      const startTime = performance.now();
+
+      try {
+        for (let i = 0; i < totalFrames; i++) {
+          if (encoderErr) throw encoderErr;
+          const outTime = i / spec.fps;
+          // If original clip < 5s and Auto 5-59s enabled, seamlessly ping-pong loop so no jump cut!
+          let srcTime = outTime;
+          if (srcTime > srcDur - 0.03) {
+            const cycle = Math.floor(outTime / srcDur);
+            const rem = outTime % srcDur;
+            srcTime = (cycle % 2 === 1) ? Math.max(0, srcDur - rem) : rem;
+          }
+
+          await seekVideoTo(decVideo, srcTime);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(0, 0, spec.w, spec.h);
+          ctx.drawImage(decVideo, drawX, drawY, drawW, drawH);
+
+          const frame = new VideoFrame(canvas, {
+            timestamp: Math.round((i * 1_000_000) / spec.fps),
+            duration: frameDurationUs
+          });
+          encoder.encode(frame, { keyFrame: i % keyframeInterval === 0 });
+          frame.close();
+
+          while (encoder.encodeQueueSize > 16) {
+            await fastYieldToUI();
+          }
+
+          if (i % 6 === 0 || i === totalFrames - 1) {
+            const pct = Math.min(94, Math.round(((i + 1) / totalFrames) * 94));
+            const elapsed = (performance.now() - startTime) / 1000;
+            const fpsRate = (i + 1) / Math.max(0.1, elapsed);
+            const eta = Math.max(0, (totalFrames - i - 1) / Math.max(0.5, fpsRate)).toFixed(1);
+            if (onProgress) {
+              onProgress(
+                pct,
+                `Encoding muted ${spec.w}×${spec.h} (${spec.mbps} Mbps)...`,
+                `Frame ${i + 1}/${totalFrames} · ${fpsRate.toFixed(1)} fps · ETA ${eta}s`
+              );
+            }
+            await fastYieldToUI();
+          }
+        }
+
+        if (onProgress) onProgress(96, "Finalizing MP4 & injecting XMP + UDTA metadata...", "");
+        await encoder.flush();
+        encoder.close();
+        muxer.finalize();
+
+        const rawBuf = muxer.target.buffer;
+        const title = cleanCommercialTitle(item.title || item.origName.replace(/\.[^.]+$/, ""));
+        const keywords = cleanCommercialKeywords(item.keywords, item.categoryName);
+        const enrichedBuf = injectMp4AdobeMetadata(rawBuf, title, keywords, item.categoryName, item.categoryId);
+
+        const fileName = buildCategoryFileName(item.categoryName, title, "mp4");
+        verifyMp4Metadata(enrichedBuf, fileName, targetDuration);
+
+        if (onProgress) onProgress(100, `Downloaded ${fileName}`, "Audio stripped · XMP + UDTA verified");
+
+        const blob = new Blob([enrichedBuf], { type: "video/mp4" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 15000);
+
+        item.exported = true;
+        item.lastExportedFileName = fileName;
+        incrementExportedCounter();
+        renderQueue();
+      } finally {
+        decVideo.removeAttribute("src");
+        decVideo.load();
+      }
+    }
+
+    async function fastPatchOriginalMp4(item) {
+      const buf = await item.file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      const isMp4 = bytes.byteLength > 12 &&
+        String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]) === "ftyp";
+      if (!isMp4) {
+        throw new Error("Fast XMP-Only works only on .mp4 files. Use 'Render Muted MP4 + XMP' for MOV/WEBM.");
+      }
+
+      const title = cleanCommercialTitle(item.title || item.origName.replace(/\.[^.]+$/, ""));
+      const keywords = cleanCommercialKeywords(item.keywords, item.categoryName);
+      const enrichedBuf = injectMp4AdobeMetadata(buf, title, keywords, item.categoryName, item.categoryId);
+      const fileName = buildCategoryFileName(item.categoryName, title, "mp4");
+
+      verifyMp4Metadata(enrichedBuf, fileName, item.duration);
+
+      const blob = new Blob([enrichedBuf], { type: "video/mp4" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+
+      item.exported = true;
+      item.lastExportedFileName = fileName;
+      incrementExportedCounter();
+      renderQueue();
+    }
+
+    /********************************************************************
+     * 9. UI RENDERING (QUEUE, INSPECTOR, ADOBE CHECKLIST CARD)
+     ********************************************************************/
+    function getActiveItem() {
+      return appState.items.find(it => it.id === appState.activeId) || null;
+    }
+
+    function renderAll() {
+      renderQueue();
+      renderActiveInspector();
+      updateActionButtons();
+      updateTargetExportBadge();
+    }
+
+    function renderQueue() {
+      const listEl = document.getElementById("queueList");
+      const total = appState.items.length;
+      const readyCount = appState.items.filter(it => it.status === "ready").length;
+      const scanningCount = appState.items.filter(it => it.status === "scanning").length;
+
+      document.getElementById("topQueueSummary").textContent =
+        `${total} ${total === 1 ? "video" : "videos"} · ${readyCount} ready${scanningCount ? " · scanning" : ""}`;
+
+      if (total === 0) {
+        listEl.innerHTML = `
+          <div class="py-8 px-3 text-center text-xs text-slate-500 border border-slate-800/80 rounded-lg">
+            কোনো ভিডিও আপলোড করা হয়নি। উপরে ভিডিও ড্রপ করলে অটোমেটিক ফ্রেম স্ক্যান শুরু হবে।
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = appState.items.map(it => {
+        const isActive = it.id === appState.activeId;
+        let statusLabel = "Queued";
+        let statusClass = "text-slate-400";
+        if (it.status === "scanning") { statusLabel = "Scanning..."; statusClass = "text-sky-400"; }
+        else if (it.status === "ready") { statusLabel = it.exported ? "Exported" : "Ready"; statusClass = it.exported ? "text-sky-300" : "text-emerald-400"; }
+        else if (it.status === "error") { statusLabel = "Error"; statusClass = "text-rose-400"; }
+
+        const thumb = it.frameThumbUrls?.[1] || it.frameThumbUrls?.[0] || "";
+        const sub = it.status === "ready"
+          ? `${it.categoryName} · ${it.duration.toFixed(1)}s`
+          : `${it.width}×${it.height} · ${it.duration.toFixed(1)}s`;
+
+        return `
+          <div data-select-id="${it.id}"
+            class="rounded-lg p-2 border transition-colors cursor-pointer flex items-center gap-2.5 ${
+              isActive
+                ? "bg-sky-500/12 border-sky-400/50"
+                : "bg-slate-950/65 border-slate-800/90 hover:border-slate-700"
+            }">
+            <img src="${thumb}" alt="${escapeHtml(it.origName)}"
+              class="w-14 h-10 rounded-md object-cover bg-slate-900 shrink-0 border border-slate-800" />
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(it.title || it.origName)}</div>
+              <div class="flex items-center justify-between gap-2 text-[10px] font-mono mt-0.5">
+                <span class="text-slate-400 truncate">${escapeHtml(sub)}</span>
+                <span class="${statusClass} font-semibold shrink-0">${statusLabel}</span>
+              </div>
+            </div>
+            <button type="button" data-remove-id="${it.id}" title="Remove"
+              class="p-1 text-slate-500 hover:text-rose-400 transition-colors shrink-0 cursor-pointer">
+              ×
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderAdobeChecklist(item) {
+      const container = document.getElementById("adobeChecklistBody");
+      const tag = document.getElementById("guideSourceTag");
+
+      if (!item || !item.guidance) {
+        tag.textContent = item && item.status === "scanning" ? "Analyzing..." : "Waiting";
+        container.innerHTML = `
+          <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 p-3 text-[11px] text-slate-400">
+            ভিডিও স্ক্যান হলে এখানে Adobe Stock-এর <strong>"Created using generative AI tools"</strong>, <strong>"People and Property are fictional"</strong> এবং <strong>"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখানো হবে।
+          </div>`;
+        return;
+      }
+
+      const g = item.guidance;
+      tag.textContent = g.isGenerativeAi ? "AI Content" : "Standard Footage";
+
+      container.innerHTML = `
+        <!-- Option 1: Created using generative AI tools -->
+        <div class="rounded-lg bg-slate-950/85 border border-slate-800 p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-white cursor-pointer select-none">
+              <input id="guideAiToggle" type="checkbox" ${g.isGenerativeAi ? "checked" : ""}
+                class="accent-sky-500 w-4 h-4 rounded" />
+              <span>Created using generative AI tools</span>
+            </label>
+            <span class="font-mono text-[11px] font-bold ${g.isGenerativeAi ? "text-emerald-400" : "text-slate-400"}">
+              ${g.isGenerativeAi ? "TICK ✓" : "LEAVE BLANK ☐"}
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed pl-6">${escapeHtml(g.aiReasonBn)}</p>
+
+          ${g.isGenerativeAi ? `
+            <!-- Sub-option: People and Property are fictional -->
+            <div class="mt-2 ml-5 pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer select-none">
+                <input id="guideFictionalToggle" type="checkbox" ${g.peoplePropertyFictional ? "checked" : ""}
+                  class="accent-sky-500 w-3.5 h-3.5 rounded" />
+                <span>People and Property are fictional</span>
+              </label>
+              <span class="font-mono text-[11px] font-bold ${g.peoplePropertyFictional ? "text-emerald-400" : "text-slate-400"}">
+                ${g.peoplePropertyFictional ? "TICK ✓" : "BLANK ☐"}
+              </span>
+            </div>
+          ` : ""}
+        </div>
+
+        <!-- Option 2: Recognizable people or property? Yes / No -->
+        <div class="rounded-lg bg-slate-950/85 border border-slate-800 p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-200">Recognizable people or property?</span>
+            <div class="inline-flex items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded text-[11px] font-bold border ${
+                g.recognizablePeopleOrProperty === "Yes"
+                  ? "bg-amber-500/20 border-amber-400 text-amber-300"
+                  : "bg-slate-900 border-slate-800 text-slate-500"
+              }">Yes</span>
+              <span class="px-2.5 py-0.5 rounded text-[11px] font-bold border ${
+                g.recognizablePeopleOrProperty === "No"
+                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
+                  : "bg-slate-900 border-slate-800 text-slate-500"
+              }">No</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">${escapeHtml(g.releaseReasonBn)}</p>
+        </div>
+
+        <!-- Sound & Export Acceptance Tip -->
+        <div class="rounded-lg bg-slate-950/85 border border-slate-800 p-2.5 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+          <span>Audio Track: <strong class="text-emerald-300">Mute Recommended</strong> (Silent B-Roll sells &amp; approves best)</span>
+        </div>
+
+        ${g.riskWarningBn ? `
+          <div class="rounded-lg bg-rose-500/10 border border-rose-500/35 p-2.5 text-[11px] text-rose-200 leading-relaxed">
+            <strong>Rejection Risk Alert:</strong> ${escapeHtml(g.riskWarningBn)}
+          </div>
+        ` : ""}
+      `;
+
+      // Interactive manual overrides for AI / Fictional toggles
+      const aiCb = document.getElementById("guideAiToggle");
+      if (aiCb) {
+        aiCb.addEventListener("change", () => {
+          g.isGenerativeAi = aiCb.checked;
+          if (!g.isGenerativeAi) {
+            g.peoplePropertyFictional = false;
+            g.recognizablePeopleOrProperty = g.hasPeopleOrProperty ? "Yes" : "No";
+          } else {
+            g.peoplePropertyFictional = g.hasPeopleOrProperty;
+            g.recognizablePeopleOrProperty = "No";
+          }
+          renderAdobeChecklist(item);
+        });
+      }
+      const ficCb = document.getElementById("guideFictionalToggle");
+      if (ficCb) {
+        ficCb.addEventListener("change", () => {
+          g.peoplePropertyFictional = ficCb.checked;
+          g.recognizablePeopleOrProperty = ficCb.checked ? "No" : (g.hasPeopleOrProperty ? "Yes" : "No");
+          renderAdobeChecklist(item);
+        });
+      }
+    }
+
+    function renderKeywordChips(keywords) {
+      const box = document.getElementById("keywordReviewList");
+      if (!keywords || !keywords.length) {
+        box.innerHTML = `<span class="text-slate-500">Keywords will appear here after scanning.</span>`;
+        return;
+      }
+      box.innerHTML = keywords.map((kw, idx) => `
+        <button type="button" data-kw-idx="${idx}" title="Click to remove keyword"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-slate-200 hover:text-rose-200 transition-colors cursor-pointer">
+          <span>${idx < 10 ? `<strong class="text-sky-300">${escapeHtml(kw)}</strong>` : escapeHtml(kw)}</span>
+          <span class="text-slate-500">×</span>
+        </button>
+      `).join("");
+    }
+
+    function renderActiveInspector() {
+      const item = getActiveItem();
+      const emptyEl = document.getElementById("emptyStageState");
+      const videoEl = document.getElementById("previewVideo");
+      const scanOverlay = document.getElementById("scanningOverlay");
+      const stripWrap = document.getElementById("frameStripWrap");
+      const stripEl = document.getElementById("frameStrip");
+      const techBox = document.getElementById("techAdvisoryBox");
+      const errBox = document.getElementById("scanErrorBox");
+
+      if (!item) {
+        emptyEl.classList.remove("hidden");
+        videoEl.classList.add("hidden");
+        videoEl.pause();
+        videoEl.removeAttribute("src");
+        scanOverlay.classList.add("hidden");
+        stripWrap.classList.add("hidden");
+        techBox.classList.add("hidden");
+        errBox.classList.add("hidden");
+        document.getElementById("activeFileNameLabel").textContent = "No video selected";
+        document.getElementById("activeSpecLine").textContent = "Upload a video to inspect resolution, duration, bitrate & Adobe Stock readiness";
+        document.getElementById("activeStatusText").textContent = "Idle";
+        document.getElementById("activeStatusText").className = "text-xs font-mono font-semibold text-slate-400 shrink-0";
+        document.getElementById("seoTitleInput").value = "";
+        document.getElementById("seoKeywordsInput").value = "";
+        document.getElementById("usedModelMeta").textContent = "—";
+        renderAdobeChecklist(null);
+        renderKeywordChips([]);
+        updateSeoCounters();
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      videoEl.classList.remove("hidden");
+      if (videoEl.getAttribute("data-item-id") !== item.id) {
+        videoEl.setAttribute("data-item-id", item.id);
+        videoEl.src = item.objectUrl;
+      }
+      scanOverlay.classList.toggle("hidden", item.status !== "scanning");
+
+      document.getElementById("activeFileNameLabel").textContent = item.origName;
+      document.getElementById("activeSpecLine").textContent =
+        `${item.width}×${item.height} · ${item.duration.toFixed(1)}s · Source ~${item.estMbps.toFixed(1)} Mbps · ${(item.file.size / (1024 * 1024)).toFixed(2)} MB`;
+
+      const statusEl = document.getElementById("activeStatusText");
+      if (item.status === "scanning") {
+        statusEl.textContent = "Scanning...";
+        statusEl.className = "text-xs font-mono font-semibold text-sky-400 shrink-0";
+      } else if (item.status === "ready") {
+        statusEl.textContent = item.exported ? "Exported" : "Ready";
+        statusEl.className = "text-xs font-mono font-semibold text-emerald-400 shrink-0";
+      } else if (item.status === "error") {
+        statusEl.textContent = "Scan Error";
+        statusEl.className = "text-xs font-mono font-semibold text-rose-400 shrink-0";
+      } else {
+        statusEl.textContent = "Queued";
+        statusEl.className = "text-xs font-mono font-semibold text-amber-300 shrink-0";
+      }
+
+      // 4-frame strip
+      if (item.frameThumbUrls?.length) {
+        stripWrap.classList.remove("hidden");
+        stripEl.innerHTML = item.frameThumbUrls.map((u, idx) =>
+          `<img src="${u}" alt="Keyframe ${idx + 1}" class="w-full aspect-video object-cover rounded-md border border-slate-800 bg-black" />`
+        ).join("");
+      } else {
+        stripWrap.classList.add("hidden");
+      }
+
+      // Technical acceptance advisories
+      const notes = [];
+      if (item.duration < 5.0) {
+        notes.push(`Duration is ${item.duration.toFixed(1)}s (Adobe Stock requires minimum 5s). Keep "Auto 5–59s Rule" checked to smoothly extend to 5.5s.`);
+      } else if (item.duration > 60.0) {
+        notes.push(`Duration is ${item.duration.toFixed(1)}s (Adobe Stock max is 60s). Keep "Auto 5–59s Rule" checked to trim cleanly to 59s.`);
+      }
+      if (Math.max(item.width, item.height) < 1920) {
+        notes.push(`Source is ${item.width}×${item.height} (below Full HD). Render will upscale cleanly to 1920×1080 (or 1080×1920 vertical) for Adobe Stock.`);
+      }
+      if (item.estMbps < 15) {
+        notes.push(`Source bitrate is low (~${item.estMbps.toFixed(1)} Mbps). Re-encoding at 35–60 Mbps H.264 High Profile reduces Adobe Stock compression rejection.`);
+      }
+
+      if (notes.length) {
+        techBox.classList.remove("hidden");
+        techBox.innerHTML = notes.map(n => `<div>• ${escapeHtml(n)}</div>`).join("");
+      } else {
+        techBox.classList.add("hidden");
+      }
+
+      if (item.errorMsg) {
+        errBox.classList.remove("hidden");
+        errBox.textContent = item.errorMsg;
+      } else {
+        errBox.classList.add("hidden");
+      }
+
+      document.getElementById("categorySelect").value = `${item.categoryId}|${item.categoryName}`;
+      document.getElementById("catIdDisplay").textContent = `ID #${item.categoryId}`;
+      document.getElementById("seoTitleInput").value = item.title || "";
+      document.getElementById("seoKeywordsInput").value = (item.keywords || []).join(", ");
+      document.getElementById("usedModelMeta").textContent = item.modelUsed || "—";
+
+      renderAdobeChecklist(item);
+      renderKeywordChips(item.keywords || []);
+      updateSeoCounters();
+    }
+
+    function updateSeoCounters() {
+      const titleVal = document.getElementById("seoTitleInput").value.trim();
+      const kws = document.getElementById("seoKeywordsInput").value.split(",").map(s => s.trim()).filter(Boolean);
+      const [catId, catName] = document.getElementById("categorySelect").value.split("|");
+
+      document.getElementById("catIdDisplay").textContent = `ID #${catId}`;
+      const titleBadge = document.getElementById("titleCharBadge");
+      titleBadge.textContent = `${titleVal.length} / 70 chars`;
+      titleBadge.className = titleVal.length > 200
+        ? "text-[11px] font-mono text-rose-400"
+        : (titleVal.length > 70 ? "text-[11px] font-mono text-amber-300" : "text-[11px] font-mono text-slate-400");
+
+      const kwBadge = document.getElementById("kwCountBadge");
+      kwBadge.textContent = `${kws.length} / 48 words`;
+      kwBadge.className = kws.length > 49
+        ? "text-[11px] font-mono text-rose-400"
+        : "text-[11px] font-mono text-slate-400";
+
+      document.getElementById("downloadNamePreview").textContent =
+        buildCategoryFileName(catName, titleVal || "Untitled", "mp4");
+    }
+
+    function updateActionButtons() {
+      const active = getActiveItem();
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      const pendingItems = appState.items.filter(it => it.status === "queued" || it.status === "error");
+
+      document.getElementById("clearQueueBtn").disabled = appState.items.length === 0 || appState.isBatchScanning || appState.isExporting;
+      document.getElementById("scanAllPendingBtn").disabled = pendingItems.length === 0 || appState.isBatchScanning;
+      document.getElementById("rescanCurrentBtn").disabled = !active || active.status === "scanning" || appState.isExporting;
+      document.getElementById("downloadCurrentBtn").disabled = !active || active.status === "scanning" || appState.isExporting;
+      document.getElementById("fastPatchMp4Btn").disabled = !active || active.status === "scanning" || appState.isExporting;
+
+      const dlAllBtn = document.getElementById("downloadAllBtn");
+      dlAllBtn.textContent = `Process & Download All (${readyItems.length})`;
+      dlAllBtn.disabled = readyItems.length === 0 || appState.isExporting;
+      document.getElementById("exportCsvBtn").disabled = readyItems.length === 0;
+    }
+
+    /********************************************************************
+     * 10. EVENT BINDINGS
+     ********************************************************************/
+    async function handleIncomingFiles(fileList) {
+      const files = [...fileList].filter(f =>
+        /^video\/(mp4|webm|quicktime)$/i.test(f.type) || /\.(mp4|webm|mov)$/i.test(f.name)
+      );
+      if (!files.length) return;
+
+      for (const file of files) {
+        try {
+          const info = await inspectVideoFileAndExtractFrames(file);
+          const id = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          appState.items.push({
+            id,
+            file,
+            origName: file.name,
+            objectUrl: info.objectUrl,
+            width: info.width,
+            height: info.height,
+            duration: info.duration,
+            estMbps: info.estMbps,
+            hasAudioTrack: info.hasAudioTrack,
+            framesBase64: info.framesBase64,
+            frameThumbUrls: info.frameThumbUrls,
+            status: "queued",
+            title: "",
+            keywords: [],
+            categoryId: 8,
+            categoryName: "Graphic Resources",
+            modelUsed: "",
+            guidance: null,
+            errorMsg: "",
+            exported: false
+          });
+          if (!appState.activeId) appState.activeId = id;
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      renderAll();
+      if (document.getElementById("autoScanToggle").checked) {
+        scanPendingQueue();
+      }
+    }
+
+    const fileInput = document.getElementById("videoFileInput");
+    fileInput.addEventListener("change", e => {
+      if (e.target.files?.length) handleIncomingFiles(e.target.files);
+      e.target.value = "";
+    });
+    document.getElementById("emptyUploadTrigger").addEventListener("click", () => fileInput.click());
+
+    const dropZone = document.getElementById("dropZone");
+    ["dragenter", "dragover"].forEach(ev => {
+      dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add("dropzone-active"); });
+    });
+    ["dragleave", "drop"].forEach(ev => {
+      dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove("dropzone-active"); });
+    });
+    dropZone.addEventListener("drop", e => {
+      if (e.dataTransfer?.files?.length) handleIncomingFiles(e.dataTransfer.files);
+    });
+
+    const previewFrame = document.getElementById("previewFrame");
+    previewFrame.addEventListener("dragover", e => e.preventDefault());
+    previewFrame.addEventListener("drop", e => {
+      e.preventDefault();
+      if (e.dataTransfer?.files?.length) handleIncomingFiles(e.dataTransfer.files);
+    });
+
+    document.getElementById("queueList").addEventListener("click", e => {
+      const remBtn = e.target.closest("[data-remove-id]");
+      if (remBtn) {
+        e.stopPropagation();
+        const removeId = remBtn.getAttribute("data-remove-id");
+        const idx = appState.items.findIndex(it => it.id === removeId);
+        if (idx !== -1) {
+          URL.revokeObjectURL(appState.items[idx].objectUrl);
+          appState.items.splice(idx, 1);
+          if (appState.activeId === removeId) appState.activeId = appState.items[0]?.id || null;
+          renderAll();
+        }
+        return;
+      }
+      const row = e.target.closest("[data-select-id]");
+      if (row) {
+        appState.activeId = row.getAttribute("data-select-id");
+        renderAll();
+      }
+    });
+
+    document.getElementById("clearQueueBtn").addEventListener("click", () => {
+      for (const it of appState.items) URL.revokeObjectURL(it.objectUrl);
+      appState.items = [];
+      appState.activeId = null;
+      renderAll();
+    });
+
+    document.getElementById("scanAllPendingBtn").addEventListener("click", () => {
+      for (const it of appState.items) {
+        if (it.status === "error") it.status = "queued";
+      }
+      renderQueue();
+      scanPendingQueue();
+    });
+
+    document.getElementById("rescanCurrentBtn").addEventListener("click", () => {
+      const item = getActiveItem();
+      if (!item || item.status === "scanning") return;
+      scanItemWithVision(item);
+    });
+
+    document.getElementById("categorySelect").addEventListener("change", e => {
+      const [idStr, catName] = e.target.value.split("|");
+      const item = getActiveItem();
+      if (item) {
+        item.categoryId = Number(idStr) || 8;
+        item.categoryName = catName || "Graphic Resources";
+        renderQueue();
+      }
+      updateSeoCounters();
+    });
+
+    document.getElementById("seoTitleInput").addEventListener("input", e => {
+      const item = getActiveItem();
+      if (item) { item.title = e.target.value; renderQueue(); }
+      updateSeoCounters();
+    });
+
+    document.getElementById("seoKeywordsInput").addEventListener("input", e => {
+      const kws = e.target.value.split(",").map(s => s.trim()).filter(Boolean);
+      const item = getActiveItem();
+      if (item) { item.keywords = kws; renderQueue(); }
+      renderKeywordChips(kws);
+      updateSeoCounters();
+    });
+
+    document.getElementById("keywordReviewList").addEventListener("click", e => {
+      const chip = e.target.closest("[data-kw-idx]");
+      if (!chip) return;
+      const idx = Number(chip.getAttribute("data-kw-idx"));
+      const item = getActiveItem();
+      if (!item || !Array.isArray(item.keywords)) return;
+      item.keywords.splice(idx, 1);
+      document.getElementById("seoKeywordsInput").value = item.keywords.join(", ");
+      renderKeywordChips(item.keywords);
+      renderQueue();
+      updateSeoCounters();
+    });
+
+    document.getElementById("dedupeKeywordsBtn").addEventListener("click", () => {
+      const item = getActiveItem();
+      if (!item) return;
+      item.keywords = cleanCommercialKeywords(document.getElementById("seoKeywordsInput").value, item.categoryName);
+      document.getElementById("seoKeywordsInput").value = item.keywords.join(", ");
+      renderKeywordChips(item.keywords);
+      renderQueue();
+      updateSeoCounters();
+    });
+
+    async function copyFieldText(text, btnEl) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btnEl.textContent;
+        btnEl.textContent = "Copied";
+        setTimeout(() => { btnEl.textContent = orig; }, 1200);
+      } catch (_) {}
+    }
+    document.getElementById("copyTitleBtn").addEventListener("click", e => {
+      copyFieldText(document.getElementById("seoTitleInput").value.trim(), e.currentTarget);
+    });
+    document.getElementById("copyKeywordsBtn").addEventListener("click", e => {
+      copyFieldText(document.getElementById("seoKeywordsInput").value.trim(), e.currentTarget);
+    });
+
+    document.getElementById("downloadCurrentBtn").addEventListener("click", async () => {
+      const item = getActiveItem();
+      if (!item || appState.isExporting) return;
+
+      const wrap = document.getElementById("exportProgressWrap");
+      const txt = document.getElementById("exportProgressText");
+      const pct = document.getElementById("exportProgressPct");
+      const bar = document.getElementById("exportProgressBar");
+      const sub = document.getElementById("exportSubMeta");
+
+      appState.isExporting = true;
+      updateActionButtons();
+      wrap.classList.remove("hidden");
+
+      try {
+        await renderAndDownloadVideo(item, (p, msg, subMsg) => {
+          pct.textContent = `${p}%`;
+          bar.style.width = `${p}%`;
+          txt.textContent = msg;
+          sub.textContent = subMsg || "";
+        });
+      } catch (err) {
+        txt.textContent = `Render failed: ${err.message}`;
+        sub.textContent = "";
+      } finally {
+        appState.isExporting = false;
+        updateActionButtons();
+        setTimeout(() => wrap.classList.add("hidden"), 2800);
+      }
+    });
+
+    document.getElementById("fastPatchMp4Btn").addEventListener("click", async () => {
+      const item = getActiveItem();
+      if (!item || appState.isExporting) return;
+      const errBox = document.getElementById("scanErrorBox");
+      appState.isExporting = true;
+      updateActionButtons();
+      try {
+        errBox.classList.add("hidden");
+        await fastPatchOriginalMp4(item);
+      } catch (err) {
+        errBox.classList.remove("hidden");
+        errBox.textContent = err.message;
+      } finally {
+        appState.isExporting = false;
+        updateActionButtons();
+      }
+    });
+
+    document.getElementById("downloadAllBtn").addEventListener("click", async () => {
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      if (!readyItems.length || appState.isExporting) return;
+
+      const wrap = document.getElementById("exportProgressWrap");
+      const txt = document.getElementById("exportProgressText");
+      const pct = document.getElementById("exportProgressPct");
+      const bar = document.getElementById("exportProgressBar");
+      const sub = document.getElementById("exportSubMeta");
+
+      appState.isExporting = true;
+      updateActionButtons();
+      wrap.classList.remove("hidden");
+
+      try {
+        for (let i = 0; i < readyItems.length; i++) {
+          const it = readyItems[i];
+          await renderAndDownloadVideo(it, (p, msg, subMsg) => {
+            pct.textContent = `${p}%`;
+            bar.style.width = `${p}%`;
+            txt.textContent = `[${i + 1}/${readyItems.length}] ${msg}`;
+            sub.textContent = subMsg || "";
+          });
+          await new Promise(r => setTimeout(r, 350));
+        }
+        pct.textContent = "100%";
+        bar.style.width = "100%";
+        txt.textContent = `Processed & downloaded all ${readyItems.length} videos!`;
+      } catch (err) {
+        txt.textContent = `Batch export error: ${err.message}`;
+      } finally {
+        appState.isExporting = false;
+        updateActionButtons();
+        setTimeout(() => wrap.classList.add("hidden"), 2800);
+      }
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      if (!readyItems.length) return;
+      const csvCell = val => `"${String(val || "").replace(/"/g, '""')}"`;
+      const rows = ["Filename,Title,Keywords,Category,Releases"];
+      for (const it of readyItems) {
+        const title = cleanCommercialTitle(it.title || it.origName.replace(/\.[^.]+$/, ""));
+        const kws = cleanCommercialKeywords(it.keywords, it.categoryName);
+        const fileName = it.lastExportedFileName || buildCategoryFileName(it.categoryName, title, "mp4");
+        rows.push([csvCell(fileName), csvCell(title), csvCell(kws.join(", ")), String(it.categoryId), ""].join(","));
+      }
+      const blob = new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Adobe_Stock_Video_Metadata_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    });
+
+    loadSavedPrefs();
+    renderAll();
+  </script>
+</body>
+</html>

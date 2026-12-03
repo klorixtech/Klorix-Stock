@@ -53,11 +53,11 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     shortName: 'Image Tagger',
     tagline: 'AI Vision Scanner · XMP & IPTC Metadata Embedder',
     description:
-      'Gemini, ChatGPT বা যেকোনো জায়গার ইমেজ আপলোড করলেই AI Vision অটোমেটিক স্ক্যান করে Adobe Stock টাইটেল, ৪৯টি কিওয়ার্ড ও ক্যাটাগরি বসিয়ে দেবে — ডাউনলোডে XMP/IPTC এমবেড ও ক্যাটাগরি নামে অটো-রিনেম হবে।',
+      'Gemini, ChatGPT বা যেকোনো জায়গার ইমেজ আপলোড করলেই AI Vision স্ক্যান করে Adobe Stock টাইটেল, ৪৯টি কিওয়ার্ড, ক্যাটাগরি ও Generative AI/Release টিক-চিহ্ন গাইড দেবে — ডাউনলোডে XMP/IPTC এমবেড ও ক্যাটাগরি নামে রিনেম হবে।',
     status: 'live',
     iframeSrc: '/image_tagger.html',
     highlights: [
-      'Auto AI Vision Scan (Single & Batch)',
+      'Auto AI Vision Scan & Checklist Guide',
       'Dual XMP APP1 + IPTC APP13 Embed',
       'Category-Printed Auto File Renaming',
       'Auto 4.5MP+ Upscale & Adobe CSV',
@@ -67,15 +67,16 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     id: 'stock-video-tagger',
     name: 'Stock Video Tagger Pro',
     shortName: 'Video Tagger',
-    tagline: 'AI Frame Scanner · MP4 XMP Metadata Embedder',
+    tagline: 'AI Frame Scanner · Mute, Bitrate & MP4 XMP Optimizer',
     description:
-      'যেকোনো জায়গার স্টক ভিডিও আপলোড করলে ফ্রেম স্ক্যান করে অটোমেটিক Adobe Stock টাইটেল, ৪৮টি কিওয়ার্ড ও ক্যাটাগরি MP4 XMP-তে এমবেড করে ডাউনলোড করবে।',
-    status: 'coming-soon',
+      'যেকোনো জায়গার ভিডিও আপলোড করলে ৪টি ফ্রেম স্ক্যান করে টাইটেল, ৪৮টি কিওয়ার্ড, ক্যাটাগরি ও Adobe Stock টিক-চিহ্ন গাইড দেবে — ডাউনলোডে সাউন্ড মিউট, ৩৫–৬০ Mbps অপ্টিমাইজ ও MP4 XMP এমবেড হবে।',
+    status: 'live',
+    iframeSrc: '/video_tagger.html',
     highlights: [
-      'Multi-Frame AI Vision Analysis',
+      '4-Keyframe Vision & Upload Checklist',
+      'Auto Audio Mute & 35–60 Mbps H.264',
       'Binary MP4 XMP UUID & UDTA Embed',
-      'Category-Printed Auto File Renaming',
-      'Batch Adobe Stock CSV Export',
+      'Category-Printed Rename & Adobe CSV',
     ],
   },
 ];

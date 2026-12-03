@@ -343,8 +343,24 @@
       </div>
     </section>
 
-    <!-- RIGHT INSPECTOR (COL 9-12): ADOBE STOCK METADATA EDITOR -->
+    <!-- RIGHT INSPECTOR (COL 9-12): ADOBE STOCK CHECKLIST + METADATA EDITOR -->
     <aside class="lg:col-span-4 flex flex-col gap-4 min-w-0">
+      <!-- ADOBE STOCK SUBMISSION CHECKBOX GUIDE -->
+      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-2.5">
+          <div>
+            <h2 class="text-xs font-bold text-sky-400">Adobe Stock Upload Checklist Guide</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">আপলোডের সময় কোন বক্সে টিক দেবেন ও কোনটা Yes/No দেবেন</p>
+          </div>
+          <span id="guideSourceTag" class="text-[10px] font-mono text-slate-400 shrink-0">Waiting</span>
+        </div>
+        <div id="adobeChecklistBody" class="space-y-2.5 text-xs">
+          <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 p-3 text-[11px] text-slate-400">
+            ইমেজ স্ক্যান হলে এখানে Adobe Stock-এর <strong>"Created using generative AI tools"</strong>, <strong>"People and Property are fictional"</strong> এবং <strong>"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখাবে।
+          </div>
+        </div>
+      </section>
+
       <section class="studio-panel rounded-xl p-4 flex flex-col gap-4 flex-1">
         <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-3">
           <div>
@@ -878,20 +894,34 @@
       const catList = ADOBE_STOCK_CATEGORIES.map(c => `${c.id}: ${c.name}`).join("\n");
       const hintLine = extraHint ? `\nUser context hint: "${extraHint}"` : "";
 
-      return `You are an elite Adobe Stock Contributor SEO Specialist.
-Carefully inspect the attached image and generate commercial stock metadata that maximizes buyer search discovery and passes Adobe Stock moderation 100%.${hintLine}
+      return `You are an elite Adobe Stock Contributor Reviewer & SEO Specialist.
+Carefully inspect the attached image and generate commercial stock metadata plus exact Adobe Stock submission checkbox guidance.${hintLine}
 
 STRICT ADOBE STOCK RULES:
 1. "title": Clear, natural, descriptive commercial English title (45 to 70 characters max). Describe the exact visible subject, action/style, lighting, or background (e.g. "isolated on white background" ONLY if the image actually has a plain white background). NEVER include words like "AI", "generated", "ChatGPT", "Gemini", "8K", "4K", "HD", "stock photo", or brand/trademark names. Do not end with a preposition or incomplete word.
 2. "categoryId": Pick the SINGLE most accurate official Adobe Stock Category ID (integer 1 to 21) from this exact list:
 ${catList}
 3. "keywords": Array of 45 to 49 highly relevant, commercial English keywords/short phrases (1-2 words each, lowercase, no duplicates). ORDER IS CRITICAL: put the 10 most important and specific visual/conceptual keywords FIRST, followed by style, mood, colors, composition, and commercial use-case keywords. NEVER include banned words ("ai", "generated", "8k", "4k", "adobe", "stock", brand names, or artist names).
+4. "adobeGuidance": Advise exact checkbox selections for the Adobe Stock upload portal:
+   - If the image looks AI-generated (Gemini, ChatGPT, Midjourney, DALL-E, synthetic AI illustration/photo): set "isGenerativeAi": true.
+     - If "isGenerativeAi" is true AND any people, faces, silhouettes, or identifiable buildings/interiors/property appear: set "hasPeopleOrProperty": true, "peoplePropertyFictional": true, and "recognizablePeopleOrProperty": "No".
+     - If "isGenerativeAi" is true AND NO people or identifiable property appear (e.g. pure nature, abstract, food, objects, icons): set "hasPeopleOrProperty": false, "peoplePropertyFictional": false, and "recognizablePeopleOrProperty": "No".
+   - If it looks like a real non-AI camera photograph or manual vector graphic: set "isGenerativeAi": false, "peoplePropertyFictional": false. Set "recognizablePeopleOrProperty": "Yes" ONLY if a recognizable human face or trademarked/private property is visible; otherwise "No".
 
 Return ONLY a valid JSON object matching this exact schema:
 {
   "title": "string",
   "categoryId": 8,
-  "keywords": ["word1", "word2"]
+  "keywords": ["word1", "word2"],
+  "adobeGuidance": {
+    "isGenerativeAi": true,
+    "aiReasonBn": "Short 1-sentence Bengali reason for ticking or leaving blank 'Created using generative AI tools'",
+    "hasPeopleOrProperty": false,
+    "peoplePropertyFictional": false,
+    "recognizablePeopleOrProperty": "No",
+    "releaseReasonBn": "Short 1-sentence Bengali reason for 'People and Property are fictional' and 'Recognizable people or property? Yes/No'",
+    "riskWarningBn": "Empty string if safe, or short Bengali warning if any brand logo, text watermark, deformed anatomy, or copyright risk is visible"
+  }
 }`;
     }
 
@@ -954,12 +984,35 @@ Return ONLY a valid JSON object matching this exact schema:
           throw new Error("Vision model returned too few keywords.");
         }
 
+        const g = parsed.adobeGuidance || {};
+        const isGenAi = Boolean(g.isGenerativeAi);
+        const hasPP = Boolean(g.hasPeopleOrProperty);
+        const fictional = isGenAi ? Boolean(g.peoplePropertyFictional ?? hasPP) : false;
+        const recog = isGenAi
+          ? (String(g.recognizablePeopleOrProperty || "").toLowerCase() === "yes" && !fictional ? "Yes" : "No")
+          : (String(g.recognizablePeopleOrProperty || "").toLowerCase() === "yes" ? "Yes" : "No");
+
         return {
           title,
           categoryId: cat.id,
           categoryName: cat.name,
           keywords,
-          modelUsed: model
+          modelUsed: model,
+          guidance: {
+            isGenerativeAi: isGenAi,
+            hasPeopleOrProperty: hasPP,
+            peoplePropertyFictional: fictional,
+            recognizablePeopleOrProperty: recog,
+            aiReasonBn: String(g.aiReasonBn || (isGenAi
+              ? "এটি AI-জেনারেটেড ইমেজ হিসেবে শনাক্ত হয়েছে, তাই Adobe Stock-এ Generative AI বক্সে টিক দিন।"
+              : "এটি সাধারণ ফটো/ইলাস্ট্রেশন মনে হচ্ছে, AI দিয়ে না বানালে বক্সটি খালি রাখুন।")),
+            releaseReasonBn: String(g.releaseReasonBn || (fictional
+              ? "ইমেজে কাল্পনিক মানুষ বা প্রপার্টি আছে—তাই 'People and Property are fictional'-এ টিক দিন এবং Recognizable-এ No দিন।"
+              : (recog === "Yes"
+                ? "ইমেজে চেনা যায় এমন মানুষ বা প্রপার্টি আছে—Recognizable-এ Yes দিয়ে Model/Property Release দিতে হবে।"
+                : "চেনা যায় এমন কোনো বাস্তব মানুষ বা প্রপার্টি নেই—Recognizable-এ No সিলেক্ট করুন।"))),
+            riskWarningBn: String(g.riskWarningBn || "").trim()
+          }
         };
       } finally {
         clearTimeout(timer);
@@ -1010,6 +1063,7 @@ Return ONLY a valid JSON object matching this exact schema:
             item.categoryName = result.categoryName;
             item.keywords = result.keywords;
             item.modelUsed = result.modelUsed;
+            item.guidance = result.guidance;
             item.status = "ready";
             item.errorMsg = "";
             renderAll();
@@ -1457,6 +1511,96 @@ ${bagItems}
       `).join("");
     }
 
+    function renderAdobeChecklist(item) {
+      const container = document.getElementById("adobeChecklistBody");
+      const tag = document.getElementById("guideSourceTag");
+      if (!item || !item.guidance) {
+        tag.textContent = item && item.status === "scanning" ? "Analyzing..." : "Waiting";
+        container.innerHTML = `
+          <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 p-3 text-[11px] text-slate-400">
+            ইমেজ স্ক্যান হলে এখানে Adobe Stock-এর <strong>"Created using generative AI tools"</strong>, <strong>"People and Property are fictional"</strong> এবং <strong>"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখাবে।
+          </div>`;
+        return;
+      }
+      const g = item.guidance;
+      tag.textContent = g.isGenerativeAi ? "AI Content" : "Standard Asset";
+      container.innerHTML = `
+        <div class="rounded-lg bg-slate-950/85 border border-slate-800 p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-white cursor-pointer select-none">
+              <input id="guideAiToggle" type="checkbox" ${g.isGenerativeAi ? "checked" : ""}
+                class="accent-sky-500 w-4 h-4 rounded" />
+              <span>Created using generative AI tools</span>
+            </label>
+            <span class="font-mono text-[11px] font-bold ${g.isGenerativeAi ? "text-emerald-400" : "text-slate-400"}">
+              ${g.isGenerativeAi ? "TICK ✓" : "LEAVE BLANK ☐"}
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed pl-6">${escapeHtml(g.aiReasonBn)}</p>
+          ${g.isGenerativeAi ? `
+            <div class="mt-2 ml-5 pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer select-none">
+                <input id="guideFictionalToggle" type="checkbox" ${g.peoplePropertyFictional ? "checked" : ""}
+                  class="accent-sky-500 w-3.5 h-3.5 rounded" />
+                <span>People and Property are fictional</span>
+              </label>
+              <span class="font-mono text-[11px] font-bold ${g.peoplePropertyFictional ? "text-emerald-400" : "text-slate-400"}">
+                ${g.peoplePropertyFictional ? "TICK ✓" : "BLANK ☐"}
+              </span>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="rounded-lg bg-slate-950/85 border border-slate-800 p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-200">Recognizable people or property?</span>
+            <div class="inline-flex items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded text-[11px] font-bold border ${
+                g.recognizablePeopleOrProperty === "Yes"
+                  ? "bg-amber-500/20 border-amber-400 text-amber-300"
+                  : "bg-slate-900 border-slate-800 text-slate-500"
+              }">Yes</span>
+              <span class="px-2.5 py-0.5 rounded text-[11px] font-bold border ${
+                g.recognizablePeopleOrProperty === "No"
+                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
+                  : "bg-slate-900 border-slate-800 text-slate-500"
+              }">No</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">${escapeHtml(g.releaseReasonBn)}</p>
+        </div>
+
+        ${g.riskWarningBn ? `
+          <div class="rounded-lg bg-rose-500/10 border border-rose-500/35 p-2.5 text-[11px] text-rose-200 leading-relaxed">
+            <strong>Rejection Risk Alert:</strong> ${escapeHtml(g.riskWarningBn)}
+          </div>
+        ` : ""}
+      `;
+
+      const aiCb = document.getElementById("guideAiToggle");
+      if (aiCb) {
+        aiCb.addEventListener("change", () => {
+          g.isGenerativeAi = aiCb.checked;
+          if (!g.isGenerativeAi) {
+            g.peoplePropertyFictional = false;
+            g.recognizablePeopleOrProperty = g.hasPeopleOrProperty ? "Yes" : "No";
+          } else {
+            g.peoplePropertyFictional = g.hasPeopleOrProperty;
+            g.recognizablePeopleOrProperty = "No";
+          }
+          renderAdobeChecklist(item);
+        });
+      }
+      const ficCb = document.getElementById("guideFictionalToggle");
+      if (ficCb) {
+        ficCb.addEventListener("change", () => {
+          g.peoplePropertyFictional = ficCb.checked;
+          g.recognizablePeopleOrProperty = ficCb.checked ? "No" : (g.hasPeopleOrProperty ? "Yes" : "No");
+          renderAdobeChecklist(item);
+        });
+      }
+    }
+
     function renderActiveInspector() {
       const item = getActiveItem();
       const emptyEl = document.getElementById("emptyStageState");
@@ -1478,6 +1622,7 @@ ${bagItems}
         document.getElementById("seoTitleInput").value = "";
         document.getElementById("seoKeywordsInput").value = "";
         document.getElementById("usedModelMeta").textContent = "—";
+        renderAdobeChecklist(null);
         renderKeywordChips([]);
         updateSeoCounters();
         return;
@@ -1535,6 +1680,7 @@ ${bagItems}
       document.getElementById("seoKeywordsInput").value = (item.keywords || []).join(", ");
       document.getElementById("usedModelMeta").textContent = item.modelUsed || "—";
 
+      renderAdobeChecklist(item);
       renderKeywordChips(item.keywords || []);
       updateSeoCounters();
     }
@@ -1610,6 +1756,7 @@ ${bagItems}
             categoryId: 8,
             categoryName: "Graphic Resources",
             modelUsed: "",
+            guidance: null,
             errorMsg: "",
             exported: false
           });

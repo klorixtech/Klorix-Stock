@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  Clapperboard,
   Clock,
   Film,
   Image as ImageIcon,
@@ -88,6 +89,7 @@ export function SubscriberDashboard({
         e.key === 'as_used_topics_v1' ||
         e.key === 'as_used_img_topics_v2' ||
         e.key === 'as_tagged_images_v1' ||
+        e.key === 'as_tagged_videos_v1' ||
         e.key === null
       ) {
         refreshUsage();
@@ -142,6 +144,8 @@ export function SubscriberDashboard({
                         <ImageIcon className="w-3.5 h-3.5 shrink-0" />
                       ) : tool.id === 'stock-image-tagger' ? (
                         <ScanSearch className="w-3.5 h-3.5 shrink-0" />
+                      ) : tool.id === 'stock-video-tagger' ? (
+                        <Clapperboard className="w-3.5 h-3.5 shrink-0" />
                       ) : (
                         <Film className="w-3.5 h-3.5 shrink-0" />
                       )
@@ -283,6 +287,8 @@ export function SubscriberDashboard({
                       <ImageIcon className="w-3.5 h-3.5 shrink-0" />
                     ) : tool.id === 'stock-image-tagger' ? (
                       <ScanSearch className="w-3.5 h-3.5 shrink-0" />
+                    ) : tool.id === 'stock-video-tagger' ? (
+                      <Clapperboard className="w-3.5 h-3.5 shrink-0" />
                     ) : (
                       <Film className="w-3.5 h-3.5 shrink-0" />
                     )

@@ -203,7 +203,9 @@ export function readStudioUsageStats(): StudioUsageStats {
   let imagesTaggedCount = 0;
 
   try {
-    imagesTaggedCount = Number(localStorage.getItem('as_tagged_images_v1') || '0') || 0;
+    const imgTagged = Number(localStorage.getItem('as_tagged_images_v1') || '0') || 0;
+    const vidTagged = Number(localStorage.getItem('as_tagged_videos_v1') || '0') || 0;
+    imagesTaggedCount = imgTagged + vidTagged;
   } catch {
     imagesTaggedCount = 0;
   }
