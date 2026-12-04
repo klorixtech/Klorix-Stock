@@ -44,76 +44,69 @@
   <title>Stock Image Tagger Pro — AI Vision Metadata &amp; XMP Embedder</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    :root {
-      color-scheme: dark;
-    }
+    :root { color-scheme: dark; }
     body {
-      background: #060911;
-      color: #e2e8f0;
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: #0b0c0f;
+      color: #e4e4e7;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
     .font-mono, .tabular-nums {
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
       font-variant-numeric: tabular-nums;
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #070b14; }
-    ::-webkit-scrollbar-thumb { background: #263248; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #384a69; }
+    ::-webkit-scrollbar-track { background: #0d0f13; }
+    ::-webkit-scrollbar-thumb { background: #272b35; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4150; }
     .studio-panel {
-      background: rgba(13, 19, 34, 0.86);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: #121418;
+      border: 1px solid #22262f;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
     }
     .checker-bg {
-      background-color: #0b1120;
+      background-color: #08090c;
       background-image:
-        linear-gradient(45deg, rgba(148, 163, 184, 0.06) 25%, transparent 25%),
-        linear-gradient(-45deg, rgba(148, 163, 184, 0.06) 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.06) 75%),
-        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.06) 75%);
+        linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%);
       background-size: 20px 20px;
       background-position: 0 0, 0 10px, 10px -10px, -10px 0;
     }
-    @keyframes scanSweep {
-      0% { transform: translateY(-100%); opacity: 0.2; }
-      50% { opacity: 0.95; }
-      100% { transform: translateY(420%); opacity: 0.2; }
-    }
-    .scan-beam {
-      animation: scanSweep 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .scan-beam { animation: none; }
-    }
     .dropzone-active {
-      border-color: #38bdf8 !important;
-      background: rgba(14, 165, 233, 0.1) !important;
+      border-color: #3b82f6 !important;
+      background: rgba(59, 130, 246, 0.08) !important;
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- COMPACT WORKSPACE ACTION BAR (Zero Duplicate Brand Logo) -->
-  <div class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#070b15]/95 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
-      <span class="font-semibold text-white">Stock Image Tagger Pro</span>
-      <span aria-hidden="true" class="text-slate-600">·</span>
-      <span id="topQueueSummary" class="font-mono text-slate-400">0 images loaded</span>
-      <span aria-hidden="true" class="text-slate-600">·</span>
-      <span class="text-slate-400">Active Key: <strong id="activeKeyBadge" class="font-mono text-amber-300">None</strong></span>
+  <!-- WORKSPACE TOOLBAR -->
+  <div class="sticky top-0 z-30 border-b border-[#22262f] bg-[#0e1014]/95 backdrop-blur-sm px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-400">
+      <span class="font-semibold tracking-tight text-zinc-100">Image Tagger Studio</span>
+      <span aria-hidden="true" class="text-zinc-700">|</span>
+      <span id="topQueueSummary" class="font-mono text-zinc-400">0 images loaded</span>
+      <span aria-hidden="true" class="text-zinc-700">|</span>
+      <span class="text-zinc-500">Key: <strong id="activeKeyBadge" class="font-mono text-zinc-200">None</strong></span>
     </div>
 
     <div class="flex items-center gap-2">
       <button id="exportCsvBtn" type="button" disabled
-        class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
-        Export Adobe CSV
+        class="px-3 py-1.5 rounded-md border border-[#2c313c] bg-[#161920] hover:bg-[#1e222b] disabled:opacity-40 text-zinc-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Export CSV
+      </button>
+      <button id="topSelectAllBtn" type="button" disabled
+        class="px-3 py-1.5 rounded-md border border-[#2c313c] bg-[#161920] hover:bg-[#1e222b] disabled:opacity-40 text-zinc-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Select All
       </button>
       <button id="downloadAllBtn" type="button" disabled
-        class="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
-        Download All Ready (0)
+        class="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Download Selected (0)
       </button>
     </div>
   </div>
@@ -124,25 +117,25 @@
     <!-- LEFT SIDEBAR (COL 1-3): SHARED API KEYS + IMAGE UPLOAD QUEUE -->
     <aside class="lg:col-span-3 flex flex-col gap-4 min-w-0">
 
-      <!-- 1. SHARED GEMINI API KEYS -->
-      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+      <!-- API CONFIGURATION -->
+      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-xs font-bold text-sky-400">1. Gemini Vision API Keys</h2>
-          <span id="keyCountBadge" class="text-[11px] font-mono text-slate-400">0 keys</span>
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">API Configuration</h2>
+          <span id="keyCountBadge" class="text-[11px] font-mono text-zinc-500">0 keys</span>
         </div>
 
-        <textarea id="apiKeysInput" rows="2" placeholder="Paste Google AI Studio API keys (one per line)"
-          class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs font-mono text-emerald-300 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-y"></textarea>
+        <textarea id="apiKeysInput" rows="2" placeholder="Paste Gemini API keys (one per line)"
+          class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs font-mono text-emerald-300 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 resize-y"></textarea>
 
         <div>
-          <label for="geminiModelSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
-            Vision Model (Free API Supported)
+          <label for="geminiModelSelect" class="block text-[11px] font-medium text-zinc-400 mb-1">
+            Vision Engine
           </label>
           <select id="geminiModelSelect"
-            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs font-mono text-sky-300 focus:outline-none focus:border-sky-400">
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500">
             <option value="AUTO_36_35">Smart Auto (3.6 → 3.5-lite → latest → 2.5)</option>
             <option value="gemini-3.6-flash">gemini-3.6-flash</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast Free Vision)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast Free)</option>
             <option value="gemini-flash-latest">gemini-flash-latest</option>
             <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
             <option value="gemini-2.5-flash">gemini-2.5-flash</option>
@@ -150,59 +143,69 @@
             <option value="CUSTOM">Custom Model...</option>
           </select>
           <input id="customModelInput" type="text" placeholder="e.g. gemini-3.5-flash-lite"
-            class="hidden w-full mt-2 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-400" />
+            class="hidden w-full mt-2 rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-blue-500" />
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <button id="saveKeysBtn" type="button"
-            class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+            class="py-1.5 px-3 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
             Save Keys
           </button>
           <button id="testKeysBtn" type="button"
-            class="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+            class="py-1.5 px-3 rounded-md bg-[#191c24] hover:bg-[#222631] border border-[#2b303c] text-zinc-200 font-medium text-xs transition-colors whitespace-nowrap cursor-pointer">
             Ping Test
           </button>
         </div>
 
         <div id="keyTestResultBox"
-          class="hidden rounded-lg bg-slate-950/90 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-300 max-h-28 overflow-y-auto leading-relaxed"></div>
+          class="hidden rounded-md bg-[#090a0d] border border-[#22262f] p-2.5 text-[11px] font-mono text-zinc-300 max-h-28 overflow-y-auto leading-relaxed"></div>
       </section>
 
-      <!-- 2. UPLOAD & BATCH QUEUE -->
-      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3 flex-1 min-h-[340px]">
+      <!-- IMAGE QUEUE -->
+      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3 flex-1 min-h-[340px]">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-xs font-bold text-white">2. Upload Images (Single or Batch)</h2>
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Image Queue</h2>
           <button id="clearQueueBtn" type="button" disabled
-            class="text-[11px] text-slate-400 hover:text-rose-300 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            class="text-[11px] text-zinc-500 hover:text-rose-400 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
             Clear All
           </button>
         </div>
 
         <!-- Drag & Drop Zone -->
         <label id="dropZone" for="imageFileInput"
-          class="rounded-xl border border-dashed border-slate-600 hover:border-sky-400/80 bg-slate-950/60 p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1.5">
-          <svg class="w-6 h-6 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          class="rounded-md border border-dashed border-[#303644] hover:border-blue-500/80 bg-[#090a0d] p-3.5 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1">
+          <svg class="w-5 h-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
           </svg>
-          <span class="text-xs font-semibold text-slate-100">Drop images here or click to browse</span>
-          <span class="text-[11px] text-slate-400">JPG, PNG, WEBP · From Gemini, ChatGPT or anywhere</span>
+          <span class="text-xs font-medium text-zinc-200">Import Images</span>
+          <span class="text-[11px] text-zinc-500">Drop JPG, PNG, WEBP or click to browse</span>
           <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
         </label>
 
-        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+        <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
           <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="autoScanToggle" type="checkbox" checked class="accent-sky-500 rounded w-3.5 h-3.5" />
-            <span>Auto-scan on upload</span>
+            <input id="autoScanToggle" type="checkbox" checked class="accent-blue-500 rounded w-3.5 h-3.5" />
+            <span>Auto-analyze on import</span>
           </label>
           <button id="scanAllPendingBtn" type="button" disabled
-            class="px-2.5 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-semibold disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            class="px-2.5 py-1 rounded-md bg-[#191c24] hover:bg-[#222631] border border-[#2c313c] text-zinc-200 font-medium disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
             Scan Pending
           </button>
         </div>
 
+        <!-- Selective Download Bar -->
+        <div id="queueSelectionBar"
+          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#090a0d] border border-[#22262f] text-[11px]">
+          <label class="inline-flex items-center gap-2 text-zinc-300 font-medium cursor-pointer select-none">
+            <input id="selectAllReadyCheckbox" type="checkbox" disabled class="accent-emerald-500 w-3.5 h-3.5 rounded" />
+            <span>Select All</span>
+          </label>
+          <span id="selectedCountHint" class="font-mono text-[10px] text-zinc-500 tabular-nums">0 selected</span>
+        </div>
+
         <!-- Queue List -->
-        <div id="queueList" class="flex-1 overflow-y-auto space-y-2 max-h-[380px] pr-0.5">
-          <div class="py-8 px-3 text-center text-xs text-slate-500 border border-slate-800/80 rounded-lg">
+        <div id="queueList" class="flex-1 overflow-y-auto space-y-1.5 max-h-[380px] pr-0.5">
+          <div class="py-8 px-3 text-center text-xs text-zinc-500 border border-[#22262f] bg-[#090a0d] rounded-md">
             কোনো ইমেজ আপলোড করা হয়নি। উপরে ছবি ড্রপ করলে অটোমেটিক স্ক্যান শুরু হবে।
           </div>
         </div>
@@ -213,46 +216,58 @@
     <section class="lg:col-span-5 flex flex-col gap-4 min-w-0">
 
       <!-- PREVIEW FRAME -->
-      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="min-w-0">
-            <h2 id="activeFileNameLabel" class="text-sm font-bold text-white truncate">
+            <h2 id="activeFileNameLabel" class="text-sm font-semibold text-zinc-100 truncate">
               No image selected
             </h2>
-            <p id="activeSpecLine" class="text-[11px] font-mono text-slate-400 mt-0.5">
-              Upload an image to inspect dimensions &amp; Adobe Stock readiness
+            <p id="activeSpecLine" class="text-[11px] font-mono text-zinc-500 mt-0.5">
+              Import an image to inspect dimensions, acceptance score &amp; export settings
             </p>
           </div>
-          <span id="activeStatusText" class="text-xs font-mono font-semibold text-slate-400 shrink-0">
+          <span id="activeStatusText" class="text-xs font-mono font-semibold text-zinc-500 shrink-0">
             Idle
           </span>
         </div>
 
         <!-- Preview Viewport -->
         <div id="previewFrame"
-          class="relative w-full aspect-[4/3] rounded-xl overflow-hidden border border-slate-800 checker-bg flex items-center justify-center">
+          class="relative w-full aspect-[4/3] rounded-md overflow-hidden border border-[#22262f] checker-bg flex items-center justify-center">
           <div id="emptyStageState" class="text-center px-6 max-w-sm space-y-2">
-            <p class="text-sm font-semibold text-slate-200">AI Vision Stock Inspector</p>
-            <p class="text-xs text-slate-400 leading-relaxed">
-              Gemini বা ChatGPT থেকে তৈরি যেকোনো ইমেজ আপলোড করুন। টুলটি ছবিটি স্ক্যান করে Adobe Stock ক্যাটাগরি, কমার্শিয়াল টাইটেল ও ৪৮+ কিওয়ার্ড বসিয়ে দেবে।
+            <p class="text-sm font-semibold text-zinc-200">Stock Image Inspector &amp; Tagger</p>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              যেকোনো ইমেজ আপলোড করুন—টুলটি ছবিটি বিশ্লেষণ করে এক্সেপ্ট সম্ভাবনা, ক্যাটাগরি, কমার্শিয়াল টাইটেল, ৪৮+ কিওয়ার্ড ও Adobe Stock গাইড বসিয়ে দেবে।
             </p>
             <button id="emptyUploadTrigger" type="button"
-              class="mt-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer">
-              Select Image(s)
+              class="mt-2 px-4 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition-colors cursor-pointer">
+              Import Image(s)
             </button>
           </div>
 
           <img id="previewImage" src="" alt="Uploaded artwork preview"
             class="hidden max-w-full max-h-full object-contain select-none" />
 
-          <!-- Live Vision Scanning Overlay (Visible ONLY while actively scanning) -->
+          <!-- Clean Matte Studio Scanning Progress Overlay -->
           <div id="scanningOverlay"
-            class="hidden absolute inset-0 bg-slate-950/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center">
-            <div class="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-sky-400/25 via-sky-400/10 to-transparent border-b border-sky-400/70 scan-beam pointer-events-none"></div>
-            <div class="relative z-10 px-4 py-3 rounded-xl bg-slate-950/90 border border-sky-500/40 max-w-xs space-y-1">
-              <div class="text-xs font-bold text-sky-300">Scanning Image with Gemini Vision...</div>
-              <div id="scanStepHint" class="text-[11px] font-mono text-slate-300">
-                Detecting subject, category &amp; commercial keywords
+            class="hidden absolute inset-0 bg-[#08090c]/85 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center pointer-events-none">
+            <div class="relative z-10 w-full max-w-sm px-4 py-3.5 rounded-lg bg-[#121418] border border-[#2c313c] shadow-2xl space-y-2.5 text-left">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Analyzing Image</div>
+                  <div id="scanStageLabel" class="text-xs font-medium text-zinc-100 mt-0.5 truncate">
+                    Preparing image for inspection...
+                  </div>
+                </div>
+                <div id="scanProgressPct" class="text-2xl font-mono font-bold tabular-nums text-blue-400 shrink-0">
+                  0%
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-[#22262f] overflow-hidden">
+                <div id="scanProgressBar" class="h-full rounded-full bg-blue-500 transition-all duration-200" style="width: 0%"></div>
+              </div>
+              <div id="scanStepHint" class="text-[10px] font-mono text-zinc-500 truncate">
+                Detecting subject, acceptance probability &amp; commercial keywords
               </div>
             </div>
           </div>
@@ -260,126 +275,145 @@
 
         <!-- Resolution Notice (shown if source < 4MP) -->
         <div id="mpWarningBox"
-          class="hidden rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">
+          class="hidden rounded-md bg-amber-500/8 border border-amber-500/25 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">
         </div>
 
         <!-- Error Box -->
         <div id="scanErrorBox"
-          class="hidden rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-200 leading-relaxed">
+          class="hidden rounded-md bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-200 leading-relaxed">
         </div>
       </div>
 
       <!-- EXPORT CONTROLS & ACTION BAR -->
-      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3.5">
+      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-xs font-bold text-white">3. Embed Metadata &amp; Download</h3>
-          <span id="exportFormatMeta" class="text-[11px] font-mono text-slate-400">
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Export Settings &amp; XMP</h3>
+          <span id="exportFormatMeta" class="text-[11px] font-mono text-zinc-400">
             JPEG 98% · XMP APP1 + IPTC APP13
           </span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label for="exportScaleMode" class="block text-[11px] font-medium text-slate-400 mb-1">
-              Export Resolution Mode
+            <label for="exportScaleMode" class="block text-[11px] font-medium text-zinc-400 mb-1">
+              Output Resolution
             </label>
             <select id="exportScaleMode"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
-              <option value="AUTO_4MP">Auto Adobe 4.5MP+ (Upscale if &lt; 4.2MP)</option>
-              <option value="ORIGINAL">Keep Original Resolution</option>
-              <option value="UPSCALE_8MP">Upscale to ~8.5 MP (High Detail)</option>
-              <option value="UPSCALE_16MP">Upscale to ~16 MP (Ultra Stock)</option>
+              class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+              <option value="AUTO_4MP">Auto Stock 4.5MP+ (Upscale if &lt; 4.2MP)</option>
+              <option value="ORIGINAL">Original Resolution</option>
+              <option value="UPSCALE_8MP">Upscale ~8.5 MP (High Detail)</option>
+              <option value="UPSCALE_16MP">Upscale ~16 MP (Ultra Stock)</option>
             </select>
           </div>
 
           <div>
-            <label for="scanHintInput" class="block text-[11px] font-medium text-slate-400 mb-1">
-              Optional Scan Context (for Re-scan)
+            <label for="scanHintInput" class="block text-[11px] font-medium text-zinc-400 mb-1">
+              Optional Context Note (for Re-scan)
             </label>
             <input id="scanHintInput" type="text" placeholder="e.g. Eid greeting, minimalist icon, isolated..."
-              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400" />
+              class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500" />
           </div>
         </div>
 
         <!-- Primary Action Buttons -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
           <button id="rescanCurrentBtn" type="button" disabled
-            class="py-2.5 px-4 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-sky-300 font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
-            Re-Scan This Image
+            class="py-2 px-4 rounded-md border border-[#2c313c] bg-[#191c24] hover:bg-[#222631] disabled:opacity-40 text-zinc-200 font-medium text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Re-Analyze Image
           </button>
 
           <button id="downloadCurrentBtn" type="button" disabled
-            class="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
-            Download Embedded JPEG
+            class="py-2 px-4 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Download This JPEG + XMP
           </button>
         </div>
 
         <!-- Export Progress Bar -->
         <div id="exportProgressWrap" class="hidden space-y-1.5 pt-1">
           <div class="flex items-center justify-between text-[11px] font-mono">
-            <span id="exportProgressText" class="text-sky-300 truncate">Processing...</span>
-            <span id="exportProgressPct" class="text-slate-300 shrink-0">0%</span>
+            <span id="exportProgressText" class="text-zinc-200 truncate">Processing...</span>
+            <span id="exportProgressPct" class="text-zinc-300 shrink-0 tabular-nums">0%</span>
           </div>
-          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-            <div id="exportProgressBar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          <div class="w-full h-1.5 rounded-full bg-[#22262f] overflow-hidden">
+            <div id="exportProgressBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
           </div>
         </div>
       </div>
 
       <!-- BUILT-IN METADATA VERIFIER -->
-      <div class="studio-panel rounded-xl p-4 flex flex-col gap-2.5">
+      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-xs font-bold text-slate-200">Binary XMP + IPTC Verifier</h3>
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">JPEG XMP / IPTC Verifier</h3>
           <label for="verifyJpegInput"
-            class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 cursor-pointer whitespace-nowrap">
-            Inspect Any Saved JPEG
+            class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer whitespace-nowrap">
+            Inspect Saved JPEG
             <input id="verifyJpegInput" type="file" accept="image/jpeg" class="hidden" />
           </label>
         </div>
         <div id="verifyReportBox"
-          class="rounded-lg bg-slate-950/90 border border-slate-800/90 p-2.5 text-[11px] font-mono text-slate-400 leading-relaxed">
+          class="rounded-md bg-[#090a0d] border border-[#22262f] p-2.5 text-[11px] font-mono text-zinc-500 leading-relaxed">
           Download করার পর এখানে স্বয়ংক্রিয়ভাবে XMP ও IPTC মেটাডেটা ভেরিফিকেশন রিপোর্ট দেখাবে।
         </div>
       </div>
     </section>
 
-    <!-- RIGHT INSPECTOR (COL 9-12): ADOBE STOCK CHECKLIST + METADATA EDITOR -->
+    <!-- RIGHT INSPECTOR (COL 9-12): ACCEPTANCE PROBABILITY + CHECKLIST + METADATA -->
     <aside class="lg:col-span-4 flex flex-col gap-4 min-w-0">
-      <!-- ADOBE STOCK SUBMISSION CHECKBOX GUIDE -->
-      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-2.5">
+
+      <!-- ADOBE STOCK ACCEPTANCE PROBABILITY SYSTEM -->
+      <section id="acceptanceScoreCard" class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
           <div>
-            <h2 class="text-xs font-bold text-sky-400">Adobe Stock Upload Checklist Guide</h2>
-            <p class="text-[11px] text-slate-400 mt-0.5">আপলোডের সময় কোন বক্সে টিক দেবেন ও কোনটা Yes/No দেবেন</p>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Acceptance Probability</h2>
+            <p class="text-[11px] text-zinc-500 mt-0.5">Adobe Stock-এ এক্সেপ্ট হওয়ার সম্ভাব্য হার</p>
           </div>
-          <span id="guideSourceTag" class="text-[10px] font-mono text-slate-400 shrink-0">Waiting</span>
+          <span id="acceptanceBadgeText" class="text-[11px] font-mono font-semibold tabular-nums text-zinc-500 shrink-0">Waiting</span>
         </div>
-        <div id="adobeChecklistBody" class="space-y-2.5 text-xs">
-          <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 p-3 text-[11px] text-slate-400">
-            ইমেজ স্ক্যান হলে এখানে Adobe Stock-এর <strong>"Created using generative AI tools"</strong>, <strong>"People and Property are fictional"</strong> এবং <strong>"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখাবে।
+
+        <div id="acceptanceBody" class="space-y-2.5 text-xs">
+          <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-3 text-[11px] text-zinc-500">
+            ইমেজ স্ক্যান শেষ হলে এখানে ভিজ্যুয়াল কোয়ালিটি, কমার্শিয়াল ভ্যালু, কপিরাইট সেফটি ও রেজোলিউশন (4MP+ রুল) বিশ্লেষণ করে এক্সেপ্ট হওয়ার সম্ভাব্য শতাংশ (%) দেখানো হবে।
           </div>
         </div>
       </section>
 
-      <section class="studio-panel rounded-xl p-4 flex flex-col gap-4 flex-1">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-3">
+      <!-- SUBMISSION COMPLIANCE CHECKLIST -->
+      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
           <div>
-            <h2 class="text-xs font-bold text-white">Adobe Stock SEO Metadata</h2>
-            <p class="text-[11px] text-slate-400 mt-0.5">Auto-filled by AI Vision · Fully editable before download</p>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Submission Checklist</h2>
+            <p class="text-[11px] text-zinc-500 mt-0.5">আপলোডের সময় কোন বক্সে টিক দেবেন ও কোনটা Yes/No দেবেন</p>
           </div>
-          <span id="usedModelMeta" class="text-[11px] font-mono text-slate-500 truncate max-w-[140px]">—</span>
+          <span id="guideSourceTag" class="text-[10px] font-mono text-zinc-500 shrink-0">Waiting</span>
+        </div>
+        <div id="adobeChecklistBody" class="space-y-2.5 text-xs">
+          <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-3 text-[11px] text-zinc-500">
+            ইমেজ স্ক্যান হলে এখানে Adobe Stock-এর <strong class="text-zinc-300">"Created using generative AI tools"</strong>, <strong class="text-zinc-300">"People and Property are fictional"</strong> এবং <strong class="text-zinc-300">"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখাবে।
+          </div>
+        </div>
+      </section>
+
+      <!-- METADATA INSPECTOR -->
+      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3.5 flex-1">
+        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
+          <div>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">XMP / IPTC Metadata</h2>
+            <p class="text-[11px] text-zinc-500 mt-0.5">Embedded directly inside exported JPEG file</p>
+          </div>
+          <span id="usedModelMeta" class="text-[11px] font-mono text-zinc-500 truncate max-w-[140px]">—</span>
         </div>
 
         <!-- Category Select (Official 1-21) -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <label for="categorySelect" class="text-xs font-semibold text-slate-200">
+            <label for="categorySelect" class="text-xs font-medium text-zinc-300">
               Adobe Stock Category (1–21)
             </label>
-            <span id="catIdDisplay" class="text-[11px] font-mono text-sky-400">ID #8</span>
+            <span id="catIdDisplay" class="text-[11px] font-mono text-zinc-400">ID #8</span>
           </div>
           <select id="categorySelect"
-            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
             <option value="1|Animals">1 — Animals</option>
             <option value="2|Buildings and Architecture">2 — Buildings and Architecture</option>
             <option value="3|Business">3 — Business</option>
@@ -404,9 +438,9 @@
           </select>
 
           <!-- Live Category-Renamed Download Filename Preview -->
-          <div class="rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-2 text-[11px]">
-            <div class="text-slate-400 mb-0.5">Download File Name (Category Printed)</div>
-            <div id="downloadNamePreview" class="font-mono text-emerald-300 break-all">
+          <div class="rounded-md bg-[#090a0d] border border-[#22262f] px-2.5 py-2 text-[11px]">
+            <div class="text-zinc-500 mb-0.5">Output File Name (Category Prefix)</div>
+            <div id="downloadNamePreview" class="font-mono text-emerald-400 break-all">
               Graphic Resources - Untitled.jpg
             </div>
           </div>
@@ -415,58 +449,57 @@
         <!-- Commercial Title -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <label for="seoTitleInput" class="text-xs font-semibold text-slate-200">
-              Commercial Title (XMP dc:title + IPTC)
+            <label for="seoTitleInput" class="text-xs font-medium text-zinc-300">
+              Title
             </label>
             <div class="flex items-center gap-2">
-              <span id="titleCharBadge" class="text-[11px] font-mono text-slate-400">0 / 70 chars</span>
+              <span id="titleCharBadge" class="text-[11px] font-mono text-zinc-500">0 / 70 chars</span>
               <button id="copyTitleBtn" type="button"
-                class="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+                class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer">
                 Copy
               </button>
             </div>
           </div>
-          <textarea id="seoTitleInput" rows="2" placeholder="Upload an image to auto-generate a clean Adobe Stock title..."
-            class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-none"></textarea>
+          <textarea id="seoTitleInput" rows="2" placeholder="Import an image to generate a commercial title..."
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 resize-none"></textarea>
         </div>
 
         <!-- Keywords Textarea + Interactive Tag Cleaner -->
         <div class="space-y-1.5 flex-1 flex flex-col">
           <div class="flex items-center justify-between gap-2">
-            <label for="seoKeywordsInput" class="text-xs font-semibold text-slate-200">
-              Keywords (Top 10 Most Important First)
+            <label for="seoKeywordsInput" class="text-xs font-medium text-zinc-300">
+              Keywords (Priority Ordered)
             </label>
             <div class="flex items-center gap-2">
-              <span id="kwCountBadge" class="text-[11px] font-mono text-slate-400">0 / 49 words</span>
+              <span id="kwCountBadge" class="text-[11px] font-mono text-zinc-500">0 / 49 words</span>
               <button id="copyKeywordsBtn" type="button"
-                class="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+                class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer">
                 Copy
               </button>
             </div>
           </div>
-          <textarea id="seoKeywordsInput" rows="6" placeholder="keyword1, keyword2, keyword3..."
-            class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 leading-relaxed resize-y"></textarea>
+          <textarea id="seoKeywordsInput" rows="5" placeholder="keyword1, keyword2, keyword3..."
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 leading-relaxed resize-y"></textarea>
 
           <!-- Interactive Keyword Quick-Remove List -->
           <div class="pt-1">
-            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
-              <span>Quick Keyword Review (click × to remove)</span>
+            <div class="flex items-center justify-between text-[11px] text-zinc-500 mb-1.5">
+              <span>Tag Review (click × to remove)</span>
               <button id="dedupeKeywordsBtn" type="button"
-                class="text-sky-400 hover:text-sky-300 font-medium cursor-pointer">
+                class="text-blue-400 hover:text-blue-300 font-medium cursor-pointer">
                 Clean &amp; Dedupe
               </button>
             </div>
             <div id="keywordReviewList"
-              class="max-h-40 overflow-y-auto rounded-lg bg-slate-950/75 border border-slate-800/90 p-2 flex flex-wrap gap-1.5 text-[11px] text-slate-300">
-              <span class="text-slate-500">Keywords will appear here after scanning.</span>
+              class="max-h-36 overflow-y-auto rounded-md bg-[#090a0d] border border-[#22262f] p-2 flex flex-wrap gap-1.5 text-[11px] text-zinc-300">
+              <span class="text-zinc-600">Keywords will appear here after analysis.</span>
             </div>
           </div>
         </div>
 
-        <!-- Extra Toggle: Mark as Generative AI in Filename/Metadata Note -->
-        <div class="pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>Banned words (AI, 8K, ChatGPT, brands) auto-filtered</span>
-          <span id="taggedTotalCounter" class="font-mono text-slate-300">0 exported</span>
+        <div class="pt-2 border-t border-[#22262f] flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+          <span>Restricted terms filtered automatically</span>
+          <span id="taggedTotalCounter" class="font-mono text-zinc-400">0 exported</span>
         </div>
       </section>
     </aside>
@@ -615,7 +648,7 @@
 
     document.getElementById("exportScaleMode").addEventListener("change", e => {
       localStorage.setItem(STORAGE_KEYS.SCALE_PREF, e.target.value);
-      renderActiveInspector();
+      renderAll();
     });
 
     document.getElementById("saveKeysBtn").addEventListener("click", () => {
@@ -890,12 +923,52 @@
       throw new Error("Vision model returned unreadable JSON.");
     }
 
+    function clampScore(val, fallback = 78) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(0, Math.min(100, Math.round(n)));
+    }
+
+    function updateScanProgressUI(item, pct, stage, detail) {
+      item.scanPct = Math.max(0, Math.min(100, Math.round(pct)));
+      if (stage) item.scanStage = stage;
+
+      if (appState.activeId === item.id) {
+        const pctEl = document.getElementById("scanProgressPct");
+        const barEl = document.getElementById("scanProgressBar");
+        const stageEl = document.getElementById("scanStageLabel");
+        const hintEl = document.getElementById("scanStepHint");
+        const statusEl = document.getElementById("activeStatusText");
+
+        if (pctEl) pctEl.textContent = `${item.scanPct}%`;
+        if (barEl) barEl.style.width = `${item.scanPct}%`;
+        if (stageEl && item.scanStage) stageEl.textContent = item.scanStage;
+        if (hintEl && detail) hintEl.textContent = detail;
+        if (statusEl && item.status === "scanning") {
+          statusEl.textContent = `Scanning ${item.scanPct}%`;
+        }
+      }
+
+      const qPctEl = document.querySelector(`[data-scan-pct="${item.id}"]`);
+      if (qPctEl) qPctEl.textContent = `Scanning ${item.scanPct}%`;
+      const qBarEl = document.querySelector(`[data-scan-bar="${item.id}"]`);
+      if (qBarEl) qBarEl.style.width = `${item.scanPct}%`;
+
+      const total = appState.items.length;
+      const readyCount = appState.items.filter(it => it.status === "ready").length;
+      const scanningItem = appState.items.find(it => it.status === "scanning");
+      const summaryEl = document.getElementById("topQueueSummary");
+      if (summaryEl) {
+        summaryEl.textContent = `${total} ${total === 1 ? "image" : "images"} · ${readyCount} ready${scanningItem ? ` · scanning ${scanningItem.scanPct || 0}%` : ""}`;
+      }
+    }
+
     function buildVisionPrompt(extraHint) {
       const catList = ADOBE_STOCK_CATEGORIES.map(c => `${c.id}: ${c.name}`).join("\n");
       const hintLine = extraHint ? `\nUser context hint: "${extraHint}"` : "";
 
-      return `You are an elite Adobe Stock Contributor Reviewer & SEO Specialist.
-Carefully inspect the attached image and generate commercial stock metadata plus exact Adobe Stock submission checkbox guidance.${hintLine}
+      return `You are an elite Adobe Stock Contributor Moderator & SEO Specialist.
+Carefully inspect the attached image and generate commercial stock metadata, exact Adobe Stock submission checkbox guidance, and a realistic Adobe Stock Acceptance Probability evaluation.${hintLine}
 
 STRICT ADOBE STOCK RULES:
 1. "title": Clear, natural, descriptive commercial English title (45 to 70 characters max). Describe the exact visible subject, action/style, lighting, or background (e.g. "isolated on white background" ONLY if the image actually has a plain white background). NEVER include words like "AI", "generated", "ChatGPT", "Gemini", "8K", "4K", "HD", "stock photo", or brand/trademark names. Do not end with a preposition or incomplete word.
@@ -907,6 +980,11 @@ ${catList}
      - If "isGenerativeAi" is true AND any people, faces, silhouettes, or identifiable buildings/interiors/property appear: set "hasPeopleOrProperty": true, "peoplePropertyFictional": true, and "recognizablePeopleOrProperty": "No".
      - If "isGenerativeAi" is true AND NO people or identifiable property appear (e.g. pure nature, abstract, food, objects, icons): set "hasPeopleOrProperty": false, "peoplePropertyFictional": false, and "recognizablePeopleOrProperty": "No".
    - If it looks like a real non-AI camera photograph or manual vector graphic: set "isGenerativeAi": false, "peoplePropertyFictional": false. Set "recognizablePeopleOrProperty": "Yes" ONLY if a recognizable human face or trademarked/private property is visible; otherwise "No".
+5. "acceptance": Evaluate realistically like a STRICT Adobe Stock Moderator:
+   - "visualQualityScore" (0-100): Score sharpness, focus, lighting, clean edges, and absence of AI artifacts (extra fingers, warped faces, gibberish text, artifacts, noise, banding). Penalize heavily (30-60) if blurry, messy, or deformed.
+   - "commercialValueScore" (0-100): Score buyer demand, composition, clean copy space, and practical usability.
+   - "complianceScore" (0-100): Score IP/trademark/release safety. Drop below 50 if brand logos, watermarks, copyrighted characters, readable gibberish text, or unreleased real faces are visible.
+   - "overallAiScore" (0-100): Realistic estimated Adobe Stock approval percentage based on visual inspection. Do NOT inflate scores for weak images.
 
 Return ONLY a valid JSON object matching this exact schema:
 {
@@ -921,6 +999,14 @@ Return ONLY a valid JSON object matching this exact schema:
     "recognizablePeopleOrProperty": "No",
     "releaseReasonBn": "Short 1-sentence Bengali reason for 'People and Property are fictional' and 'Recognizable people or property? Yes/No'",
     "riskWarningBn": "Empty string if safe, or short Bengali warning if any brand logo, text watermark, deformed anatomy, or copyright risk is visible"
+  },
+  "acceptance": {
+    "visualQualityScore": 86,
+    "commercialValueScore": 82,
+    "complianceScore": 92,
+    "overallAiScore": 85,
+    "strengthsBn": ["Short Bengali bullet #1 on visual/commercial strengths", "Short Bengali bullet #2"],
+    "issuesBn": ["Short Bengali bullet on any defect/artifact/risk, or empty array if clean"]
   }
 }`;
     }
@@ -992,6 +1078,21 @@ Return ONLY a valid JSON object matching this exact schema:
           ? (String(g.recognizablePeopleOrProperty || "").toLowerCase() === "yes" && !fictional ? "Yes" : "No")
           : (String(g.recognizablePeopleOrProperty || "").toLowerCase() === "yes" ? "Yes" : "No");
 
+        const acc = parsed.acceptance || {};
+        const visualQualityScore = clampScore(acc.visualQualityScore, 80);
+        const commercialValueScore = clampScore(acc.commercialValueScore, 78);
+        const complianceScore = clampScore(acc.complianceScore, g.riskWarningBn ? 55 : 90);
+        const overallAiScore = clampScore(
+          acc.overallAiScore,
+          Math.round(visualQualityScore * 0.45 + commercialValueScore * 0.25 + complianceScore * 0.30)
+        );
+        const strengthsBn = Array.isArray(acc.strengthsBn)
+          ? acc.strengthsBn.map(s => String(s || "").trim()).filter(Boolean).slice(0, 3)
+          : [];
+        const issuesBn = Array.isArray(acc.issuesBn)
+          ? acc.issuesBn.map(s => String(s || "").trim()).filter(Boolean).slice(0, 3)
+          : [];
+
         return {
           title,
           categoryId: cat.id,
@@ -1012,6 +1113,14 @@ Return ONLY a valid JSON object matching this exact schema:
                 ? "ইমেজে চেনা যায় এমন মানুষ বা প্রপার্টি আছে—Recognizable-এ Yes দিয়ে Model/Property Release দিতে হবে।"
                 : "চেনা যায় এমন কোনো বাস্তব মানুষ বা প্রপার্টি নেই—Recognizable-এ No সিলেক্ট করুন।"))),
             riskWarningBn: String(g.riskWarningBn || "").trim()
+          },
+          acceptance: {
+            visualQualityScore,
+            commercialValueScore,
+            complianceScore,
+            overallAiScore,
+            strengthsBn,
+            issuesBn
           }
         };
       } finally {
@@ -1030,58 +1139,90 @@ Return ONLY a valid JSON object matching this exact schema:
 
       if (!appState.apiKeys.length) {
         item.status = "error";
-        item.errorMsg = "অনুগ্রহ করে ১ নম্বর বক্সে আপনার Gemini API Key দিয়ে Save Keys চাপুন।";
+        item.scanPct = 0;
+        item.errorMsg = "অনুগ্রহ করে API Configuration বক্সে আপনার Gemini API Key দিয়ে Save Keys চাপুন।";
         renderAll();
         return false;
       }
 
       item.status = "scanning";
+      item.scanPct = 12;
+      item.scanStage = "ইমেজ প্রি-প্রসেস করা হচ্ছে...";
       item.errorMsg = "";
       renderAll();
+      updateScanProgressUI(item, 12, "ইমেজ প্রি-প্রসেস করা হচ্ছে...", "Preparing image payload for Vision engine...");
 
       const base64Jpeg = createVisionScanBase64(item.imgEl);
       const extraHint = document.getElementById("scanHintInput").value.trim();
       const models = getModelCandidateList();
       const totalKeys = appState.apiKeys.length;
       let lastError = "Vision scan failed.";
+      let currentDetail = "";
 
-      for (let kAttempt = 0; kAttempt < totalKeys; kAttempt++) {
-        const keyIdx = (appState.keyIndex + kAttempt) % totalKeys;
-        const apiKey = appState.apiKeys[keyIdx];
+      const progressTimer = setInterval(() => {
+        if (item.status !== "scanning") return;
+        const cur = item.scanPct || 12;
+        if (cur >= 92) return;
+        const step = cur < 38 ? 6 : (cur < 68 ? 4 : (cur < 84 ? 2 : 1));
+        const nextPct = Math.min(92, cur + step);
+        let stage = "Gemini Vision-এ ইমেজ পাঠানো হচ্ছে...";
+        if (nextPct >= 35 && nextPct < 58) stage = "শার্পনেস, লাইটিং ও ডিফেক্ট পরীক্ষা করা হচ্ছে...";
+        else if (nextPct >= 58 && nextPct < 76) stage = "Adobe Stock এক্সেপ্ট সম্ভাবনা হিসাব করা হচ্ছে...";
+        else if (nextPct >= 76 && nextPct < 88) stage = "ক্যাটাগরি, টাইটেল ও ৪৮+ কিওয়ার্ড তৈরি হচ্ছে...";
+        else if (nextPct >= 88) stage = "ফাইনাল মেটাডেটা যাচাই করা হচ্ছে...";
+        updateScanProgressUI(item, nextPct, stage, currentDetail);
+      }, 220);
 
-        for (const model of models) {
-          if (appState.activeId === item.id) {
-            document.getElementById("scanStepHint").textContent = `Key #${keyIdx + 1} · ${model}`;
-          }
-          try {
-            const result = await callGeminiVisionOnce(apiKey, model, base64Jpeg, extraHint);
-            appState.keyIndex = (keyIdx + 1) % totalKeys;
-            updateKeyBadges();
+      try {
+        for (let kAttempt = 0; kAttempt < totalKeys; kAttempt++) {
+          const keyIdx = (appState.keyIndex + kAttempt) % totalKeys;
+          const apiKey = appState.apiKeys[keyIdx];
 
-            item.title = result.title;
-            item.categoryId = result.categoryId;
-            item.categoryName = result.categoryName;
-            item.keywords = result.keywords;
-            item.modelUsed = result.modelUsed;
-            item.guidance = result.guidance;
-            item.status = "ready";
-            item.errorMsg = "";
-            renderAll();
-            return true;
-          } catch (err) {
-            lastError = `${model}: ${err.message}`;
-            // On rate limit or auth error, rotate to next key immediately
-            if (err.status === 429 || err.status === 401 || err.status === 403) {
-              break;
+          for (const model of models) {
+            currentDetail = `Key #${keyIdx + 1} · ${model}`;
+            updateScanProgressUI(
+              item,
+              Math.max(item.scanPct || 16, 18),
+              item.scanStage || "Gemini Vision-এ ইমেজ পাঠানো হচ্ছে...",
+              currentDetail
+            );
+            try {
+              const result = await callGeminiVisionOnce(apiKey, model, base64Jpeg, extraHint);
+              updateScanProgressUI(item, 96, "মেটাডেটা ও স্কোর সেভ করা হচ্ছে...", currentDetail);
+              appState.keyIndex = (keyIdx + 1) % totalKeys;
+              updateKeyBadges();
+
+              item.title = result.title;
+              item.categoryId = result.categoryId;
+              item.categoryName = result.categoryName;
+              item.keywords = result.keywords;
+              item.modelUsed = result.modelUsed;
+              item.guidance = result.guidance;
+              item.acceptance = result.acceptance;
+              updateScanProgressUI(item, 100, "স্ক্যান সম্পূর্ণ হয়েছে!", currentDetail);
+              item.status = "ready";
+              item.selected = true;
+              item.errorMsg = "";
+              renderAll();
+              return true;
+            } catch (err) {
+              lastError = `${model}: ${err.message}`;
+              // On rate limit or auth error, rotate to next key immediately
+              if (err.status === 429 || err.status === 401 || err.status === 403) {
+                break;
+              }
             }
           }
         }
-      }
 
-      item.status = "error";
-      item.errorMsg = `স্ক্যান ব্যর্থ হয়েছে (${lastError}). Ping Test করে API Key যাচাই করুন।`;
-      renderAll();
-      return false;
+        item.status = "error";
+        item.scanPct = 0;
+        item.errorMsg = `স্ক্যান ব্যর্থ হয়েছে (${lastError}). Ping Test করে API Key যাচাই করুন।`;
+        renderAll();
+        return false;
+      } finally {
+        clearInterval(progressTimer);
+      }
     }
 
     async function scanPendingQueue() {
@@ -1424,9 +1565,11 @@ ${bagItems}
       setTimeout(() => URL.revokeObjectURL(url), 15000);
 
       item.exported = true;
+      item.selected = false;
       item.lastExportedFileName = fileName;
       incrementExportedCounter();
       renderQueue();
+      updateActionButtons();
     }
 
     /********************************************************************
@@ -1442,18 +1585,191 @@ ${bagItems}
       updateActionButtons();
     }
 
+    function computeImageAcceptanceSummary(item) {
+      if (!item || !item.acceptance) return null;
+      const acc = item.acceptance;
+      const scaleMode = document.getElementById("exportScaleMode").value;
+      const target = computeTargetExportSize(item.width, item.height, scaleMode);
+      const targetMp = (target.w * target.h) / 1e6;
+
+      let techScore = 100;
+      const techNotesBn = [];
+      let hardCap = 99;
+
+      if (targetMp < 4.0) {
+        techScore -= 38;
+        hardCap = Math.min(hardCap, 45);
+        techNotesBn.push(`আউটপুট রেজোলিউশন ${targetMp.toFixed(2)} MP (Adobe Stock-এ কমপক্ষে 4.0 MP বাধ্যতামূলক)—Output Resolution-এ "Auto Stock 4.5MP+" দিন।`);
+      } else if (item.mp < 1.2) {
+        techScore -= 16;
+        techNotesBn.push(`মূল ছবিটি বেশ ছোট (${item.mp.toFixed(2)} MP)—বড় আপস্কেলের কারণে কিছুটা সফটনেস থাকতে পারে।`);
+      } else if (item.mp < 4.0) {
+        techScore -= 4;
+        techNotesBn.push(`মূল ছবি ${item.mp.toFixed(2)} MP—ডাউনলোডের সময় অটো ${targetMp.toFixed(1)} MP-এ আপস্কেল হবে।`);
+      }
+
+      techScore = clampScore(techScore, 82);
+
+      let complianceAdj = acc.complianceScore;
+      if (item.guidance?.recognizablePeopleOrProperty === "Yes") {
+        complianceAdj = Math.min(complianceAdj, 60);
+        techNotesBn.push("চেনা মানুষ বা প্রপার্টি আছে—Model/Property Release ছাড়া রিজেক্ট হতে পারে।");
+      }
+      if (item.guidance?.riskWarningBn) {
+        complianceAdj = Math.max(25, complianceAdj - 12);
+      }
+
+      const blended = Math.round(
+        acc.visualQualityScore * 0.38 +
+        acc.commercialValueScore * 0.22 +
+        complianceAdj * 0.22 +
+        techScore * 0.18
+      );
+      const rawPct = Math.round(blended * 0.72 + acc.overallAiScore * 0.28);
+      const probability = Math.max(5, Math.min(hardCap, rawPct));
+
+      let tierLabel = "High Acceptance Chance";
+      let tierBn = "এক্সেপ্ট হওয়ার সম্ভাবনা অনেক বেশি";
+      let tone = "emerald";
+      if (probability < 60) {
+        tierLabel = "High Rejection Risk";
+        tierBn = "রিজেক্ট হওয়ার ঝুঁকি বেশি — নিচের সমস্যাগুলো ঠিক করুন";
+        tone = "rose";
+      } else if (probability < 80) {
+        tierLabel = "Moderate Chance";
+        tierBn = "মাঝারি সম্ভাবনা — নিচের টিপসগুলো দেখে আপলোড করুন";
+        tone = "amber";
+      }
+
+      return {
+        probability,
+        tierLabel,
+        tierBn,
+        tone,
+        visual: acc.visualQualityScore,
+        commercial: acc.commercialValueScore,
+        compliance: complianceAdj,
+        technical: techScore,
+        strengthsBn: acc.strengthsBn || [],
+        issuesBn: [...(acc.issuesBn || []), ...techNotesBn].slice(0, 4)
+      };
+    }
+
+    function renderAcceptanceCard(item) {
+      const body = document.getElementById("acceptanceBody");
+      const badge = document.getElementById("acceptanceBadgeText");
+
+      if (!item || !item.acceptance) {
+        if (item && item.status === "scanning") {
+          badge.textContent = `Scanning ${item.scanPct || 0}%`;
+          badge.className = "text-[11px] font-mono font-semibold tabular-nums text-blue-400 shrink-0";
+          body.innerHTML = `
+            <div class="rounded-md bg-[#090a0d] border border-blue-500/30 p-3 text-[11px] text-zinc-300">
+              AI মডারেশন ও টেকনিক্যাল স্পেক বিশ্লেষণ চলছে... স্ক্যান শেষ হলেই এক্সেপ্ট হওয়ার সম্ভাব্য % দেখাবে।
+            </div>`;
+        } else {
+          badge.textContent = "Waiting";
+          badge.className = "text-[11px] font-mono font-semibold tabular-nums text-zinc-500 shrink-0";
+          body.innerHTML = `
+            <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-3 text-[11px] text-zinc-500">
+              ইমেজ স্ক্যান শেষ হলে এখানে ভিজ্যুয়াল কোয়ালিটি, কমার্শিয়াল ভ্যালু, কপিরাইট সেফটি ও রেজোলিউশন (4MP+ রুল) বিশ্লেষণ করে এক্সেপ্ট হওয়ার সম্ভাব্য শতাংশ (%) দেখানো হবে।
+            </div>`;
+        }
+        return;
+      }
+
+      const summary = computeImageAcceptanceSummary(item);
+      const toneStyles = {
+        emerald: { text: "text-emerald-400", bar: "bg-emerald-500", box: "bg-emerald-500/8 border-emerald-500/30" },
+        amber: { text: "text-amber-300", bar: "bg-amber-400", box: "bg-amber-500/8 border-amber-500/30" },
+        rose: { text: "text-rose-400", bar: "bg-rose-500", box: "bg-rose-500/10 border-rose-500/30" }
+      }[summary.tone];
+
+      badge.textContent = `${summary.probability}% · ${summary.tierLabel}`;
+      badge.className = `text-[11px] font-mono font-bold tabular-nums ${toneStyles.text} shrink-0`;
+
+      const metricRow = (label, val) => {
+        const barCol = val >= 80 ? "bg-emerald-500" : (val >= 60 ? "bg-amber-400" : "bg-rose-500");
+        const txtCol = val >= 80 ? "text-emerald-400" : (val >= 60 ? "text-amber-300" : "text-rose-400");
+        return `
+          <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-2 space-y-1">
+            <div class="flex items-center justify-between text-[10px] font-mono">
+              <span class="text-zinc-500">${label}</span>
+              <span class="font-bold tabular-nums ${txtCol}">${val}%</span>
+            </div>
+            <div class="w-full h-1 rounded-full bg-[#22262f] overflow-hidden">
+              <div class="h-full ${barCol}" style="width: ${val}%"></div>
+            </div>
+          </div>`;
+      };
+
+      body.innerHTML = `
+        <div class="rounded-md border ${toneStyles.box} p-3 space-y-2">
+          <div class="flex items-baseline justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-semibold text-zinc-200">${summary.tierLabel}</div>
+              <div class="text-[11px] text-zinc-400 mt-0.5">${summary.tierBn}</div>
+            </div>
+            <div class="text-3xl font-mono font-extrabold tabular-nums ${toneStyles.text} shrink-0">
+              ${summary.probability}%
+            </div>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-[#1a1d24] overflow-hidden">
+            <div class="h-full ${toneStyles.bar} transition-all duration-300" style="width: ${summary.probability}%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          ${metricRow("Visual Quality", summary.visual)}
+          ${metricRow("Commercial", summary.commercial)}
+          ${metricRow("IP / Safety", summary.compliance)}
+          ${metricRow("Tech Spec", summary.technical)}
+        </div>
+
+        ${summary.strengthsBn.length ? `
+          <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-2.5 space-y-1">
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">Strengths</div>
+            ${summary.strengthsBn.map(s => `<div class="text-[11px] text-zinc-300 leading-relaxed">• ${escapeHtml(s)}</div>`).join("")}
+          </div>
+        ` : ""}
+
+        ${summary.issuesBn.length ? `
+          <div class="rounded-md bg-amber-500/8 border border-amber-500/25 p-2.5 space-y-1">
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">Attention / Improvement</div>
+            ${summary.issuesBn.map(s => `<div class="text-[11px] text-amber-100/90 leading-relaxed">• ${escapeHtml(s)}</div>`).join("")}
+          </div>
+        ` : ""}
+      `;
+    }
+
     function renderQueue() {
       const listEl = document.getElementById("queueList");
       const total = appState.items.length;
-      const readyCount = appState.items.filter(it => it.status === "ready").length;
-      const scanningCount = appState.items.filter(it => it.status === "scanning").length;
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      const readyCount = readyItems.length;
+      const selectedReadyCount = readyItems.filter(it => it.selected).length;
+      const exportedCount = readyItems.filter(it => it.exported).length;
+      const scanningItem = appState.items.find(it => it.status === "scanning");
 
       document.getElementById("topQueueSummary").textContent =
-        `${total} ${total === 1 ? "image" : "images"} · ${readyCount} ready${scanningCount ? " · scanning" : ""}`;
+        `${total} ${total === 1 ? "image" : "images"} · ${readyCount} ready${scanningItem ? ` · scanning ${scanningItem.scanPct || 0}%` : ""}`;
+
+      const selectAllCb = document.getElementById("selectAllReadyCheckbox");
+      const selectedHint = document.getElementById("selectedCountHint");
+      if (selectAllCb) {
+        selectAllCb.disabled = readyCount === 0 || appState.isBatchDownloading;
+        selectAllCb.checked = readyCount > 0 && selectedReadyCount === readyCount;
+        selectAllCb.indeterminate = selectedReadyCount > 0 && selectedReadyCount < readyCount;
+      }
+      if (selectedHint) {
+        selectedHint.textContent = exportedCount > 0
+          ? `${selectedReadyCount} selected · ${exportedCount} saved`
+          : `${selectedReadyCount} selected`;
+      }
 
       if (total === 0) {
         listEl.innerHTML = `
-          <div class="py-8 px-3 text-center text-xs text-slate-500 border border-slate-800/80 rounded-lg">
+          <div class="py-8 px-3 text-center text-xs text-zinc-500 border border-[#22262f] bg-[#090a0d] rounded-md">
             কোনো ইমেজ আপলোড করা হয়নি। উপরে ছবি ড্রপ করলে অটোমেটিক স্ক্যান শুরু হবে।
           </div>`;
         return;
@@ -1462,35 +1778,74 @@ ${bagItems}
       listEl.innerHTML = appState.items.map(it => {
         const isActive = it.id === appState.activeId;
         let statusLabel = "Queued";
-        let statusClass = "text-slate-400";
-        if (it.status === "scanning") { statusLabel = "Scanning..."; statusClass = "text-sky-400"; }
-        else if (it.status === "ready") { statusLabel = it.exported ? "Exported" : "Ready"; statusClass = it.exported ? "text-sky-300" : "text-emerald-400"; }
-        else if (it.status === "error") { statusLabel = "Error"; statusClass = "text-rose-400"; }
+        let statusClass = "text-zinc-500";
+        if (it.status === "scanning") {
+          statusLabel = `Scanning ${it.scanPct || 0}%`;
+          statusClass = "text-blue-400 tabular-nums";
+        } else if (it.status === "ready") {
+          const accSummary = computeImageAcceptanceSummary(it);
+          if (accSummary) {
+            statusLabel = `${accSummary.probability}% Accept`;
+            statusClass = accSummary.tone === "emerald"
+              ? "text-emerald-400 tabular-nums"
+              : (accSummary.tone === "amber" ? "text-amber-300 tabular-nums" : "text-rose-400 tabular-nums");
+          } else {
+            statusLabel = it.exported ? "Saved" : "Ready";
+            statusClass = it.exported ? "text-zinc-400" : "text-emerald-400";
+          }
+        } else if (it.status === "error") {
+          statusLabel = "Error";
+          statusClass = "text-rose-400";
+        }
 
         const subtitle = it.status === "ready"
-          ? `${it.categoryName} · ${it.keywords.length} kw`
+          ? `${it.categoryName} · ${it.keywords.length} kw${it.exported ? " · Saved" : ""}`
           : `${it.width}×${it.height} · ${it.mp.toFixed(1)} MP`;
 
         return `
           <div data-select-id="${it.id}"
-            class="group rounded-lg p-2 border transition-colors cursor-pointer flex items-center gap-2.5 ${
+            class="group rounded-md p-2 border transition-colors cursor-pointer flex items-center gap-2 ${
               isActive
-                ? "bg-sky-500/12 border-sky-400/50"
-                : "bg-slate-950/65 border-slate-800/90 hover:border-slate-700"
+                ? "bg-[#1a1f2b] border-blue-500/60"
+                : "bg-[#090a0d] border-[#22262f] hover:border-[#323846]"
             }">
+            ${it.status === "ready" ? `
+              <input type="checkbox" data-check-id="${it.id}" ${it.selected ? "checked" : ""}
+                title="Select for batch download"
+                class="accent-emerald-500 w-3.5 h-3.5 rounded shrink-0 cursor-pointer" />
+            ` : `
+              <span class="w-3.5 shrink-0"></span>
+            `}
             <img src="${it.objectUrl}" alt="${escapeHtml(it.origName)}"
-              class="w-11 h-11 rounded-md object-cover bg-slate-900 shrink-0 border border-slate-800" />
+              class="w-10 h-10 rounded object-cover bg-zinc-900 shrink-0 border border-[#22262f]" />
             <div class="min-w-0 flex-1">
-              <div class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(it.title || it.origName)}</div>
+              <div class="text-xs font-medium text-zinc-100 truncate">${escapeHtml(it.title || it.origName)}</div>
               <div class="flex items-center justify-between gap-2 text-[10px] font-mono mt-0.5">
-                <span class="text-slate-400 truncate">${escapeHtml(subtitle)}</span>
-                <span class="${statusClass} font-semibold shrink-0">${statusLabel}</span>
+                <span class="text-zinc-500 truncate">${escapeHtml(subtitle)}</span>
+                <span ${it.status === "scanning" ? `data-scan-pct="${it.id}"` : ""} class="${statusClass} font-semibold shrink-0">${statusLabel}</span>
               </div>
+              ${it.status === "scanning" ? `
+                <div class="w-full h-1 rounded-full bg-[#22262f] overflow-hidden mt-1.5">
+                  <div data-scan-bar="${it.id}" class="h-full bg-blue-500 transition-all duration-200" style="width: ${it.scanPct || 0}%"></div>
+                </div>
+              ` : ""}
             </div>
-            <button type="button" data-remove-id="${it.id}" title="Remove"
-              class="p-1 text-slate-500 hover:text-rose-400 transition-colors shrink-0 cursor-pointer">
-              ×
-            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              ${it.status === "ready" ? `
+                <button type="button" data-download-id="${it.id}" title="Download only this image"
+                  class="px-1.5 py-1 rounded border ${
+                    it.exported
+                      ? "border-[#2a2f3a] bg-[#14171e] text-zinc-400 hover:text-zinc-100"
+                      : "border-emerald-500/35 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
+                  } text-[10px] font-mono font-semibold transition-colors cursor-pointer">
+                  ↓
+                </button>
+              ` : ""}
+              <button type="button" data-remove-id="${it.id}" title="Remove"
+                class="p-1 text-zinc-600 hover:text-rose-400 transition-colors cursor-pointer">
+                ×
+              </button>
+            </div>
           </div>
         `;
       }).join("");
@@ -1589,6 +1944,8 @@ ${bagItems}
             g.recognizablePeopleOrProperty = "No";
           }
           renderAdobeChecklist(item);
+          renderAcceptanceCard(item);
+          renderQueue();
         });
       }
       const ficCb = document.getElementById("guideFictionalToggle");
@@ -1597,6 +1954,8 @@ ${bagItems}
           g.peoplePropertyFictional = ficCb.checked;
           g.recognizablePeopleOrProperty = ficCb.checked ? "No" : (g.hasPeopleOrProperty ? "Yes" : "No");
           renderAdobeChecklist(item);
+          renderAcceptanceCard(item);
+          renderQueue();
         });
       }
     }
@@ -1616,12 +1975,13 @@ ${bagItems}
         mpWarn.classList.add("hidden");
         errBox.classList.add("hidden");
         document.getElementById("activeFileNameLabel").textContent = "No image selected";
-        document.getElementById("activeSpecLine").textContent = "Upload an image to inspect dimensions & Adobe Stock readiness";
+        document.getElementById("activeSpecLine").textContent = "Import an image to inspect dimensions, acceptance score & export settings";
         document.getElementById("activeStatusText").textContent = "Idle";
-        document.getElementById("activeStatusText").className = "text-xs font-mono font-semibold text-slate-400 shrink-0";
+        document.getElementById("activeStatusText").className = "text-xs font-mono font-semibold text-zinc-500 shrink-0";
         document.getElementById("seoTitleInput").value = "";
         document.getElementById("seoKeywordsInput").value = "";
         document.getElementById("usedModelMeta").textContent = "—";
+        renderAcceptanceCard(null);
         renderAdobeChecklist(null);
         renderKeywordChips([]);
         updateSeoCounters();
@@ -1632,6 +1992,12 @@ ${bagItems}
       imgEl.classList.remove("hidden");
       imgEl.src = item.objectUrl;
       scanOverlay.classList.toggle("hidden", item.status !== "scanning");
+      if (item.status === "scanning") {
+        const pct = item.scanPct || 0;
+        document.getElementById("scanProgressPct").textContent = `${pct}%`;
+        document.getElementById("scanProgressBar").style.width = `${pct}%`;
+        if (item.scanStage) document.getElementById("scanStageLabel").textContent = item.scanStage;
+      }
 
       const scaleMode = document.getElementById("exportScaleMode").value;
       const target = computeTargetExportSize(item.width, item.height, scaleMode);
@@ -1643,11 +2009,18 @@ ${bagItems}
 
       const statusEl = document.getElementById("activeStatusText");
       if (item.status === "scanning") {
-        statusEl.textContent = "Scanning...";
-        statusEl.className = "text-xs font-mono font-semibold text-sky-400 shrink-0";
+        statusEl.textContent = `Scanning ${item.scanPct || 0}%`;
+        statusEl.className = "text-xs font-mono font-semibold tabular-nums text-blue-400 shrink-0";
       } else if (item.status === "ready") {
-        statusEl.textContent = item.exported ? "Exported" : "Ready";
-        statusEl.className = "text-xs font-mono font-semibold text-emerald-400 shrink-0";
+        const accSum = computeImageAcceptanceSummary(item);
+        statusEl.textContent = accSum
+          ? `${accSum.probability}% Accept${item.exported ? " · Saved" : ""}`
+          : (item.exported ? "Saved" : "Ready");
+        statusEl.className = accSum && accSum.tone === "rose"
+          ? "text-xs font-mono font-semibold tabular-nums text-rose-400 shrink-0"
+          : (accSum && accSum.tone === "amber"
+            ? "text-xs font-mono font-semibold tabular-nums text-amber-300 shrink-0"
+            : "text-xs font-mono font-semibold tabular-nums text-emerald-400 shrink-0");
       } else if (item.status === "error") {
         statusEl.textContent = "Scan Error";
         statusEl.className = "text-xs font-mono font-semibold text-rose-400 shrink-0";
@@ -1661,7 +2034,7 @@ ${bagItems}
         mpWarn.classList.remove("hidden");
         mpWarn.textContent = target.upscaled
           ? `Original image is ${item.mp.toFixed(2)} MP (below Adobe Stock 4 MP minimum). Auto-Upscale is active and will export at ${target.w}×${target.h} (${targetMp.toFixed(2)} MP) JPEG.`
-          : `Warning: Image is ${item.mp.toFixed(2)} MP. Adobe Stock requires at least 4.0 MP — switch Export Resolution Mode to "Auto Adobe 4.5MP+" to upscale automatically.`;
+          : `Warning: Image is ${item.mp.toFixed(2)} MP. Adobe Stock requires at least 4.0 MP — switch Output Resolution to "Auto Stock 4.5MP+" to upscale automatically.`;
       } else {
         mpWarn.classList.add("hidden");
       }
@@ -1680,6 +2053,7 @@ ${bagItems}
       document.getElementById("seoKeywordsInput").value = (item.keywords || []).join(", ");
       document.getElementById("usedModelMeta").textContent = item.modelUsed || "—";
 
+      renderAcceptanceCard(item);
       renderAdobeChecklist(item);
       renderKeywordChips(item.keywords || []);
       updateSeoCounters();
@@ -1713,18 +2087,65 @@ ${bagItems}
     function updateActionButtons() {
       const active = getActiveItem();
       const readyItems = appState.items.filter(it => it.status === "ready");
+      const selectedReady = readyItems.filter(it => it.selected);
       const pendingItems = appState.items.filter(it => it.status === "queued" || it.status === "error");
 
-      document.getElementById("clearQueueBtn").disabled = appState.items.length === 0 || appState.isBatchScanning;
+      document.getElementById("clearQueueBtn").disabled = appState.items.length === 0 || appState.isBatchScanning || appState.isBatchDownloading;
       document.getElementById("scanAllPendingBtn").disabled = pendingItems.length === 0 || appState.isBatchScanning;
-      document.getElementById("rescanCurrentBtn").disabled = !active || active.status === "scanning";
+      document.getElementById("rescanCurrentBtn").disabled = !active || active.status === "scanning" || appState.isBatchDownloading;
       document.getElementById("downloadCurrentBtn").disabled = !active || active.status === "scanning" || appState.isBatchDownloading;
 
+      const topSelBtn = document.getElementById("topSelectAllBtn");
+      const allSelected = readyItems.length > 0 && selectedReady.length === readyItems.length;
+      if (topSelBtn) {
+        topSelBtn.disabled = readyItems.length === 0 || appState.isBatchDownloading;
+        topSelBtn.textContent = allSelected ? "Deselect All" : "Select All";
+      }
+
       const dlAllBtn = document.getElementById("downloadAllBtn");
-      dlAllBtn.textContent = `Download All Ready (${readyItems.length})`;
-      dlAllBtn.disabled = readyItems.length === 0 || appState.isBatchDownloading;
+      dlAllBtn.textContent = allSelected && readyItems.length > 1
+        ? `Download All (${selectedReady.length})`
+        : `Download Selected (${selectedReady.length})`;
+      dlAllBtn.disabled = selectedReady.length === 0 || appState.isBatchDownloading;
 
       document.getElementById("exportCsvBtn").disabled = readyItems.length === 0;
+    }
+
+    function toggleSelectAllReady(forceValue) {
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      if (!readyItems.length) return;
+      const allCurrentlySelected = readyItems.every(it => it.selected);
+      const nextVal = typeof forceValue === "boolean" ? forceValue : !allCurrentlySelected;
+      for (const it of readyItems) it.selected = nextVal;
+      renderQueue();
+      updateActionButtons();
+    }
+
+    async function exportSingleImageWithProgress(item) {
+      if (!item || appState.isBatchDownloading) return;
+
+      const wrap = document.getElementById("exportProgressWrap");
+      const txt = document.getElementById("exportProgressText");
+      const pct = document.getElementById("exportProgressPct");
+      const bar = document.getElementById("exportProgressBar");
+
+      appState.isBatchDownloading = true;
+      updateActionButtons();
+      wrap.classList.remove("hidden");
+
+      try {
+        await exportSingleItem(item, (p, msg) => {
+          pct.textContent = `${p}%`;
+          bar.style.width = `${p}%`;
+          txt.textContent = msg;
+        });
+      } catch (err) {
+        txt.textContent = `Export failed: ${err.message}`;
+      } finally {
+        appState.isBatchDownloading = false;
+        renderAll();
+        setTimeout(() => wrap.classList.add("hidden"), 2000);
+      }
     }
 
     /********************************************************************
@@ -1751,13 +2172,17 @@ ${bagItems}
             height: h,
             mp: (w * h) / 1e6,
             status: "queued",
+            scanPct: 0,
+            scanStage: "",
             title: "",
             keywords: [],
             categoryId: 8,
             categoryName: "Graphic Resources",
             modelUsed: "",
             guidance: null,
+            acceptance: null,
             errorMsg: "",
+            selected: false,
             exported: false
           });
 
@@ -1807,8 +2232,41 @@ ${bagItems}
       if (e.dataTransfer?.files?.length) handleIncomingFiles(e.dataTransfer.files);
     });
 
-    // Queue item click / remove delegation
+    document.getElementById("selectAllReadyCheckbox").addEventListener("change", e => {
+      toggleSelectAllReady(e.target.checked);
+    });
+    document.getElementById("topSelectAllBtn").addEventListener("click", () => {
+      toggleSelectAllReady();
+    });
+
+    // Queue item click / checkbox / single-download / remove delegation
     document.getElementById("queueList").addEventListener("click", e => {
+      const checkBox = e.target.closest("[data-check-id]");
+      if (checkBox) {
+        e.stopPropagation();
+        const itemId = checkBox.getAttribute("data-check-id");
+        const found = appState.items.find(it => it.id === itemId);
+        if (found) {
+          found.selected = checkBox.checked;
+          renderQueue();
+          updateActionButtons();
+        }
+        return;
+      }
+
+      const dlBtn = e.target.closest("[data-download-id]");
+      if (dlBtn) {
+        e.stopPropagation();
+        const itemId = dlBtn.getAttribute("data-download-id");
+        const found = appState.items.find(it => it.id === itemId);
+        if (found && !appState.isBatchDownloading) {
+          appState.activeId = found.id;
+          renderAll();
+          exportSingleImageWithProgress(found);
+        }
+        return;
+      }
+
       const remBtn = e.target.closest("[data-remove-id]");
       if (remBtn) {
         e.stopPropagation();
@@ -1929,36 +2387,13 @@ ${bagItems}
     // Single Download Handler
     document.getElementById("downloadCurrentBtn").addEventListener("click", async () => {
       const item = getActiveItem();
-      if (!item || appState.isBatchDownloading) return;
-
-      const wrap = document.getElementById("exportProgressWrap");
-      const txt = document.getElementById("exportProgressText");
-      const pct = document.getElementById("exportProgressPct");
-      const bar = document.getElementById("exportProgressBar");
-
-      appState.isBatchDownloading = true;
-      updateActionButtons();
-      wrap.classList.remove("hidden");
-
-      try {
-        await exportSingleItem(item, (p, msg) => {
-          pct.textContent = `${p}%`;
-          bar.style.width = `${p}%`;
-          txt.textContent = msg;
-        });
-      } catch (err) {
-        txt.textContent = `Export failed: ${err.message}`;
-      } finally {
-        appState.isBatchDownloading = false;
-        updateActionButtons();
-        setTimeout(() => wrap.classList.add("hidden"), 2000);
-      }
+      await exportSingleImageWithProgress(item);
     });
 
-    // Batch Download All Ready Handler
+    // Batch Download Selected Handler (never re-downloads already saved unchecked items)
     document.getElementById("downloadAllBtn").addEventListener("click", async () => {
-      const readyItems = appState.items.filter(it => it.status === "ready");
-      if (!readyItems.length || appState.isBatchDownloading) return;
+      const selectedItems = appState.items.filter(it => it.status === "ready" && it.selected);
+      if (!selectedItems.length || appState.isBatchDownloading) return;
 
       const wrap = document.getElementById("exportProgressWrap");
       const txt = document.getElementById("exportProgressText");
@@ -1970,23 +2405,23 @@ ${bagItems}
       wrap.classList.remove("hidden");
 
       try {
-        for (let i = 0; i < readyItems.length; i++) {
-          const it = readyItems[i];
-          const basePct = Math.round((i / readyItems.length) * 100);
+        for (let i = 0; i < selectedItems.length; i++) {
+          const it = selectedItems[i];
+          const basePct = Math.round((i / selectedItems.length) * 100);
           pct.textContent = `${basePct}%`;
           bar.style.width = `${basePct}%`;
-          txt.textContent = `Exporting ${i + 1}/${readyItems.length}: ${it.categoryName}...`;
+          txt.textContent = `Exporting ${i + 1}/${selectedItems.length}: ${it.categoryName}...`;
           await exportSingleItem(it);
           await new Promise(r => setTimeout(r, 320));
         }
         pct.textContent = "100%";
         bar.style.width = "100%";
-        txt.textContent = `Exported all ${readyItems.length} embedded JPEGs!`;
+        txt.textContent = `Downloaded ${selectedItems.length} selected ${selectedItems.length === 1 ? "image" : "images"}!`;
       } catch (err) {
         txt.textContent = `Batch export error: ${err.message}`;
       } finally {
         appState.isBatchDownloading = false;
-        updateActionButtons();
+        renderAll();
         setTimeout(() => wrap.classList.add("hidden"), 2500);
       }
     });

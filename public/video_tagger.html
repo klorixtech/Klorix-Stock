@@ -45,67 +45,66 @@
   <title>Stock Video Tagger Pro — AI Frame Scanner, Mute &amp; Adobe Stock MP4 Optimizer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
   <style>
     :root { color-scheme: dark; }
     body {
-      background: #060911;
-      color: #e2e8f0;
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: #0b0c0f;
+      color: #e4e4e7;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
     .font-mono, .tabular-nums {
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
       font-variant-numeric: tabular-nums;
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #070b14; }
-    ::-webkit-scrollbar-thumb { background: #263248; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #384a69; }
+    ::-webkit-scrollbar-track { background: #0d0f13; }
+    ::-webkit-scrollbar-thumb { background: #272b35; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4150; }
     .studio-panel {
-      background: rgba(13, 19, 34, 0.86);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: #121418;
+      border: 1px solid #22262f;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
     }
-    @keyframes scanSweep {
-      0% { transform: translateY(-100%); opacity: 0.2; }
-      50% { opacity: 0.95; }
-      100% { transform: translateY(420%); opacity: 0.2; }
-    }
-    .scan-beam {
-      animation: scanSweep 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .scan-beam { animation: none; }
+    .studio-well {
+      background: #090a0d;
+      border: 1px solid #242832;
     }
     .dropzone-active {
-      border-color: #38bdf8 !important;
-      background: rgba(14, 165, 233, 0.1) !important;
+      border-color: #3b82f6 !important;
+      background: rgba(59, 130, 246, 0.08) !important;
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- COMPACT WORKSPACE ACTION BAR (Zero Duplicate Brand Logo) -->
-  <div class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#070b15]/95 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300">
-      <span class="font-semibold text-white">Stock Video Tagger Pro</span>
-      <span aria-hidden="true" class="text-slate-600">·</span>
-      <span id="topQueueSummary" class="font-mono text-slate-400">0 videos loaded</span>
-      <span aria-hidden="true" class="text-slate-600">·</span>
-      <span id="webcodecsStatusText" class="font-mono text-emerald-400">WebCodecs H.264 Ready</span>
-      <span aria-hidden="true" class="text-slate-600">·</span>
-      <span class="text-slate-400">Active Key: <strong id="activeKeyBadge" class="font-mono text-amber-300">None</strong></span>
+  <!-- WORKSPACE TOOLBAR -->
+  <div class="sticky top-0 z-30 border-b border-[#22262f] bg-[#0e1014]/95 backdrop-blur-sm px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-400">
+      <span class="font-semibold tracking-tight text-zinc-100">Video Tagger Studio</span>
+      <span aria-hidden="true" class="text-zinc-700">|</span>
+      <span id="topQueueSummary" class="font-mono text-zinc-400">0 videos loaded</span>
+      <span aria-hidden="true" class="text-zinc-700">|</span>
+      <span id="webcodecsStatusText" class="font-mono text-emerald-400">H.264 Hardware Ready</span>
+      <span aria-hidden="true" class="text-zinc-700">|</span>
+      <span class="text-zinc-500">Key: <strong id="activeKeyBadge" class="font-mono text-zinc-200">None</strong></span>
     </div>
 
     <div class="flex items-center gap-2">
       <button id="exportCsvBtn" type="button" disabled
-        class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
-        Export Adobe CSV
+        class="px-3 py-1.5 rounded-md border border-[#2c313c] bg-[#161920] hover:bg-[#1e222b] disabled:opacity-40 text-zinc-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Export CSV
+      </button>
+      <button id="topSelectAllBtn" type="button" disabled
+        class="px-3 py-1.5 rounded-md border border-[#2c313c] bg-[#161920] hover:bg-[#1e222b] disabled:opacity-40 text-zinc-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Select All
       </button>
       <button id="downloadAllBtn" type="button" disabled
-        class="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-bold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
-        Process &amp; Download All (0)
+        class="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        Download Selected (0)
       </button>
     </div>
   </div>
@@ -116,25 +115,25 @@
     <!-- LEFT SIDEBAR (COL 1-3): SHARED API KEYS + VIDEO UPLOAD QUEUE -->
     <aside class="lg:col-span-3 flex flex-col gap-4 min-w-0">
 
-      <!-- 1. SHARED GEMINI API KEYS -->
-      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+      <!-- API CONFIGURATION -->
+      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-xs font-bold text-sky-400">1. Gemini Vision API Keys</h2>
-          <span id="keyCountBadge" class="text-[11px] font-mono text-slate-400">0 keys</span>
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">API Configuration</h2>
+          <span id="keyCountBadge" class="text-[11px] font-mono text-zinc-500">0 keys</span>
         </div>
 
-        <textarea id="apiKeysInput" rows="2" placeholder="Paste Google AI Studio API keys (one per line)"
-          class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs font-mono text-emerald-300 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-y"></textarea>
+        <textarea id="apiKeysInput" rows="2" placeholder="Paste Gemini API keys (one per line)"
+          class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs font-mono text-emerald-300 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 resize-y"></textarea>
 
         <div>
-          <label for="geminiModelSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
-            Vision Model (Multi-Frame Free API)
+          <label for="geminiModelSelect" class="block text-[11px] font-medium text-zinc-400 mb-1">
+            Vision Engine
           </label>
           <select id="geminiModelSelect"
-            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs font-mono text-sky-300 focus:outline-none focus:border-sky-400">
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500">
             <option value="AUTO_36_35">Smart Auto (3.6 → 3.5-lite → latest → 2.5)</option>
             <option value="gemini-3.6-flash">gemini-3.6-flash</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast Free Vision)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast Free)</option>
             <option value="gemini-flash-latest">gemini-flash-latest</option>
             <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
             <option value="gemini-2.5-flash">gemini-2.5-flash</option>
@@ -142,216 +141,238 @@
             <option value="CUSTOM">Custom Model...</option>
           </select>
           <input id="customModelInput" type="text" placeholder="e.g. gemini-3.5-flash-lite"
-            class="hidden w-full mt-2 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-400" />
+            class="hidden w-full mt-2 rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-blue-500" />
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <button id="saveKeysBtn" type="button"
-            class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+            class="py-1.5 px-3 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
             Save Keys
           </button>
           <button id="testKeysBtn" type="button"
-            class="py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+            class="py-1.5 px-3 rounded-md bg-[#191c24] hover:bg-[#222631] border border-[#2b303c] text-zinc-200 font-medium text-xs transition-colors whitespace-nowrap cursor-pointer">
             Ping Test
           </button>
         </div>
 
         <div id="keyTestResultBox"
-          class="hidden rounded-lg bg-slate-950/90 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-300 max-h-28 overflow-y-auto leading-relaxed"></div>
+          class="hidden rounded-md bg-[#090a0d] border border-[#22262f] p-2.5 text-[11px] font-mono text-zinc-300 max-h-28 overflow-y-auto leading-relaxed"></div>
       </section>
 
-      <!-- 2. VIDEO UPLOAD & QUEUE -->
-      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3 flex-1 min-h-[340px]">
+      <!-- MEDIA QUEUE -->
+      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3 flex-1 min-h-[340px]">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-xs font-bold text-white">2. Upload Videos (Single or Batch)</h2>
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Media Queue</h2>
           <button id="clearQueueBtn" type="button" disabled
-            class="text-[11px] text-slate-400 hover:text-rose-300 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            class="text-[11px] text-zinc-500 hover:text-rose-400 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
             Clear All
           </button>
         </div>
 
         <label id="dropZone" for="videoFileInput"
-          class="rounded-xl border border-dashed border-slate-600 hover:border-sky-400/80 bg-slate-950/60 p-4 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1.5">
-          <svg class="w-6 h-6 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          class="rounded-md border border-dashed border-[#303644] hover:border-blue-500/80 bg-[#090a0d] p-3.5 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1">
+          <svg class="w-5 h-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
           </svg>
-          <span class="text-xs font-semibold text-slate-100">Drop videos here or click to browse</span>
-          <span class="text-[11px] text-slate-400">MP4, MOV, WEBM · Veo, Sora, Kling, Runway or camera</span>
+          <span class="text-xs font-medium text-zinc-200">Import Videos</span>
+          <span class="text-[11px] text-zinc-500">Drop MP4, MOV, WEBM or click to browse</span>
           <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm" multiple class="hidden" />
         </label>
 
-        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+        <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
           <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="autoScanToggle" type="checkbox" checked class="accent-sky-500 rounded w-3.5 h-3.5" />
-            <span>Auto-scan frames</span>
+            <input id="autoScanToggle" type="checkbox" checked class="accent-blue-500 rounded w-3.5 h-3.5" />
+            <span>Auto-analyze on import</span>
           </label>
           <button id="scanAllPendingBtn" type="button" disabled
-            class="px-2.5 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-semibold disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            class="px-2.5 py-1 rounded-md bg-[#191c24] hover:bg-[#222631] border border-[#2c313c] text-zinc-200 font-medium disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
             Scan Pending
           </button>
         </div>
 
-        <div id="queueList" class="flex-1 overflow-y-auto space-y-2 max-h-[380px] pr-0.5">
-          <div class="py-8 px-3 text-center text-xs text-slate-500 border border-slate-800/80 rounded-lg">
-            কোনো ভিডিও আপলোড করা হয়নি। উপরে ভিডিও ড্রপ করলে অটোমেটিক ফ্রেম স্ক্যান শুরু হবে।
+        <!-- Selective Download Bar -->
+        <div id="queueSelectionBar"
+          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#090a0d] border border-[#22262f] text-[11px]">
+          <label class="inline-flex items-center gap-2 text-zinc-300 font-medium cursor-pointer select-none">
+            <input id="selectAllReadyCheckbox" type="checkbox" disabled class="accent-emerald-500 w-3.5 h-3.5 rounded" />
+            <span>Select All</span>
+          </label>
+          <span id="selectedCountHint" class="font-mono text-[10px] text-zinc-500 tabular-nums">0 selected</span>
+        </div>
+
+        <div id="queueList" class="flex-1 overflow-y-auto space-y-1.5 max-h-[380px] pr-0.5">
+          <div class="py-8 px-3 text-center text-xs text-zinc-500 border border-[#22262f] bg-[#090a0d] rounded-md">
+            কোনো ভিডিও আপলোড করা হয়নি। উপরে ভিডিও ড্রপ করলে অটোমেটিক স্ক্যান শুরু হবে।
           </div>
         </div>
       </section>
     </aside>
 
-    <!-- CENTER STAGE (COL 4-8): VIDEO PLAYER, 4-FRAME STRIP & ADOBE STOCK ENCODER -->
+    <!-- CENTER STAGE (COL 4-8): MONITOR & ENCODER -->
     <section class="lg:col-span-5 flex flex-col gap-4 min-w-0">
 
-      <!-- VIDEO PREVIEW & FILMSTRIP -->
-      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3">
+      <!-- VIDEO MONITOR & FILMSTRIP -->
+      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="min-w-0">
-            <h2 id="activeFileNameLabel" class="text-sm font-bold text-white truncate">No video selected</h2>
-            <p id="activeSpecLine" class="text-[11px] font-mono text-slate-400 mt-0.5">
-              Upload a video to inspect resolution, duration, bitrate &amp; Adobe Stock readiness
+            <h2 id="activeFileNameLabel" class="text-sm font-semibold text-zinc-100 truncate">No clip selected</h2>
+            <p id="activeSpecLine" class="text-[11px] font-mono text-zinc-500 mt-0.5">
+              Import a video clip to inspect specs, acceptance score &amp; export settings
             </p>
           </div>
-          <span id="activeStatusText" class="text-xs font-mono font-semibold text-slate-400 shrink-0">Idle</span>
+          <span id="activeStatusText" class="text-xs font-mono font-semibold text-zinc-500 shrink-0">Idle</span>
         </div>
 
         <!-- Video Viewport -->
         <div id="previewFrame"
-          class="relative w-full aspect-video rounded-xl overflow-hidden border border-slate-800 bg-[#04070e] flex items-center justify-center">
+          class="relative w-full aspect-video rounded-md overflow-hidden border border-[#22262f] bg-[#060709] flex items-center justify-center">
           <div id="emptyStageState" class="text-center px-6 max-w-sm space-y-2">
-            <p class="text-sm font-semibold text-slate-200">AI Multi-Frame Stock Video Processor</p>
-            <p class="text-xs text-slate-400 leading-relaxed">
-              যেকোনো ভিডিও আপলোড করুন—টুলটি ৪টি কী-ফ্রেম স্ক্যান করে টাইটেল, কিওয়ার্ড, ক্যাটাগরি, Adobe Stock টিক-চিহ্ন গাইড বসিয়ে দেবে এবং সাউন্ড মিউট করে ৩৫–৬০ Mbps MP4 রেন্ডার করবে।
+            <p class="text-sm font-semibold text-zinc-200">Stock Video Inspector &amp; Encoder</p>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              যেকোনো ভিডিও আপলোড করুন—টুলটি ৪টি কী-ফ্রেম বিশ্লেষণ করে এক্সেপ্ট সম্ভাবনা, টাইটেল, কিওয়ার্ড, ক্যাটাগরি ও Adobe Stock গাইড তৈরি করবে এবং সাউন্ড মিউট করে ৩৫–৬০ Mbps MP4 রেন্ডার করবে।
             </p>
             <button id="emptyUploadTrigger" type="button"
-              class="mt-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer">
-              Select Video(s)
+              class="mt-2 px-4 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition-colors cursor-pointer">
+              Import Video(s)
             </button>
           </div>
 
           <video id="previewVideo" controls playsinline muted
             class="hidden w-full h-full object-contain bg-black"></video>
 
-          <!-- Live Vision Scanning Overlay -->
+          <!-- Clean Matte Studio Scanning Progress Overlay -->
           <div id="scanningOverlay"
-            class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center pointer-events-none">
-            <div class="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-sky-400/25 via-sky-400/10 to-transparent border-b border-sky-400/70 scan-beam"></div>
-            <div class="relative z-10 px-4 py-3 rounded-xl bg-slate-950/90 border border-sky-500/40 max-w-xs space-y-1">
-              <div class="text-xs font-bold text-sky-300">Scanning Video Keyframes...</div>
-              <div id="scanStepHint" class="text-[11px] font-mono text-slate-300">
-                Extracting 4 frames &amp; analyzing Adobe Stock rules
+            class="hidden absolute inset-0 bg-[#08090c]/85 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center pointer-events-none">
+            <div class="relative z-10 w-full max-w-sm px-4 py-3.5 rounded-lg bg-[#121418] border border-[#2c313c] shadow-2xl space-y-2.5 text-left">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Analyzing Clip</div>
+                  <div id="scanStageLabel" class="text-xs font-medium text-zinc-100 mt-0.5 truncate">
+                    Preparing 4 keyframes...
+                  </div>
+                </div>
+                <div id="scanProgressPct" class="text-2xl font-mono font-bold tabular-nums text-blue-400 shrink-0">
+                  0%
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-[#22262f] overflow-hidden">
+                <div id="scanProgressBar" class="h-full rounded-full bg-blue-500 transition-all duration-200" style="width: 0%"></div>
+              </div>
+              <div id="scanStepHint" class="text-[10px] font-mono text-zinc-500 truncate">
+                Extracting keyframes &amp; checking Adobe Stock standards
               </div>
             </div>
           </div>
         </div>
 
         <!-- Extracted 4-Frame Strip -->
-        <div id="frameStripWrap" class="hidden space-y-1">
-          <div class="flex items-center justify-between text-[11px] text-slate-400">
-            <span>AI Analyzed Keyframes (4 samples across clip)</span>
-            <span id="audioDetectLine" class="font-mono text-amber-300">Audio: Will be muted on export</span>
+        <div id="frameStripWrap" class="hidden space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] text-zinc-400">
+            <span>Analyzed Keyframes (4 samples)</span>
+            <span id="audioDetectLine" class="font-mono text-zinc-400">Audio: Muted on export</span>
           </div>
           <div id="frameStrip" class="grid grid-cols-4 gap-2"></div>
         </div>
 
         <!-- Technical Acceptance Advisory (Duration / Resolution / Bitrate) -->
         <div id="techAdvisoryBox"
-          class="hidden rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-[11px] text-amber-200 leading-relaxed space-y-1">
+          class="hidden rounded-md bg-amber-500/8 border border-amber-500/25 px-3 py-2 text-[11px] text-amber-200 leading-relaxed space-y-1">
         </div>
 
         <!-- Error Box -->
         <div id="scanErrorBox"
-          class="hidden rounded-lg bg-rose-500/10 border border-rose-500/35 px-3 py-2 text-xs text-rose-200 leading-relaxed">
+          class="hidden rounded-md bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-200 leading-relaxed">
         </div>
       </div>
 
-      <!-- 3. ADOBE STOCK VIDEO EXPORT SETTINGS -->
-      <div class="studio-panel rounded-xl p-4 flex flex-col gap-3.5">
+      <!-- EXPORT ENCODER -->
+      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-xs font-bold text-white">3. Adobe Stock Video Optimizer &amp; XMP Export</h3>
-          <span id="targetExportBadge" class="text-[11px] font-mono text-emerald-300">
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Export Encoder &amp; XMP</h3>
+          <span id="targetExportBadge" class="text-[11px] font-mono text-emerald-400">
             1080p · 35 Mbps · Muted · XMP
           </span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
-            <label for="exportPresetSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
-              Resolution Preset
+            <label for="exportPresetSelect" class="block text-[11px] font-medium text-zinc-400 mb-1">
+              Resolution
             </label>
             <select id="exportPresetSelect"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
-              <option value="AUTO_STOCK">Auto Adobe Stock (1080p / 4K)</option>
+              class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+              <option value="AUTO_STOCK">Auto Stock (1080p / 4K)</option>
               <option value="HD_1080">Full HD 1920×1080 (16:9)</option>
               <option value="UHD_4K">4K UHD 3840×2160 (16:9)</option>
               <option value="VERT_1080">Vertical 1080×1920 (9:16)</option>
-              <option value="ORIGINAL">Keep Source Dimensions</option>
+              <option value="ORIGINAL">Source Dimensions</option>
             </select>
           </div>
 
           <div>
-            <label for="exportBitrateSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
-              Target Bitrate (Mbps)
+            <label for="exportBitrateSelect" class="block text-[11px] font-medium text-zinc-400 mb-1">
+              Target Bitrate
             </label>
             <select id="exportBitrateSelect"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs font-mono text-emerald-300 focus:outline-none focus:border-sky-400">
+              class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500">
               <option value="AUTO">Auto (35M HD / 60M 4K)</option>
               <option value="25">25 Mbps (Standard HD)</option>
-              <option value="35">35 Mbps (HD Pro Accept)</option>
+              <option value="35">35 Mbps (HD Pro)</option>
               <option value="45">45 Mbps (High Detail HD)</option>
               <option value="60">60 Mbps (4K UHD Pro)</option>
             </select>
           </div>
 
           <div>
-            <label for="exportFpsSelect" class="block text-[11px] font-medium text-slate-400 mb-1">
-              Frame Rate (FPS)
+            <label for="exportFpsSelect" class="block text-[11px] font-medium text-zinc-400 mb-1">
+              Frame Rate
             </label>
             <select id="exportFpsSelect"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400">
-              <option value="30" selected>30 FPS (Adobe Standard)</option>
-              <option value="24">24 FPS (Cinematic)</option>
-              <option value="60">60 FPS (Smooth Motion)</option>
+              class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500">
+              <option value="30" selected>30 FPS (Standard)</option>
+              <option value="24">24 FPS (Cinema)</option>
+              <option value="60">60 FPS (High Motion)</option>
             </select>
           </div>
         </div>
 
         <!-- Audio Mute, Duration Compliance & Scan Hint -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5 text-[11px] text-slate-200">
-          <label class="flex items-center gap-2 rounded-lg bg-slate-950/75 border border-slate-800 px-3 py-2 cursor-pointer select-none">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5 text-[11px] text-zinc-300">
+          <label class="flex items-center gap-2 rounded-md bg-[#090a0d] border border-[#22262f] px-3 py-2 cursor-pointer select-none">
             <input id="muteAudioToggle" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5" />
-            <span><strong>Mute Audio</strong> (Recommended · Strip Sound)</span>
+            <span><strong class="text-zinc-100">Mute Audio</strong> · Strip sound track</span>
           </label>
-          <label class="flex items-center gap-2 rounded-lg bg-slate-950/75 border border-slate-800 px-3 py-2 cursor-pointer select-none">
-            <input id="enforceDurationToggle" type="checkbox" checked class="accent-sky-500 w-3.5 h-3.5" />
-            <span><strong>Auto 5–59s Rule</strong> (Loop &lt;5s / Trim &gt;59s)</span>
+          <label class="flex items-center gap-2 rounded-md bg-[#090a0d] border border-[#22262f] px-3 py-2 cursor-pointer select-none">
+            <input id="enforceDurationToggle" type="checkbox" checked class="accent-blue-500 w-3.5 h-3.5" />
+            <span><strong class="text-zinc-100">Auto 5–59s</strong> · Fit stock duration</span>
           </label>
         </div>
 
         <div>
-          <label for="scanHintInput" class="block text-[11px] font-medium text-slate-400 mb-1">
-            Optional Scan Context (for Re-scan)
+          <label for="scanHintInput" class="block text-[11px] font-medium text-zinc-400 mb-1">
+            Optional Context Note (for Re-scan)
           </label>
-          <input id="scanHintInput" type="text" placeholder="e.g. seamless abstract loop, slow motion nature, AI generated..."
-            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-2.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400" />
+          <input id="scanHintInput" type="text" placeholder="e.g. seamless abstract loop, slow motion nature..."
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500" />
         </div>
 
         <!-- Primary Action Buttons -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
           <button id="rescanCurrentBtn" type="button" disabled
-            class="py-2.5 px-4 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-sky-300 font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
-            Re-Scan Video Frames
+            class="py-2 px-4 rounded-md border border-[#2c313c] bg-[#191c24] hover:bg-[#222631] disabled:opacity-40 text-zinc-200 font-medium text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Re-Analyze Clip
           </button>
           <button id="downloadCurrentBtn" type="button" disabled
-            class="py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
-            Render Muted MP4 + XMP
+            class="py-2 px-4 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+            Download This MP4 + XMP
           </button>
         </div>
 
         <!-- Fast XMP-Only Secondary Option -->
-        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>Re-encode strips audio &amp; upgrades bitrate for higher Adobe Stock acceptance.</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+          <span>Downloads only the active clip with stripped audio &amp; XMP metadata.</span>
           <button id="fastPatchMp4Btn" type="button" disabled
-            class="text-sky-400 hover:text-sky-300 disabled:opacity-35 font-medium underline underline-offset-2 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap">
+            class="text-zinc-300 hover:text-white disabled:opacity-35 font-medium underline underline-offset-2 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap">
             Fast XMP-Only (No Re-encode)
           </button>
         </div>
@@ -359,73 +380,90 @@
         <!-- Export Progress Bar -->
         <div id="exportProgressWrap" class="hidden space-y-1.5 pt-1">
           <div class="flex items-center justify-between text-[11px] font-mono gap-2">
-            <span id="exportProgressText" class="text-sky-300 truncate">Encoding...</span>
-            <span id="exportProgressPct" class="text-slate-300 shrink-0">0%</span>
+            <span id="exportProgressText" class="text-zinc-200 truncate">Encoding...</span>
+            <span id="exportProgressPct" class="text-zinc-300 shrink-0 tabular-nums">0%</span>
           </div>
-          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-            <div id="exportProgressBar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          <div class="w-full h-1.5 rounded-full bg-[#22262f] overflow-hidden">
+            <div id="exportProgressBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
           </div>
-          <div id="exportSubMeta" class="text-[10px] font-mono text-slate-400"></div>
+          <div id="exportSubMeta" class="text-[10px] font-mono text-zinc-500"></div>
         </div>
       </div>
 
       <!-- BUILT-IN MP4 XMP VERIFIER -->
-      <div class="studio-panel rounded-xl p-4 flex flex-col gap-2.5">
+      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-xs font-bold text-slate-200">Binary MP4 XMP + UDTA Verifier</h3>
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">MP4 XMP / UDTA Verifier</h3>
           <label for="verifyMp4Input"
-            class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 cursor-pointer whitespace-nowrap">
-            Inspect Any Saved MP4
+            class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer whitespace-nowrap">
+            Inspect Saved MP4
             <input id="verifyMp4Input" type="file" accept="video/mp4,.mp4" class="hidden" />
           </label>
         </div>
         <div id="verifyReportBox"
-          class="rounded-lg bg-slate-950/90 border border-slate-800/90 p-2.5 text-[11px] font-mono text-slate-400 leading-relaxed">
+          class="rounded-md bg-[#090a0d] border border-[#22262f] p-2.5 text-[11px] font-mono text-zinc-500 leading-relaxed">
           Render করার পর এখানে স্বয়ংক্রিয়ভাবে MP4 XMP UUID, Bitrate ও Category ভেরিফিকেশন রিপোর্ট দেখাবে।
         </div>
       </div>
     </section>
 
-    <!-- RIGHT INSPECTOR (COL 9-12): ADOBE STOCK SUBMISSION CHECKLIST + SEO METADATA -->
+    <!-- RIGHT INSPECTOR (COL 9-12): ACCEPTANCE SCORE + SUBMISSION COMPLIANCE + METADATA -->
     <aside class="lg:col-span-4 flex flex-col gap-4 min-w-0">
 
-      <!-- ADOBE STOCK SUBMISSION CHECKBOX GUIDE (Matches Contributor Portal Screenshot) -->
-      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-2.5">
+      <!-- ADOBE STOCK ACCEPTANCE PROBABILITY SYSTEM -->
+      <section id="acceptanceScoreCard" class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
           <div>
-            <h2 class="text-xs font-bold text-sky-400">Adobe Stock Upload Checklist Guide</h2>
-            <p class="text-[11px] text-slate-400 mt-0.5">আপলোডের সময় কোন বক্সে টিক দেবেন ও কোনটা Yes/No দেবেন</p>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Acceptance Probability</h2>
+            <p class="text-[11px] text-zinc-500 mt-0.5">Adobe Stock-এ এক্সেপ্ট হওয়ার সম্ভাব্য হার</p>
           </div>
-          <span id="guideSourceTag" class="text-[10px] font-mono text-slate-400 shrink-0">Waiting</span>
+          <span id="acceptanceBadgeText" class="text-[11px] font-mono font-semibold tabular-nums text-zinc-500 shrink-0">Waiting</span>
         </div>
 
-        <div id="adobeChecklistBody" class="space-y-2.5 text-xs">
-          <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 p-3 text-[11px] text-slate-400">
-            ভিডিও স্ক্যান হলে এখানে Adobe Stock-এর <strong>"Created using generative AI tools"</strong>, <strong>"People and Property are fictional"</strong> এবং <strong>"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখানো হবে।
+        <div id="acceptanceBody" class="space-y-2.5 text-xs">
+          <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-3 text-[11px] text-zinc-500">
+            ভিডিও স্ক্যান শেষ হলে এখানে ভিজ্যুয়াল কোয়ালিটি, কমার্শিয়াল ভ্যালু, কপিরাইট সেফটি ও টেকনিক্যাল স্পেক বিশ্লেষণ করে এক্সেপ্ট হওয়ার সম্ভাব্য শতাংশ (%) দেখানো হবে।
           </div>
         </div>
       </section>
 
-      <!-- ADOBE STOCK SEO METADATA EDITOR -->
-      <section class="studio-panel rounded-xl p-4 flex flex-col gap-3.5 flex-1">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-800/90 pb-2.5">
+      <!-- SUBMISSION COMPLIANCE CHECKLIST -->
+      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
           <div>
-            <h2 class="text-xs font-bold text-white">Adobe Stock SEO Metadata</h2>
-            <p class="text-[11px] text-slate-400 mt-0.5">Embedded in MP4 XMP UUID &amp; iTunes UDTA</p>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Submission Checklist</h2>
+            <p class="text-[11px] text-zinc-500 mt-0.5">আপলোডের সময় কোন বক্সে টিক দেবেন ও কোনটা Yes/No দেবেন</p>
           </div>
-          <span id="usedModelMeta" class="text-[11px] font-mono text-slate-500 truncate max-w-[140px]">—</span>
+          <span id="guideSourceTag" class="text-[10px] font-mono text-zinc-500 shrink-0">Waiting</span>
+        </div>
+
+        <div id="adobeChecklistBody" class="space-y-2.5 text-xs">
+          <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-3 text-[11px] text-zinc-500">
+            ভিডিও স্ক্যান হলে এখানে Adobe Stock-এর <strong class="text-zinc-300">"Created using generative AI tools"</strong>, <strong class="text-zinc-300">"People and Property are fictional"</strong> এবং <strong class="text-zinc-300">"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখানো হবে।
+          </div>
+        </div>
+      </section>
+
+      <!-- METADATA INSPECTOR -->
+      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3.5 flex-1">
+        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
+          <div>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">XMP / UDTA Metadata</h2>
+            <p class="text-[11px] text-zinc-500 mt-0.5">Embedded directly inside exported MP4 container</p>
+          </div>
+          <span id="usedModelMeta" class="text-[11px] font-mono text-zinc-500 truncate max-w-[140px]">—</span>
         </div>
 
         <!-- Category Select (Official 1-21) -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <label for="categorySelect" class="text-xs font-semibold text-slate-200">
+            <label for="categorySelect" class="text-xs font-medium text-zinc-300">
               Adobe Stock Category (1–21)
             </label>
-            <span id="catIdDisplay" class="text-[11px] font-mono text-sky-400">ID #8</span>
+            <span id="catIdDisplay" class="text-[11px] font-mono text-zinc-400">ID #8</span>
           </div>
           <select id="categorySelect"
-            class="w-full rounded-lg bg-slate-950 border border-slate-700/90 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
             <option value="1|Animals">1 — Animals</option>
             <option value="2|Buildings and Architecture">2 — Buildings and Architecture</option>
             <option value="3|Business">3 — Business</option>
@@ -449,9 +487,9 @@
             <option value="21|Travel">21 — Travel</option>
           </select>
 
-          <div class="rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-2 text-[11px]">
-            <div class="text-slate-400 mb-0.5">Download File Name (Category Printed)</div>
-            <div id="downloadNamePreview" class="font-mono text-emerald-300 break-all">
+          <div class="rounded-md bg-[#090a0d] border border-[#22262f] px-2.5 py-2 text-[11px]">
+            <div class="text-zinc-500 mb-0.5">Output File Name (Category Prefix)</div>
+            <div id="downloadNamePreview" class="font-mono text-emerald-400 break-all">
               Graphic Resources - Untitled.mp4
             </div>
           </div>
@@ -460,56 +498,56 @@
         <!-- Commercial Title -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <label for="seoTitleInput" class="text-xs font-semibold text-slate-200">
-              Commercial Title (XMP + UDTA)
+            <label for="seoTitleInput" class="text-xs font-medium text-zinc-300">
+              Title
             </label>
             <div class="flex items-center gap-2">
-              <span id="titleCharBadge" class="text-[11px] font-mono text-slate-400">0 / 70 chars</span>
+              <span id="titleCharBadge" class="text-[11px] font-mono text-zinc-500">0 / 70 chars</span>
               <button id="copyTitleBtn" type="button"
-                class="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+                class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer">
                 Copy
               </button>
             </div>
           </div>
-          <textarea id="seoTitleInput" rows="2" placeholder="Upload a video to auto-generate a clean Adobe Stock title..."
-            class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-none"></textarea>
+          <textarea id="seoTitleInput" rows="2" placeholder="Import a video clip to generate a commercial title..."
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 resize-none"></textarea>
         </div>
 
         <!-- Keywords -->
         <div class="space-y-1.5 flex-1 flex flex-col">
           <div class="flex items-center justify-between gap-2">
-            <label for="seoKeywordsInput" class="text-xs font-semibold text-slate-200">
-              Keywords (Top 10 Most Important First)
+            <label for="seoKeywordsInput" class="text-xs font-medium text-zinc-300">
+              Keywords (Priority Ordered)
             </label>
             <div class="flex items-center gap-2">
-              <span id="kwCountBadge" class="text-[11px] font-mono text-slate-400">0 / 48 words</span>
+              <span id="kwCountBadge" class="text-[11px] font-mono text-zinc-500">0 / 48 words</span>
               <button id="copyKeywordsBtn" type="button"
-                class="text-[11px] font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+                class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer">
                 Copy
               </button>
             </div>
           </div>
           <textarea id="seoKeywordsInput" rows="5" placeholder="keyword1, keyword2, keyword3..."
-            class="w-full rounded-lg bg-slate-950/90 border border-slate-700/90 p-2.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 leading-relaxed resize-y"></textarea>
+            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 leading-relaxed resize-y"></textarea>
 
           <div class="pt-1">
-            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
-              <span>Quick Keyword Review (click × to remove)</span>
+            <div class="flex items-center justify-between text-[11px] text-zinc-500 mb-1.5">
+              <span>Tag Review (click × to remove)</span>
               <button id="dedupeKeywordsBtn" type="button"
-                class="text-sky-400 hover:text-sky-300 font-medium cursor-pointer">
+                class="text-blue-400 hover:text-blue-300 font-medium cursor-pointer">
                 Clean &amp; Dedupe
               </button>
             </div>
             <div id="keywordReviewList"
-              class="max-h-32 overflow-y-auto rounded-lg bg-slate-950/75 border border-slate-800/90 p-2 flex flex-wrap gap-1.5 text-[11px] text-slate-300">
-              <span class="text-slate-500">Keywords will appear here after scanning.</span>
+              class="max-h-32 overflow-y-auto rounded-md bg-[#090a0d] border border-[#22262f] p-2 flex flex-wrap gap-1.5 text-[11px] text-zinc-300">
+              <span class="text-zinc-600">Keywords will appear here after analysis.</span>
             </div>
           </div>
         </div>
 
-        <div class="pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>Banned words auto-filtered</span>
-          <span id="taggedTotalCounter" class="font-mono text-slate-300">0 exported</span>
+        <div class="pt-2 border-t border-[#22262f] flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+          <span>Restricted terms filtered automatically</span>
+          <span id="taggedTotalCounter" class="font-mono text-zinc-400">0 exported</span>
         </div>
       </section>
     </aside>
@@ -663,13 +701,22 @@
       const v = e.target.value.trim();
       if (v) localStorage.setItem(STORAGE_KEYS.MODEL_PREF, v);
     });
+    function onExportSettingChanged() {
+      updateTargetExportBadge();
+      const item = getActiveItem();
+      if (item && item.status === "ready") {
+        renderAcceptanceCard(item);
+        renderQueue();
+      }
+    }
     document.getElementById("exportPresetSelect").addEventListener("change", e => {
       localStorage.setItem(STORAGE_KEYS.PRESET_PREF, e.target.value);
-      updateTargetExportBadge();
+      onExportSettingChanged();
     });
-    document.getElementById("exportBitrateSelect").addEventListener("change", updateTargetExportBadge);
-    document.getElementById("exportFpsSelect").addEventListener("change", updateTargetExportBadge);
-    document.getElementById("muteAudioToggle").addEventListener("change", updateTargetExportBadge);
+    document.getElementById("exportBitrateSelect").addEventListener("change", onExportSettingChanged);
+    document.getElementById("exportFpsSelect").addEventListener("change", onExportSettingChanged);
+    document.getElementById("muteAudioToggle").addEventListener("change", onExportSettingChanged);
+    document.getElementById("enforceDurationToggle").addEventListener("change", onExportSettingChanged);
 
     document.getElementById("saveKeysBtn").addEventListener("click", () => {
       const raw = document.getElementById("apiKeysInput").value.trim();
@@ -996,14 +1043,54 @@
       throw new Error("Vision model returned unreadable JSON.");
     }
 
+    function clampScore(val, fallback = 78) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(0, Math.min(100, Math.round(n)));
+    }
+
+    function updateScanProgressUI(item, pct, stage, detail) {
+      item.scanPct = Math.max(0, Math.min(100, Math.round(pct)));
+      if (stage) item.scanStage = stage;
+
+      if (appState.activeId === item.id) {
+        const pctEl = document.getElementById("scanProgressPct");
+        const barEl = document.getElementById("scanProgressBar");
+        const stageEl = document.getElementById("scanStageLabel");
+        const hintEl = document.getElementById("scanStepHint");
+        const statusEl = document.getElementById("activeStatusText");
+
+        if (pctEl) pctEl.textContent = `${item.scanPct}%`;
+        if (barEl) barEl.style.width = `${item.scanPct}%`;
+        if (stageEl && item.scanStage) stageEl.textContent = item.scanStage;
+        if (hintEl && detail) hintEl.textContent = detail;
+        if (statusEl && item.status === "scanning") {
+          statusEl.textContent = `Scanning ${item.scanPct}%`;
+        }
+      }
+
+      const qPctEl = document.querySelector(`[data-scan-pct="${item.id}"]`);
+      if (qPctEl) qPctEl.textContent = `Scanning ${item.scanPct}%`;
+      const qBarEl = document.querySelector(`[data-scan-bar="${item.id}"]`);
+      if (qBarEl) qBarEl.style.width = `${item.scanPct}%`;
+
+      const total = appState.items.length;
+      const readyCount = appState.items.filter(it => it.status === "ready").length;
+      const scanningItem = appState.items.find(it => it.status === "scanning");
+      const summaryEl = document.getElementById("topQueueSummary");
+      if (summaryEl) {
+        summaryEl.textContent = `${total} ${total === 1 ? "video" : "videos"} · ${readyCount} ready${scanningItem ? ` · scanning ${scanningItem.scanPct || 0}%` : ""}`;
+      }
+    }
+
     function buildVideoVisionPrompt(item, extraHint) {
       const catList = ADOBE_STOCK_CATEGORIES.map(c => `${c.id}: ${c.name}`).join("\n");
       const hintLine = extraHint ? `\nUser context hint: "${extraHint}"` : "";
       const metaLine = `Video specs: ${item.width}x${item.height}, ${item.duration.toFixed(1)}s, ~${item.estMbps.toFixed(1)} Mbps.`;
 
-      return `You are an elite Adobe Stock Contributor Video Reviewer & SEO Specialist.
+      return `You are an elite Adobe Stock Contributor Video Moderator & SEO Specialist.
 You are given 4 sequential keyframes extracted from a single video clip (${metaLine}).${hintLine}
-Analyze the subject, motion/action across frames, lighting, visual style (AI-generated vs real camera footage), people/faces, buildings/property, and any logos/trademarks.
+Analyze the subject, motion/action across frames, sharpness, lighting, AI artifacts/glitches, commercial demand, visual style (AI-generated vs real camera footage), people/faces, buildings/property, and any logos/trademarks.
 
 RETURN STRICT JSON ONLY matching this exact schema:
 {
@@ -1018,8 +1105,22 @@ RETURN STRICT JSON ONLY matching this exact schema:
     "recognizablePeopleOrProperty": "No",
     "releaseReasonBn": "Short 1-sentence Bengali explanation of why 'People and Property are fictional' and 'Recognizable people or property? Yes/No' should be set this way",
     "riskWarningBn": "Empty string if clean, OR short Bengali warning if any visible watermark, brand logo, text, deformed hands/faces, or real celebrity/landmark could cause Adobe Stock rejection"
+  },
+  "acceptance": {
+    "visualQualityScore": 86,
+    "commercialValueScore": 82,
+    "complianceScore": 92,
+    "overallAiScore": 85,
+    "strengthsBn": ["Short Bengali bullet #1 on visual/commercial strengths", "Short Bengali bullet #2"],
+    "issuesBn": ["Short Bengali bullet on any quality defect/artifact/risk, or empty array if clean"]
   }
 }
+
+ACCEPTANCE SCORING RULES (BE REALISTIC LIKE A STRICT ADOBE STOCK MODERATOR):
+- visualQualityScore (0-100): Score sharpness, exposure, color balance, frame consistency, and absence of AI artifacts (warped faces, extra fingers, morphing objects, flicker, heavy noise, banding). Penalize heavily (30-60) if blurry, glitchy, or distorted.
+- commercialValueScore (0-100): Score buyer demand, composition, clean copy space, and practical B-roll usability.
+- complianceScore (0-100): Score IP/trademark/release safety. Drop below 50 if brand logos, watermarks, readable copyrighted text, or unreleased real faces/landmarks are visible.
+- overallAiScore (0-100): Realistic estimated Adobe Stock approval percentage based on the visual frames. Do NOT inflate scores for weak footage.
 
 ADOBE STOCK CHECKLIST RULES (CRITICAL):
 - If the clip looks AI-generated (Veo, Sora, Kling, Runway, Midjourney-to-video, synthetic CGI/AI look): set "isGenerativeAi": true.
@@ -1086,6 +1187,21 @@ ${catList}`;
           ? (String(g.recognizablePeopleOrProperty || "").toLowerCase() === "yes" && !fictional ? "Yes" : "No")
           : (String(g.recognizablePeopleOrProperty || "").toLowerCase() === "yes" ? "Yes" : "No");
 
+        const acc = parsed.acceptance || {};
+        const visualQualityScore = clampScore(acc.visualQualityScore, 80);
+        const commercialValueScore = clampScore(acc.commercialValueScore, 78);
+        const complianceScore = clampScore(acc.complianceScore, g.riskWarningBn ? 55 : 90);
+        const overallAiScore = clampScore(
+          acc.overallAiScore,
+          Math.round(visualQualityScore * 0.45 + commercialValueScore * 0.25 + complianceScore * 0.30)
+        );
+        const strengthsBn = Array.isArray(acc.strengthsBn)
+          ? acc.strengthsBn.map(s => String(s || "").trim()).filter(Boolean).slice(0, 3)
+          : [];
+        const issuesBn = Array.isArray(acc.issuesBn)
+          ? acc.issuesBn.map(s => String(s || "").trim()).filter(Boolean).slice(0, 3)
+          : [];
+
         return {
           title,
           categoryId: cat.id,
@@ -1106,6 +1222,14 @@ ${catList}`;
                 ? "ভিডিওতে চেনা যায় এমন মানুষ বা প্রপার্টি আছে—Recognizable-এ Yes দিয়ে Model/Property Release দিতে হবে।"
                 : "চেনা যায় এমন কোনো বাস্তব মানুষ বা প্রপার্টি নেই—Recognizable-এ No সিলেক্ট করুন।"))),
             riskWarningBn: String(g.riskWarningBn || "").trim()
+          },
+          acceptance: {
+            visualQualityScore,
+            commercialValueScore,
+            complianceScore,
+            overallAiScore,
+            strengthsBn,
+            issuesBn
           }
         };
       } finally {
@@ -1122,53 +1246,85 @@ ${catList}`;
       }
       if (!appState.apiKeys.length) {
         item.status = "error";
+        item.scanPct = 0;
         item.errorMsg = "অনুগ্রহ করে ১ নম্বর বক্সে আপনার Gemini API Key দিয়ে Save Keys চাপুন।";
         renderAll();
         return false;
       }
 
       item.status = "scanning";
+      item.scanPct = 12;
+      item.scanStage = "4 keyframes প্রস্তুত করা হচ্ছে...";
       item.errorMsg = "";
       renderAll();
+      updateScanProgressUI(item, 12, "4 keyframes প্রস্তুত করা হচ্ছে...", "Preparing 4 keyframes for Gemini Vision...");
 
       const extraHint = document.getElementById("scanHintInput").value.trim();
       const models = getModelCandidateList();
       const totalKeys = appState.apiKeys.length;
       let lastError = "Scan failed";
+      let currentDetail = "";
 
-      for (let kAttempt = 0; kAttempt < totalKeys; kAttempt++) {
-        const keyIdx = (appState.keyIndex + kAttempt) % totalKeys;
-        const apiKey = appState.apiKeys[keyIdx];
-        for (const model of models) {
-          if (appState.activeId === item.id) {
-            document.getElementById("scanStepHint").textContent = `Key #${keyIdx + 1} · ${model} (4 keyframes)`;
-          }
-          try {
-            const res = await callGeminiVideoVisionOnce(apiKey, model, item, extraHint);
-            appState.keyIndex = (keyIdx + 1) % totalKeys;
-            updateKeyBadges();
+      const progressTimer = setInterval(() => {
+        if (item.status !== "scanning") return;
+        const cur = item.scanPct || 12;
+        if (cur >= 92) return;
+        const step = cur < 38 ? 5 : (cur < 68 ? 3 : (cur < 84 ? 2 : 1));
+        const nextPct = Math.min(92, cur + step);
+        let stage = "Gemini Vision-এ ৪টি ফ্রেম পাঠানো হচ্ছে...";
+        if (nextPct >= 35 && nextPct < 58) stage = "ভিজ্যুয়াল কোয়ালিটি ও ডিফেক্ট বিশ্লেষণ হচ্ছে...";
+        else if (nextPct >= 58 && nextPct < 76) stage = "Adobe Stock এক্সেপ্ট সম্ভাবনা হিসাব করা হচ্ছে...";
+        else if (nextPct >= 76 && nextPct < 88) stage = "টাইটেল, ক্যাটাগরি ও ৪৮+ কিওয়ার্ড তৈরি হচ্ছে...";
+        else if (nextPct >= 88) stage = "ফাইনাল মেটাডেটা যাচাই করা হচ্ছে...";
+        updateScanProgressUI(item, nextPct, stage, currentDetail);
+      }, 240);
 
-            item.title = res.title;
-            item.categoryId = res.categoryId;
-            item.categoryName = res.categoryName;
-            item.keywords = res.keywords;
-            item.modelUsed = res.modelUsed;
-            item.guidance = res.guidance;
-            item.status = "ready";
-            item.errorMsg = "";
-            renderAll();
-            return true;
-          } catch (err) {
-            lastError = `${model}: ${err.message}`;
-            if (err.status === 429 || err.status === 401 || err.status === 403) break;
+      try {
+        for (let kAttempt = 0; kAttempt < totalKeys; kAttempt++) {
+          const keyIdx = (appState.keyIndex + kAttempt) % totalKeys;
+          const apiKey = appState.apiKeys[keyIdx];
+          for (const model of models) {
+            currentDetail = `Key #${keyIdx + 1} · ${model} (4 keyframes)`;
+            updateScanProgressUI(
+              item,
+              Math.max(item.scanPct || 16, 18),
+              item.scanStage || "Gemini Vision-এ ৪টি ফ্রেম পাঠানো হচ্ছে...",
+              currentDetail
+            );
+            try {
+              const res = await callGeminiVideoVisionOnce(apiKey, model, item, extraHint);
+              updateScanProgressUI(item, 96, "মেটাডেটা ও স্কোর সেভ করা হচ্ছে...", currentDetail);
+              appState.keyIndex = (keyIdx + 1) % totalKeys;
+              updateKeyBadges();
+
+              item.title = res.title;
+              item.categoryId = res.categoryId;
+              item.categoryName = res.categoryName;
+              item.keywords = res.keywords;
+              item.modelUsed = res.modelUsed;
+              item.guidance = res.guidance;
+              item.acceptance = res.acceptance;
+              updateScanProgressUI(item, 100, "স্ক্যান সম্পূর্ণ হয়েছে!", currentDetail);
+              item.status = "ready";
+              item.selected = true;
+              item.errorMsg = "";
+              renderAll();
+              return true;
+            } catch (err) {
+              lastError = `${model}: ${err.message}`;
+              if (err.status === 429 || err.status === 401 || err.status === 403) break;
+            }
           }
         }
-      }
 
-      item.status = "error";
-      item.errorMsg = `স্ক্যান ব্যর্থ হয়েছে (${lastError}). Ping Test করে API Key যাচাই করুন।`;
-      renderAll();
-      return false;
+        item.status = "error";
+        item.scanPct = 0;
+        item.errorMsg = `স্ক্যান ব্যর্থ হয়েছে (${lastError}). Ping Test করে API Key যাচাই করুন।`;
+        renderAll();
+        return false;
+      } finally {
+        clearInterval(progressTimer);
+      }
     }
 
     async function scanPendingQueue() {
@@ -1614,9 +1770,11 @@ ${kwItems}
         setTimeout(() => URL.revokeObjectURL(url), 15000);
 
         item.exported = true;
+        item.selected = false;
         item.lastExportedFileName = fileName;
         incrementExportedCounter();
         renderQueue();
+        updateActionButtons();
       } finally {
         decVideo.removeAttribute("src");
         decVideo.load();
@@ -1650,9 +1808,11 @@ ${kwItems}
       setTimeout(() => URL.revokeObjectURL(url), 15000);
 
       item.exported = true;
+      item.selected = false;
       item.lastExportedFileName = fileName;
       incrementExportedCounter();
       renderQueue();
+      updateActionButtons();
     }
 
     /********************************************************************
@@ -1669,19 +1829,210 @@ ${kwItems}
       updateTargetExportBadge();
     }
 
+    function computeVideoAcceptanceSummary(item) {
+      if (!item || !item.acceptance) return null;
+      const acc = item.acceptance;
+      const spec = computeExportSpec(item);
+      const muted = document.getElementById("muteAudioToggle").checked;
+      const enforceDuration = document.getElementById("enforceDurationToggle").checked;
+
+      let techScore = 100;
+      const techNotesBn = [];
+      let hardCap = 99;
+
+      if (item.duration < 5.0 || item.duration > 60.0) {
+        if (enforceDuration) {
+          techScore -= 4;
+          techNotesBn.push(`ডিউরেশন (${item.duration.toFixed(1)}s) রেন্ডারের সময় অটো 5–59s রুলে ঠিক হয়ে যাবে।`);
+        } else {
+          techScore -= 32;
+          hardCap = Math.min(hardCap, 48);
+          techNotesBn.push(`ভিডিওর দৈর্ঘ্য ${item.duration.toFixed(1)}s (Adobe Stock-এ ৫–৬০ সেকেন্ড বাধ্যতামূলক)—Auto 5–59s Rule চালু রাখুন।`);
+        }
+      }
+
+      if (Math.max(spec.w, spec.h) < 1920) {
+        techScore -= 22;
+        hardCap = Math.min(hardCap, 62);
+        techNotesBn.push(`টার্গেট রেজোলিউশন (${spec.w}×${spec.h}) Full HD-এর নিচে—1080p বা Auto Preset দিন।`);
+      } else if (Math.max(item.width, item.height) < 1280) {
+        techScore -= 12;
+        techNotesBn.push(`সোর্স ভিডিওর রেজোলিউশন কম (${item.width}×${item.height})—আপস্কেলে কিছুটা সফটনেস থাকতে পারে।`);
+      }
+
+      if (spec.mbps < 20) {
+        techScore -= 10;
+        techNotesBn.push(`বিটরেট কম (${spec.mbps} Mbps)—৩৫–৬০ Mbps রাখলে রিজেকশন কমে।`);
+      }
+
+      if (!muted && item.hasAudioTrack) {
+        techScore -= 10;
+        techNotesBn.push("অডিও মিউট করা নেই—নয়েজ বা মিউজিক কপিরাইটের ঝুঁকি কমাতে Mute Audio চালু রাখুন।");
+      }
+
+      techScore = clampScore(techScore, 80);
+
+      let complianceAdj = acc.complianceScore;
+      if (item.guidance?.recognizablePeopleOrProperty === "Yes") {
+        complianceAdj = Math.min(complianceAdj, 60);
+        techNotesBn.push("চেনা মানুষ বা প্রপার্টি আছে—Model/Property Release ছাড়া রিজেক্ট হতে পারে।");
+      }
+      if (item.guidance?.riskWarningBn) {
+        complianceAdj = Math.max(25, complianceAdj - 12);
+      }
+
+      const blended = Math.round(
+        acc.visualQualityScore * 0.36 +
+        acc.commercialValueScore * 0.20 +
+        complianceAdj * 0.24 +
+        techScore * 0.20
+      );
+      const rawPct = Math.round(blended * 0.72 + acc.overallAiScore * 0.28);
+      const probability = Math.max(5, Math.min(hardCap, rawPct));
+
+      let tierLabel = "High Acceptance Chance";
+      let tierBn = "এক্সেপ্ট হওয়ার সম্ভাবনা অনেক বেশি";
+      let tone = "emerald";
+      if (probability < 60) {
+        tierLabel = "High Rejection Risk";
+        tierBn = "রিজেক্ট হওয়ার ঝুঁকি বেশি — নিচের সমস্যাগুলো ঠিক করুন";
+        tone = "rose";
+      } else if (probability < 80) {
+        tierLabel = "Moderate Chance";
+        tierBn = "মাঝারি সম্ভাবনা — অপ্টিমাইজ করে আপলোড করুন";
+        tone = "amber";
+      }
+
+      return {
+        probability,
+        tierLabel,
+        tierBn,
+        tone,
+        visual: acc.visualQualityScore,
+        commercial: acc.commercialValueScore,
+        compliance: complianceAdj,
+        technical: techScore,
+        strengthsBn: acc.strengthsBn || [],
+        issuesBn: [...(acc.issuesBn || []), ...techNotesBn].slice(0, 4)
+      };
+    }
+
+    function renderAcceptanceCard(item) {
+      const body = document.getElementById("acceptanceBody");
+      const badge = document.getElementById("acceptanceBadgeText");
+
+      if (!item || !item.acceptance) {
+        if (item && item.status === "scanning") {
+          badge.textContent = `Scanning ${item.scanPct || 0}%`;
+          badge.className = "text-[11px] font-mono font-semibold tabular-nums text-sky-400 shrink-0";
+          body.innerHTML = `
+            <div class="rounded-lg bg-slate-950/80 border border-sky-500/30 p-3 text-[11px] text-sky-200">
+              AI মডারেশন ও টেকনিক্যাল স্পেক বিশ্লেষণ চলছে... স্ক্যান শেষ হলেই এক্সেপ্ট হওয়ার সম্ভাব্য % দেখাবে।
+            </div>`;
+        } else {
+          badge.textContent = "Waiting";
+          badge.className = "text-[11px] font-mono font-semibold tabular-nums text-slate-400 shrink-0";
+          body.innerHTML = `
+            <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 p-3 text-[11px] text-slate-400">
+              ভিডিও স্ক্যান শেষ হলে এখানে ভিজ্যুয়াল কোয়ালিটি, কমার্শিয়াল ভ্যালু, কপিরাইট সেফটি ও টেকনিক্যাল স্পেক বিশ্লেষণ করে এক্সেপ্ট হওয়ার সম্ভাব্য শতাংশ (%) দেখানো হবে।
+            </div>`;
+        }
+        return;
+      }
+
+      const summary = computeVideoAcceptanceSummary(item);
+      const toneStyles = {
+        emerald: { text: "text-emerald-400", bar: "bg-emerald-400", box: "bg-emerald-500/10 border-emerald-500/35" },
+        amber: { text: "text-amber-300", bar: "bg-amber-400", box: "bg-amber-500/10 border-amber-500/35" },
+        rose: { text: "text-rose-400", bar: "bg-rose-400", box: "bg-rose-500/10 border-rose-500/35" }
+      }[summary.tone];
+
+      badge.textContent = `${summary.probability}% · ${summary.tierLabel}`;
+      badge.className = `text-[11px] font-mono font-bold tabular-nums ${toneStyles.text} shrink-0`;
+
+      const metricRow = (label, val) => {
+        const barCol = val >= 80 ? "bg-emerald-400" : (val >= 60 ? "bg-amber-400" : "bg-rose-400");
+        const txtCol = val >= 80 ? "text-emerald-300" : (val >= 60 ? "text-amber-300" : "text-rose-300");
+        return `
+          <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 p-2 space-y-1">
+            <div class="flex items-center justify-between text-[10px] font-mono">
+              <span class="text-slate-400">${label}</span>
+              <span class="font-bold tabular-nums ${txtCol}">${val}%</span>
+            </div>
+            <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full ${barCol}" style="width: ${val}%"></div>
+            </div>
+          </div>`;
+      };
+
+      body.innerHTML = `
+        <div class="rounded-lg border ${toneStyles.box} p-3 space-y-2">
+          <div class="flex items-baseline justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-semibold text-slate-200">${summary.tierLabel}</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">${summary.tierBn}</div>
+            </div>
+            <div class="text-3xl font-mono font-extrabold tabular-nums ${toneStyles.text} shrink-0">
+              ${summary.probability}%
+            </div>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+            <div class="h-full ${toneStyles.bar} transition-all duration-300" style="width: ${summary.probability}%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          ${metricRow("Visual Quality", summary.visual)}
+          ${metricRow("Commercial", summary.commercial)}
+          ${metricRow("IP / Safety", summary.compliance)}
+          ${metricRow("Tech Spec", summary.technical)}
+        </div>
+
+        ${summary.strengthsBn.length ? `
+          <div class="rounded-lg bg-slate-950/75 border border-slate-800/90 p-2.5 space-y-1">
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">Strengths</div>
+            ${summary.strengthsBn.map(s => `<div class="text-[11px] text-slate-300 leading-relaxed">• ${escapeHtml(s)}</div>`).join("")}
+          </div>
+        ` : ""}
+
+        ${summary.issuesBn.length ? `
+          <div class="rounded-lg bg-amber-500/8 border border-amber-500/30 p-2.5 space-y-1">
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-300">Attention / Improvement</div>
+            ${summary.issuesBn.map(s => `<div class="text-[11px] text-amber-100/90 leading-relaxed">• ${escapeHtml(s)}</div>`).join("")}
+          </div>
+        ` : ""}
+      `;
+    }
+
     function renderQueue() {
       const listEl = document.getElementById("queueList");
       const total = appState.items.length;
-      const readyCount = appState.items.filter(it => it.status === "ready").length;
-      const scanningCount = appState.items.filter(it => it.status === "scanning").length;
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      const readyCount = readyItems.length;
+      const selectedReadyCount = readyItems.filter(it => it.selected).length;
+      const exportedCount = readyItems.filter(it => it.exported).length;
+      const scanningItem = appState.items.find(it => it.status === "scanning");
 
       document.getElementById("topQueueSummary").textContent =
-        `${total} ${total === 1 ? "video" : "videos"} · ${readyCount} ready${scanningCount ? " · scanning" : ""}`;
+        `${total} ${total === 1 ? "video" : "videos"} · ${readyCount} ready${scanningItem ? ` · scanning ${scanningItem.scanPct || 0}%` : ""}`;
+
+      const selectAllCb = document.getElementById("selectAllReadyCheckbox");
+      const selectedHint = document.getElementById("selectedCountHint");
+      if (selectAllCb) {
+        selectAllCb.disabled = readyCount === 0 || appState.isExporting;
+        selectAllCb.checked = readyCount > 0 && selectedReadyCount === readyCount;
+        selectAllCb.indeterminate = selectedReadyCount > 0 && selectedReadyCount < readyCount;
+      }
+      if (selectedHint) {
+        selectedHint.textContent = exportedCount > 0
+          ? `${selectedReadyCount} selected · ${exportedCount} saved`
+          : `${selectedReadyCount} selected`;
+      }
 
       if (total === 0) {
         listEl.innerHTML = `
-          <div class="py-8 px-3 text-center text-xs text-slate-500 border border-slate-800/80 rounded-lg">
-            কোনো ভিডিও আপলোড করা হয়নি। উপরে ভিডিও ড্রপ করলে অটোমেটিক ফ্রেম স্ক্যান শুরু হবে।
+          <div class="py-8 px-3 text-center text-xs text-zinc-500 border border-[#22262f] bg-[#090a0d] rounded-md">
+            কোনো ভিডিও আপলোড করা হয়নি। উপরে ভিডিও ড্রপ করলে অটোমেটিক স্ক্যান শুরু হবে।
           </div>`;
         return;
       }
@@ -1689,36 +2040,75 @@ ${kwItems}
       listEl.innerHTML = appState.items.map(it => {
         const isActive = it.id === appState.activeId;
         let statusLabel = "Queued";
-        let statusClass = "text-slate-400";
-        if (it.status === "scanning") { statusLabel = "Scanning..."; statusClass = "text-sky-400"; }
-        else if (it.status === "ready") { statusLabel = it.exported ? "Exported" : "Ready"; statusClass = it.exported ? "text-sky-300" : "text-emerald-400"; }
-        else if (it.status === "error") { statusLabel = "Error"; statusClass = "text-rose-400"; }
+        let statusClass = "text-zinc-500";
+        if (it.status === "scanning") {
+          statusLabel = `Scanning ${it.scanPct || 0}%`;
+          statusClass = "text-blue-400 tabular-nums";
+        } else if (it.status === "ready") {
+          const accSummary = computeVideoAcceptanceSummary(it);
+          if (accSummary) {
+            statusLabel = `${accSummary.probability}% Accept`;
+            statusClass = accSummary.tone === "emerald"
+              ? "text-emerald-400 tabular-nums"
+              : (accSummary.tone === "amber" ? "text-amber-300 tabular-nums" : "text-rose-400 tabular-nums");
+          } else {
+            statusLabel = it.exported ? "Saved" : "Ready";
+            statusClass = it.exported ? "text-zinc-400" : "text-emerald-400";
+          }
+        } else if (it.status === "error") {
+          statusLabel = "Error";
+          statusClass = "text-rose-400";
+        }
 
         const thumb = it.frameThumbUrls?.[1] || it.frameThumbUrls?.[0] || "";
         const sub = it.status === "ready"
-          ? `${it.categoryName} · ${it.duration.toFixed(1)}s`
+          ? `${it.categoryName} · ${it.duration.toFixed(1)}s${it.exported ? " · Saved" : ""}`
           : `${it.width}×${it.height} · ${it.duration.toFixed(1)}s`;
 
         return `
           <div data-select-id="${it.id}"
-            class="rounded-lg p-2 border transition-colors cursor-pointer flex items-center gap-2.5 ${
+            class="rounded-md p-2 border transition-colors cursor-pointer flex items-center gap-2 ${
               isActive
-                ? "bg-sky-500/12 border-sky-400/50"
-                : "bg-slate-950/65 border-slate-800/90 hover:border-slate-700"
+                ? "bg-[#1a1f2b] border-blue-500/60"
+                : "bg-[#090a0d] border-[#22262f] hover:border-[#323846]"
             }">
+            ${it.status === "ready" ? `
+              <input type="checkbox" data-check-id="${it.id}" ${it.selected ? "checked" : ""}
+                title="Select for batch download"
+                class="accent-emerald-500 w-3.5 h-3.5 rounded shrink-0 cursor-pointer" />
+            ` : `
+              <span class="w-3.5 shrink-0"></span>
+            `}
             <img src="${thumb}" alt="${escapeHtml(it.origName)}"
-              class="w-14 h-10 rounded-md object-cover bg-slate-900 shrink-0 border border-slate-800" />
+              class="w-12 h-9 rounded object-cover bg-zinc-900 shrink-0 border border-[#22262f]" />
             <div class="min-w-0 flex-1">
-              <div class="text-xs font-semibold text-slate-100 truncate">${escapeHtml(it.title || it.origName)}</div>
+              <div class="text-xs font-medium text-zinc-100 truncate">${escapeHtml(it.title || it.origName)}</div>
               <div class="flex items-center justify-between gap-2 text-[10px] font-mono mt-0.5">
-                <span class="text-slate-400 truncate">${escapeHtml(sub)}</span>
-                <span class="${statusClass} font-semibold shrink-0">${statusLabel}</span>
+                <span class="text-zinc-500 truncate">${escapeHtml(sub)}</span>
+                <span ${it.status === "scanning" ? `data-scan-pct="${it.id}"` : ""} class="${statusClass} font-semibold shrink-0">${statusLabel}</span>
               </div>
+              ${it.status === "scanning" ? `
+                <div class="w-full h-1 rounded-full bg-[#22262f] overflow-hidden mt-1.5">
+                  <div data-scan-bar="${it.id}" class="h-full bg-blue-500 transition-all duration-200" style="width: ${it.scanPct || 0}%"></div>
+                </div>
+              ` : ""}
             </div>
-            <button type="button" data-remove-id="${it.id}" title="Remove"
-              class="p-1 text-slate-500 hover:text-rose-400 transition-colors shrink-0 cursor-pointer">
-              ×
-            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              ${it.status === "ready" ? `
+                <button type="button" data-download-id="${it.id}" title="Download only this video"
+                  class="px-1.5 py-1 rounded border ${
+                    it.exported
+                      ? "border-[#2a2f3a] bg-[#14171e] text-zinc-400 hover:text-zinc-100"
+                      : "border-emerald-500/35 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
+                  } text-[10px] font-mono font-semibold transition-colors cursor-pointer">
+                  ↓
+                </button>
+              ` : ""}
+              <button type="button" data-remove-id="${it.id}" title="Remove"
+                class="p-1 text-zinc-600 hover:text-rose-400 transition-colors cursor-pointer">
+                ×
+              </button>
+            </div>
           </div>
         `;
       }).join("");
@@ -1815,6 +2205,8 @@ ${kwItems}
             g.recognizablePeopleOrProperty = "No";
           }
           renderAdobeChecklist(item);
+          renderAcceptanceCard(item);
+          renderQueue();
         });
       }
       const ficCb = document.getElementById("guideFictionalToggle");
@@ -1823,6 +2215,8 @@ ${kwItems}
           g.peoplePropertyFictional = ficCb.checked;
           g.recognizablePeopleOrProperty = ficCb.checked ? "No" : (g.hasPeopleOrProperty ? "Yes" : "No");
           renderAdobeChecklist(item);
+          renderAcceptanceCard(item);
+          renderQueue();
         });
       }
     }
@@ -1868,6 +2262,7 @@ ${kwItems}
         document.getElementById("seoTitleInput").value = "";
         document.getElementById("seoKeywordsInput").value = "";
         document.getElementById("usedModelMeta").textContent = "—";
+        renderAcceptanceCard(null);
         renderAdobeChecklist(null);
         renderKeywordChips([]);
         updateSeoCounters();
@@ -1881,6 +2276,12 @@ ${kwItems}
         videoEl.src = item.objectUrl;
       }
       scanOverlay.classList.toggle("hidden", item.status !== "scanning");
+      if (item.status === "scanning") {
+        const pct = item.scanPct || 0;
+        document.getElementById("scanProgressPct").textContent = `${pct}%`;
+        document.getElementById("scanProgressBar").style.width = `${pct}%`;
+        if (item.scanStage) document.getElementById("scanStageLabel").textContent = item.scanStage;
+      }
 
       document.getElementById("activeFileNameLabel").textContent = item.origName;
       document.getElementById("activeSpecLine").textContent =
@@ -1888,11 +2289,18 @@ ${kwItems}
 
       const statusEl = document.getElementById("activeStatusText");
       if (item.status === "scanning") {
-        statusEl.textContent = "Scanning...";
-        statusEl.className = "text-xs font-mono font-semibold text-sky-400 shrink-0";
+        statusEl.textContent = `Scanning ${item.scanPct || 0}%`;
+        statusEl.className = "text-xs font-mono font-semibold tabular-nums text-sky-400 shrink-0";
       } else if (item.status === "ready") {
-        statusEl.textContent = item.exported ? "Exported" : "Ready";
-        statusEl.className = "text-xs font-mono font-semibold text-emerald-400 shrink-0";
+        const accSum = computeVideoAcceptanceSummary(item);
+        statusEl.textContent = accSum
+          ? `${accSum.probability}% Accept${item.exported ? " · Exported" : ""}`
+          : (item.exported ? "Exported" : "Ready");
+        statusEl.className = accSum && accSum.tone === "rose"
+          ? "text-xs font-mono font-semibold tabular-nums text-rose-400 shrink-0"
+          : (accSum && accSum.tone === "amber"
+            ? "text-xs font-mono font-semibold tabular-nums text-amber-300 shrink-0"
+            : "text-xs font-mono font-semibold tabular-nums text-emerald-400 shrink-0");
       } else if (item.status === "error") {
         statusEl.textContent = "Scan Error";
         statusEl.className = "text-xs font-mono font-semibold text-rose-400 shrink-0";
@@ -1945,6 +2353,7 @@ ${kwItems}
       document.getElementById("seoKeywordsInput").value = (item.keywords || []).join(", ");
       document.getElementById("usedModelMeta").textContent = item.modelUsed || "—";
 
+      renderAcceptanceCard(item);
       renderAdobeChecklist(item);
       renderKeywordChips(item.keywords || []);
       updateSeoCounters();
@@ -1975,6 +2384,7 @@ ${kwItems}
     function updateActionButtons() {
       const active = getActiveItem();
       const readyItems = appState.items.filter(it => it.status === "ready");
+      const selectedReady = readyItems.filter(it => it.selected);
       const pendingItems = appState.items.filter(it => it.status === "queued" || it.status === "error");
 
       document.getElementById("clearQueueBtn").disabled = appState.items.length === 0 || appState.isBatchScanning || appState.isExporting;
@@ -1983,10 +2393,59 @@ ${kwItems}
       document.getElementById("downloadCurrentBtn").disabled = !active || active.status === "scanning" || appState.isExporting;
       document.getElementById("fastPatchMp4Btn").disabled = !active || active.status === "scanning" || appState.isExporting;
 
+      const topSelBtn = document.getElementById("topSelectAllBtn");
+      const allSelected = readyItems.length > 0 && selectedReady.length === readyItems.length;
+      if (topSelBtn) {
+        topSelBtn.disabled = readyItems.length === 0 || appState.isExporting;
+        topSelBtn.textContent = allSelected ? "Deselect All" : "Select All";
+      }
+
       const dlAllBtn = document.getElementById("downloadAllBtn");
-      dlAllBtn.textContent = `Process & Download All (${readyItems.length})`;
-      dlAllBtn.disabled = readyItems.length === 0 || appState.isExporting;
+      dlAllBtn.textContent = allSelected && readyItems.length > 1
+        ? `Download All (${selectedReady.length})`
+        : `Download Selected (${selectedReady.length})`;
+      dlAllBtn.disabled = selectedReady.length === 0 || appState.isExporting;
       document.getElementById("exportCsvBtn").disabled = readyItems.length === 0;
+    }
+
+    function toggleSelectAllReady(forceValue) {
+      const readyItems = appState.items.filter(it => it.status === "ready");
+      if (!readyItems.length) return;
+      const allCurrentlySelected = readyItems.every(it => it.selected);
+      const nextVal = typeof forceValue === "boolean" ? forceValue : !allCurrentlySelected;
+      for (const it of readyItems) it.selected = nextVal;
+      renderQueue();
+      updateActionButtons();
+    }
+
+    async function exportSingleVideoWithProgress(item) {
+      if (!item || appState.isExporting) return;
+
+      const wrap = document.getElementById("exportProgressWrap");
+      const txt = document.getElementById("exportProgressText");
+      const pct = document.getElementById("exportProgressPct");
+      const bar = document.getElementById("exportProgressBar");
+      const sub = document.getElementById("exportSubMeta");
+
+      appState.isExporting = true;
+      updateActionButtons();
+      wrap.classList.remove("hidden");
+
+      try {
+        await renderAndDownloadVideo(item, (p, msg, subMsg) => {
+          pct.textContent = `${p}%`;
+          bar.style.width = `${p}%`;
+          txt.textContent = msg;
+          sub.textContent = subMsg || "";
+        });
+      } catch (err) {
+        txt.textContent = `Render failed: ${err.message}`;
+        sub.textContent = "";
+      } finally {
+        appState.isExporting = false;
+        renderAll();
+        setTimeout(() => wrap.classList.add("hidden"), 2800);
+      }
     }
 
     /********************************************************************
@@ -2015,13 +2474,17 @@ ${kwItems}
             framesBase64: info.framesBase64,
             frameThumbUrls: info.frameThumbUrls,
             status: "queued",
+            scanPct: 0,
+            scanStage: "",
             title: "",
             keywords: [],
             categoryId: 8,
             categoryName: "Graphic Resources",
             modelUsed: "",
             guidance: null,
+            acceptance: null,
             errorMsg: "",
+            selected: false,
             exported: false
           });
           if (!appState.activeId) appState.activeId = id;
@@ -2061,7 +2524,40 @@ ${kwItems}
       if (e.dataTransfer?.files?.length) handleIncomingFiles(e.dataTransfer.files);
     });
 
+    document.getElementById("selectAllReadyCheckbox").addEventListener("change", e => {
+      toggleSelectAllReady(e.target.checked);
+    });
+    document.getElementById("topSelectAllBtn").addEventListener("click", () => {
+      toggleSelectAllReady();
+    });
+
     document.getElementById("queueList").addEventListener("click", e => {
+      const checkBox = e.target.closest("[data-check-id]");
+      if (checkBox) {
+        e.stopPropagation();
+        const itemId = checkBox.getAttribute("data-check-id");
+        const found = appState.items.find(it => it.id === itemId);
+        if (found) {
+          found.selected = checkBox.checked;
+          renderQueue();
+          updateActionButtons();
+        }
+        return;
+      }
+
+      const dlBtn = e.target.closest("[data-download-id]");
+      if (dlBtn) {
+        e.stopPropagation();
+        const itemId = dlBtn.getAttribute("data-download-id");
+        const found = appState.items.find(it => it.id === itemId);
+        if (found && !appState.isExporting) {
+          appState.activeId = found.id;
+          renderAll();
+          exportSingleVideoWithProgress(found);
+        }
+        return;
+      }
+
       const remBtn = e.target.closest("[data-remove-id]");
       if (remBtn) {
         e.stopPropagation();
@@ -2169,33 +2665,7 @@ ${kwItems}
 
     document.getElementById("downloadCurrentBtn").addEventListener("click", async () => {
       const item = getActiveItem();
-      if (!item || appState.isExporting) return;
-
-      const wrap = document.getElementById("exportProgressWrap");
-      const txt = document.getElementById("exportProgressText");
-      const pct = document.getElementById("exportProgressPct");
-      const bar = document.getElementById("exportProgressBar");
-      const sub = document.getElementById("exportSubMeta");
-
-      appState.isExporting = true;
-      updateActionButtons();
-      wrap.classList.remove("hidden");
-
-      try {
-        await renderAndDownloadVideo(item, (p, msg, subMsg) => {
-          pct.textContent = `${p}%`;
-          bar.style.width = `${p}%`;
-          txt.textContent = msg;
-          sub.textContent = subMsg || "";
-        });
-      } catch (err) {
-        txt.textContent = `Render failed: ${err.message}`;
-        sub.textContent = "";
-      } finally {
-        appState.isExporting = false;
-        updateActionButtons();
-        setTimeout(() => wrap.classList.add("hidden"), 2800);
-      }
+      await exportSingleVideoWithProgress(item);
     });
 
     document.getElementById("fastPatchMp4Btn").addEventListener("click", async () => {
@@ -2212,13 +2682,13 @@ ${kwItems}
         errBox.textContent = err.message;
       } finally {
         appState.isExporting = false;
-        updateActionButtons();
+        renderAll();
       }
     });
 
     document.getElementById("downloadAllBtn").addEventListener("click", async () => {
-      const readyItems = appState.items.filter(it => it.status === "ready");
-      if (!readyItems.length || appState.isExporting) return;
+      const selectedItems = appState.items.filter(it => it.status === "ready" && it.selected);
+      if (!selectedItems.length || appState.isExporting) return;
 
       const wrap = document.getElementById("exportProgressWrap");
       const txt = document.getElementById("exportProgressText");
@@ -2231,24 +2701,24 @@ ${kwItems}
       wrap.classList.remove("hidden");
 
       try {
-        for (let i = 0; i < readyItems.length; i++) {
-          const it = readyItems[i];
+        for (let i = 0; i < selectedItems.length; i++) {
+          const it = selectedItems[i];
           await renderAndDownloadVideo(it, (p, msg, subMsg) => {
             pct.textContent = `${p}%`;
             bar.style.width = `${p}%`;
-            txt.textContent = `[${i + 1}/${readyItems.length}] ${msg}`;
+            txt.textContent = `[${i + 1}/${selectedItems.length}] ${msg}`;
             sub.textContent = subMsg || "";
           });
           await new Promise(r => setTimeout(r, 350));
         }
         pct.textContent = "100%";
         bar.style.width = "100%";
-        txt.textContent = `Processed & downloaded all ${readyItems.length} videos!`;
+        txt.textContent = `Downloaded ${selectedItems.length} selected ${selectedItems.length === 1 ? "video" : "videos"}!`;
       } catch (err) {
         txt.textContent = `Batch export error: ${err.message}`;
       } finally {
         appState.isExporting = false;
-        updateActionButtons();
+        renderAll();
         setTimeout(() => wrap.classList.add("hidden"), 2800);
       }
     });
