@@ -11,10 +11,34 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    function isAdmin() {
+    function isRootAdmin() {
       return isSignedIn()
         && request.auth.token.email != null
         && request.auth.token.email.lower() == 'klorixtech@gmail.com';
+    }
+
+    function isAdmin() {
+      return isRootAdmin() || (
+        isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isValidCoupon(data) {
+      return data.code is string
+        && data.code.size() >= 2
+        && data.code.size() <= 32
+        && data.discountType in ['percent', 'fixed']
+        && data.discountValue is number
+        && data.discountValue > 0
+        && (data.discountType != 'percent' || data.discountValue <= 100)
+        && data.active is bool
+        && data.applicablePlans is list
+        && data.maxUses is int
+        && data.maxUses >= 0
+        && data.usedCount is int
+        && data.usedCount >= 0;
     }
 
     // Public pricing & payment config (readable on Landing Page, editable by Admin only)
@@ -23,7 +47,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // User profiles (users can only read own profile & create initial locked profile; only Admin can activate/edit subscriptions)
+    // User profiles (users can only read own profile & create initial locked profile; only Admin can manage subscriptions & admin roles)
     match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
@@ -37,7 +61,26 @@ service cloud.firestore {
         && request.resource.data.expiresAt == 0
       );
 
-      allow update, delete: if isAdmin();
+      // Protect root admin account from being demoted or deleted by secondary admins
+      allow update: if isAdmin() && (
+        isRootAdmin()
+        || !('email' in resource.data)
+        || resource.data.email.lower() != 'klorixtech@gmail.com'
+      );
+
+      allow delete: if isRootAdmin() && (
+        !('email' in resource.data)
+        || resource.data.email.lower() != 'klorixtech@gmail.com'
+      );
+    }
+
+    // Coupon codes: signed-in users can look up an exact coupon code by ID (get),
+    // while only Admins can list all coupons or create/update/delete coupons.
+    match /coupons/{couponId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidCoupon(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     // Manual bKash/Nagad payment submissions (users can create pending & read own; only Admin can approve/reject)
@@ -56,7 +99,10 @@ service cloud.firestore {
         && request.resource.data.senderNumber is string
         && request.resource.data.senderNumber.size() >= 10
         && request.resource.data.trxId is string
-        && request.resource.data.trxId.size() >= 5;
+        && request.resource.data.trxId.size() >= 5
+        && (!('couponCode' in request.resource.data) || request.resource.data.couponCode is string)
+        && (!('originalAmount' in request.resource.data) || (request.resource.data.originalAmount is number && request.resource.data.originalAmount >= 0))
+        && (!('discountAmount' in request.resource.data) || (request.resource.data.discountAmount is number && request.resource.data.discountAmount >= 0));
 
       allow update, delete: if isAdmin();
     }

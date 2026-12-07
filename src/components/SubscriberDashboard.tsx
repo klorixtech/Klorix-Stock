@@ -115,8 +115,8 @@ export function SubscriberDashboard({
   const countdown = formatCountdownBn(expiresAt, now);
 
   return (
-    <div className="min-h-screen lg:h-screen w-full flex flex-col bg-[#060911] text-slate-100 lg:overflow-hidden">
-      {/* Top Member Bar (Responsive across Mobile, Tablet, and Desktop) */}
+    <div className="min-h-screen lg:h-screen w-full flex flex-col bg-[#080417] text-slate-100 lg:overflow-hidden">
+      {/* Top Member Bar */}
       <header className="shrink-0 glass-nav px-3 sm:px-5 py-2.5 z-30">
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
           {/* Left: Single Brand Logo + Tool Switcher */}
@@ -124,7 +124,7 @@ export function SubscriberDashboard({
             <BrandLogo size="sm" />
 
             {/* Compact Multi-Tool Switcher */}
-            <div className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-slate-950/80 border border-white/[0.08] overflow-x-auto max-w-[64vw]">
+            <div className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-[#0a051f]/85 border border-white/10 overflow-x-auto max-w-[64vw]">
               {STUDIO_TOOLS.map((tool) => {
                 const isSelected = activeTool.id === tool.id;
                 const isLive = tool.status === 'live';
@@ -135,7 +135,7 @@ export function SubscriberDashboard({
                     onClick={() => setActiveToolId(tool.id)}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isSelected
-                        ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
+                        ? 'bg-[#ff1a75]/20 text-pink-200 border border-[#ff1a75]/45'
                         : 'text-slate-400 hover:text-slate-200 border border-transparent'
                     }`}
                   >
@@ -162,9 +162,9 @@ export function SubscriberDashboard({
               <button
                 type="button"
                 onClick={onBackToAdmin}
-                className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/35 text-sky-300 hover:bg-sky-500/25 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-indigo-500/18 border border-indigo-400/35 text-indigo-200 hover:bg-indigo-500/28 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#ff4d94]" />
                 <span className="hidden sm:inline">Admin Panel</span>
                 <span className="sm:hidden">Admin</span>
               </button>
@@ -207,10 +207,10 @@ export function SubscriberDashboard({
         </div>
 
         {/* Second Compact Row: Live Countdown + Real-Time Usage + Mobile Tool Tabs */}
-        <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] sm:text-xs">
+        <div className="mt-2 pt-2 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] sm:text-xs">
           {/* Live Countdown Timer */}
           <div className="inline-flex items-center gap-1.5 text-slate-200">
-            <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <Clock className="w-3.5 h-3.5 text-[#ff4d94] shrink-0" />
             {isAdmin ? (
               <span className="font-semibold text-emerald-400">Admin Unlimited Access</span>
             ) : (
@@ -242,10 +242,10 @@ export function SubscriberDashboard({
             </span>
             <span aria-hidden="true" className="text-slate-700">·</span>
             <span className="inline-flex items-center gap-1.5">
-              <Film className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <Film className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
               <span>
                 Videos:{' '}
-                <strong className="text-sky-300">{usage.videosGeneratedCount}</strong>
+                <strong className="text-indigo-300">{usage.videosGeneratedCount}</strong>
               </span>
             </span>
             <span aria-hidden="true" className="text-slate-700">·</span>
@@ -258,10 +258,10 @@ export function SubscriberDashboard({
             </span>
             <span aria-hidden="true" className="text-slate-700">·</span>
             <span className="inline-flex items-center gap-1.5">
-              <ScanSearch className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <ScanSearch className="w-3.5 h-3.5 text-[#ff4d94] shrink-0" />
               <span>
                 Tagged:{' '}
-                <strong className="text-cyan-300">{usage.imagesTaggedCount}</strong>
+                <strong className="text-pink-300">{usage.imagesTaggedCount}</strong>
               </span>
             </span>
           </div>
@@ -278,8 +278,8 @@ export function SubscriberDashboard({
                   onClick={() => setActiveToolId(tool.id)}
                   className={`py-1.5 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
-                      : 'bg-slate-950/70 text-slate-400 border border-white/[0.08]'
+                      ? 'bg-[#ff1a75]/20 text-pink-200 border border-[#ff1a75]/45'
+                      : 'bg-[#0a051f]/75 text-slate-400 border border-white/[0.08]'
                   }`}
                 >
                   {isLive ? (
@@ -303,10 +303,10 @@ export function SubscriberDashboard({
         </div>
       </header>
 
-      {/* First-Time API Key Setup Hint (only when 0 keys connected & live video tool selected) */}
+      {/* First-Time API Key Setup Hint */}
       {activeTool.status === 'live' && usage.apiKeysCount === 0 && (
-        <div className="shrink-0 bg-sky-500/10 border-b border-sky-400/20 px-4 py-1.5 text-[11px] sm:text-xs text-sky-200 flex items-center justify-center gap-2 text-center">
-          <Info className="w-3.5 h-3.5 text-sky-400 shrink-0 hidden sm:inline" />
+        <div className="shrink-0 bg-[#ff1a75]/10 border-b border-[#ff1a75]/25 px-4 py-1.5 text-[11px] sm:text-xs text-pink-100 flex items-center justify-center gap-2 text-center">
+          <Info className="w-3.5 h-3.5 text-[#ff4d94] shrink-0 hidden sm:inline" />
           <span>
             শুরু করতে নিচের <strong>১ নম্বর বক্সে (Google AI Studio API Keys)</strong> আপনার Gemini API Key পেস্ট করে <strong>Save API Keys</strong> বাটনে ক্লিক করুন।
           </span>
@@ -315,7 +315,7 @@ export function SubscriberDashboard({
 
       {/* Workspace Viewport */}
       {activeTool.status === 'live' && activeTool.iframeSrc ? (
-        <div className="flex-1 min-h-[78vh] lg:min-h-0 w-full relative bg-[#060911]">
+        <div className="flex-1 min-h-[78vh] lg:min-h-0 w-full relative bg-[#080417]">
           {grantReady && (
             <iframe
               key={`${activeTool.id}-${iframeKey}`}
@@ -327,18 +327,13 @@ export function SubscriberDashboard({
           )}
         </div>
       ) : (
-        /* Future Add-on Tool Preview Card (e.g., AI Stock Image Generator) */
         <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
           <div className="max-w-lg w-full glass-surface rounded-2xl p-7 sm:p-8 text-center space-y-5">
-            <div className="w-12 h-12 rounded-xl bg-sky-500/12 border border-sky-400/25 flex items-center justify-center mx-auto">
-              {activeTool.id === 'stock-video-tagger' ? (
-                <Film className="w-6 h-6 text-sky-400" />
-              ) : (
-                <ImageIcon className="w-6 h-6 text-sky-400" />
-              )}
+            <div className="w-12 h-12 rounded-xl bg-[#ff1a75]/15 border border-[#ff1a75]/30 flex items-center justify-center mx-auto">
+              <ImageIcon className="w-6 h-6 text-[#ff4d94]" />
             </div>
             <div>
-              <div className="text-xs font-mono text-sky-400 mb-1.5">
+              <div className="text-xs font-mono text-[#ff4d94] mb-1.5">
                 Upcoming Add-on Module
               </div>
               <h2 className="text-xl sm:text-2xl font-bold text-white">{activeTool.name}</h2>
@@ -354,7 +349,7 @@ export function SubscriberDashboard({
             <button
               type="button"
               onClick={() => setActiveToolId(DEFAULT_ACTIVE_TOOL_ID)}
-              className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-xl btn-tech-primary font-bold text-xs sm:text-sm cursor-pointer"
             >
               Back to Vector Video Generator
             </button>

@@ -17,18 +17,18 @@
   }
 
   html {
-    background-color: #060911;
-    color: #e2e8f0;
+    background-color: #080417;
+    color: #f1f5f9;
     font-family: var(--font-sans);
     overflow-x: clip;
   }
 
   body {
-    background-color: #060911;
+    background-color: #080417;
     background-image:
-      radial-gradient(ellipse 90% 55% at 12% 0%, rgba(14, 165, 233, 0.14), transparent 65%),
-      radial-gradient(ellipse 85% 50% at 88% 10%, rgba(37, 99, 235, 0.13), transparent 65%),
-      radial-gradient(ellipse 80% 50% at 50% 100%, rgba(16, 185, 129, 0.08), transparent 65%);
+      radial-gradient(ellipse 75% 55% at 10% 8%, rgba(67, 56, 202, 0.28), transparent 64%),
+      radial-gradient(ellipse 65% 48% at 92% 14%, rgba(236, 72, 153, 0.16), transparent 62%),
+      radial-gradient(ellipse 70% 50% at 50% 100%, rgba(56, 189, 248, 0.09), transparent 65%);
     background-attachment: fixed;
     overflow-x: clip;
   }
@@ -39,32 +39,155 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #090d16;
+    background: #0b0620;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
+    background: #2b2152;
     border-radius: 4px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: #43347a;
   }
 }
 
+/* High-tech midnight-indigo frosted glass surface */
 .glass-surface {
-  background: linear-gradient(155deg, rgba(19, 27, 46, 0.72), rgba(10, 15, 29, 0.64));
+  background: linear-gradient(
+    155deg,
+    rgba(24, 17, 56, 0.68) 0%,
+    rgba(13, 9, 34, 0.72) 100%
+  );
   backdrop-filter: blur(22px) saturate(145%);
   -webkit-backdrop-filter: blur(22px) saturate(145%);
-  border: 1px solid rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(167, 139, 250, 0.14);
   box-shadow:
-    0 12px 36px -12px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 18px 42px -18px rgba(3, 1, 14, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-surface-strong {
+  background: linear-gradient(
+    160deg,
+    rgba(30, 20, 72, 0.78) 0%,
+    rgba(14, 9, 38, 0.82) 100%
+  );
+  backdrop-filter: blur(26px) saturate(155%);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
+  border: 1px solid rgba(255, 26, 117, 0.24);
+  box-shadow:
+    0 22px 48px -18px rgba(3, 1, 14, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .glass-nav {
-  background: rgba(6, 9, 17, 0.76);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(9, 5, 26, 0.78);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border-bottom: 1px solid rgba(167, 139, 250, 0.12);
+}
+
+.glass-input {
+  background: rgba(9, 6, 26, 0.78);
+  border: 1px solid rgba(167, 139, 250, 0.18);
+  transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-input:focus {
+  outline: none;
+  border-color: #ff1a75;
+  box-shadow: 0 0 0 3px rgba(255, 26, 117, 0.18);
+}
+
+.btn-tech-primary {
+  background: linear-gradient(135deg, #ff1a75 0%, #e11d74 100%);
+  color: #ffffff;
+  box-shadow:
+    0 10px 26px -10px rgba(255, 26, 117, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-tech-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 30px -10px rgba(255, 26, 117, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.btn-tech-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-tech-outline {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 26, 117, 0.45);
+  color: #f8fafc;
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-tech-outline:hover:not(:disabled) {
+  background: rgba(255, 26, 117, 0.12);
+  border-color: rgba(255, 26, 117, 0.78);
+}
+
+/* Smooth compositor-only animations for floating Adobe Stock glass emblems & circuit lines */
+@keyframes klorix-float-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes klorix-float-reverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, 12px, 0) rotate(-1.5deg);
+  }
+}
+
+@keyframes klorix-circuit-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.animate-float-slow {
+  animation: klorix-float-slow 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-float-reverse {
+  animation: klorix-float-reverse 11.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-circuit-pulse {
+  animation: klorix-circuit-pulse 6.5s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-reverse,
+  .animate-circuit-pulse {
+    animation: none !important;
+  }
 }

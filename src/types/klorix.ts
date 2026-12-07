@@ -29,6 +29,9 @@ export interface PaymentRecord {
   userEmail: string;
   months: number;
   amount: number;
+  originalAmount?: number;
+  discountAmount?: number;
+  couponCode?: string;
   method: PaymentMethod;
   senderNumber: string;
   trxId: string;
@@ -36,6 +39,33 @@ export interface PaymentRecord {
   submittedAt: number;
   reviewedAt?: number;
   reviewedBy?: string;
+}
+
+export type CouponDiscountType = 'percent' | 'fixed';
+
+export interface CouponCode {
+  id: string;
+  code: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  /** Empty array means applicable to all subscription plans; otherwise specific plan month numbers (e.g. [1, 3, 6]). */
+  applicablePlans: number[];
+  active: boolean;
+  /** 0 means unlimited redemptions */
+  maxUses: number;
+  usedCount: number;
+  /** 0 or undefined means no expiration */
+  expiresAt?: number;
+  createdAt: number;
+  createdBy?: string;
+  note?: string;
+}
+
+export interface CouponEvaluation {
+  valid: boolean;
+  reason?: string;
+  discountAmount: number;
+  finalPrice: number;
 }
 
 export interface CalculatedPlan {
@@ -83,13 +113,84 @@ const PLAN_DESCRIPTIONS: Record<number, { label: string; sublabel: string; featu
   12: { label: '১২ মাস', sublabel: 'Annual Studio' },
 };
 
+export function normalizeCouponCode(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '');
+}
+
+export function evaluateCoupon(
+  coupon: CouponCode,
+  planMonths: number,
+  planBasePrice: number,
+  now = Date.now()
+): CouponEvaluation {
+  if (!coupon.active) {
+    return {
+      valid: false,
+      reason: 'এই কুপন কোডটি বর্তমানে বন্ধ (Inactive) রয়েছে।',
+      discountAmount: 0,
+      finalPrice: planBasePrice,
+    };
+  }
+
+  if (coupon.expiresAt && coupon.expiresAt > 0 && coupon.expiresAt <= now) {
+    return {
+      valid: false,
+      reason: 'এই কুপন কোডটির মেয়াদ শেষ হয়ে গেছে।',
+      discountAmount: 0,
+      finalPrice: planBasePrice,
+    };
+  }
+
+  if (coupon.maxUses > 0 && coupon.usedCount >= coupon.maxUses) {
+    return {
+      valid: false,
+      reason: 'এই কুপন কোডটির ব্যবহারের সীমা শেষ হয়ে গেছে।',
+      discountAmount: 0,
+      finalPrice: planBasePrice,
+    };
+  }
+
+  if (
+    Array.isArray(coupon.applicablePlans) &&
+    coupon.applicablePlans.length > 0 &&
+    !coupon.applicablePlans.includes(planMonths)
+  ) {
+    const allowedLabels = coupon.applicablePlans.map((m) => `${m} মাস`).join(', ');
+    return {
+      valid: false,
+      reason: `এই কুপনটি শুধুমাত্র ${allowedLabels} প্ল্যানের জন্য প্রযোজ্য।`,
+      discountAmount: 0,
+      finalPrice: planBasePrice,
+    };
+  }
+
+  const rawDiscount =
+    coupon.discountType === 'percent'
+      ? Math.round((planBasePrice * coupon.discountValue) / 100)
+      : Math.round(coupon.discountValue);
+
+  const discountAmount = Math.max(0, Math.min(planBasePrice, rawDiscount));
+  const finalPrice = Math.max(0, planBasePrice - discountAmount);
+
+  return {
+    valid: true,
+    discountAmount,
+    finalPrice,
+  };
+}
+
 export function calculatePlanPrice(months: number, config: PaymentConfig): CalculatedPlan {
-  const base = Number.isFinite(config.baseMonthlyPrice) && config.baseMonthlyPrice >= 0
-    ? config.baseMonthlyPrice
-    : DEFAULT_PAYMENT_CONFIG.baseMonthlyPrice;
-  const discPerExtra = Number.isFinite(config.extraMonthDiscount) && config.extraMonthDiscount >= 0
-    ? config.extraMonthDiscount
-    : DEFAULT_PAYMENT_CONFIG.extraMonthDiscount;
+  const base =
+    Number.isFinite(config.baseMonthlyPrice) && config.baseMonthlyPrice >= 0
+      ? config.baseMonthlyPrice
+      : DEFAULT_PAYMENT_CONFIG.baseMonthlyPrice;
+  const discPerExtra =
+    Number.isFinite(config.extraMonthDiscount) && config.extraMonthDiscount >= 0
+      ? config.extraMonthDiscount
+      : DEFAULT_PAYMENT_CONFIG.extraMonthDiscount;
 
   const regularPrice = months * base;
   const discount = Math.max(0, (months - 1) * discPerExtra);
@@ -109,7 +210,11 @@ export function calculatePlanPrice(months: number, config: PaymentConfig): Calcu
 
 export function isSubscriptionActive(profile: UserProfile | null, now = Date.now()): boolean {
   if (!profile) return false;
-  return profile.subscriptionStatus === 'active' && typeof profile.expiresAt === 'number' && profile.expiresAt > now;
+  return (
+    profile.subscriptionStatus === 'active' &&
+    typeof profile.expiresAt === 'number' &&
+    profile.expiresAt > now
+  );
 }
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -118,7 +223,10 @@ export function toBanglaDigits(value: number | string): string {
   return String(value).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
 }
 
-export function formatCountdownBn(expiresAt: number, now = Date.now()): {
+export function formatCountdownBn(
+  expiresAt: number,
+  now = Date.now()
+): {
   expired: boolean;
   text: string;
   days: number;

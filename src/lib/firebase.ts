@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, type User } from 'firebase/auth';
 import { doc, getDoc, getFirestore, setDoc } from 'firebase/firestore';
-import type { UserProfile } from '../types/klorix';
+import { normalizeCouponCode, type CouponCode, type UserProfile } from '../types/klorix';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyDx8CU7Y_jSeQVuh63d-nKFxPiRngezp2c',
@@ -21,13 +21,55 @@ export const db = getFirestore(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export function isAdminEmail(email?: string | null): boolean {
+export function isRootAdminEmail(email?: string | null): boolean {
   return (email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+}
+
+export function isAdminEmail(email?: string | null): boolean {
+  return isRootAdminEmail(email);
+}
+
+export function isUserAdmin(
+  email?: string | null,
+  profile?: Pick<UserProfile, 'role'> | null
+): boolean {
+  return isRootAdminEmail(email) || profile?.role === 'admin';
+}
+
+/**
+ * Looks up a single coupon document by its normalized code ID.
+ * Uses getDoc (not collection list) so regular subscribers can redeem known codes
+ * without being allowed to enumerate private coupons in Firestore.
+ */
+export async function fetchCouponByCode(rawCode: string): Promise<CouponCode | null> {
+  const code = normalizeCouponCode(rawCode);
+  if (code.length < 2) return null;
+
+  const snap = await getDoc(doc(db, 'coupons', code));
+  if (!snap.exists()) return null;
+
+  const data = snap.data();
+  return {
+    id: snap.id,
+    code: String(data.code || snap.id).toUpperCase(),
+    discountType: data.discountType === 'fixed' ? 'fixed' : 'percent',
+    discountValue: Number(data.discountValue || 0),
+    applicablePlans: Array.isArray(data.applicablePlans)
+      ? data.applicablePlans.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0)
+      : [],
+    active: Boolean(data.active),
+    maxUses: Number(data.maxUses || 0),
+    usedCount: Number(data.usedCount || 0),
+    expiresAt: data.expiresAt ? Number(data.expiresAt) : undefined,
+    createdAt: Number(data.createdAt || 0),
+    createdBy: data.createdBy ? String(data.createdBy) : undefined,
+    note: data.note ? String(data.note) : undefined,
+  };
 }
 
 /**
  * Ensures users/{uid} exists on first login/register without ever modifying
- * subscriptionStatus on existing records (Firestore Security Rules compliance).
+ * subscriptionStatus or role on existing records (Firestore Security Rules compliance).
  */
 export async function ensureUserDocument(user: User, preferredName?: string): Promise<UserProfile> {
   const userRef = doc(db, 'users', user.uid);
@@ -39,7 +81,7 @@ export async function ensureUserDocument(user: User, preferredName?: string): Pr
       uid: data.uid || user.uid,
       name: data.name || user.displayName || user.email?.split('@')[0] || 'Contributor',
       email: data.email || user.email || '',
-      role: data.role || 'user',
+      role: data.role === 'admin' ? 'admin' : 'user',
       subscriptionStatus: data.subscriptionStatus || 'none',
       planMonths: typeof data.planMonths === 'number' ? data.planMonths : 0,
       expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : 0,

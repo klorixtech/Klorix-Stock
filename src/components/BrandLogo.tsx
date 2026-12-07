@@ -33,13 +33,13 @@ export function BrandLogo({ size = 'md', onClick, className = '' }: BrandLogoPro
         />
       ) : (
         <span
-          className={`${boxSizes[size]} rounded-lg bg-gradient-to-br from-slate-200 via-sky-400 to-blue-600 text-slate-950 font-extrabold flex items-center justify-center text-sm shrink-0`}
+          className={`${boxSizes[size]} rounded-lg bg-gradient-to-br from-[#ff1a75] via-fuchsia-500 to-indigo-500 text-white font-extrabold flex items-center justify-center text-sm shrink-0`}
         >
           K
         </span>
       )}
       <span className={`${textSizes[size]} font-bold tracking-tight text-white`}>
-        Klorix <span className="text-sky-400">Stock</span>
+        Klorix <span className="text-[#ff3385]">Stock</span>
       </span>
     </span>
   );
@@ -49,7 +49,7 @@ export function BrandLogo({ size = 'md', onClick, className = '' }: BrandLogoPro
       <button
         type="button"
         onClick={onClick}
-        className="inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-lg cursor-pointer"
+        className="inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff1a75] rounded-lg cursor-pointer"
       >
         {inner}
       </button>

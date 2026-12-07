@@ -20,9 +20,10 @@ import {
   ensureUserDocument,
   formatAuthError,
   googleProvider,
-  isAdminEmail,
+  isUserAdmin,
 } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
+import { TechCircuitBackdrop } from './TechCircuitBackdrop';
 
 interface AuthViewProps {
   mode: 'login' | 'register';
@@ -74,12 +75,12 @@ export function AuthView({
       if (isRegister) {
         const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
         await updateProfile(cred.user, { displayName: name.trim() });
-        await ensureUserDocument(cred.user, name.trim());
-        onAuthSuccess(isAdminEmail(cred.user.email));
+        const profile = await ensureUserDocument(cred.user, name.trim());
+        onAuthSuccess(isUserAdmin(cred.user.email, profile));
       } else {
         const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
-        await ensureUserDocument(cred.user);
-        onAuthSuccess(isAdminEmail(cred.user.email));
+        const profile = await ensureUserDocument(cred.user);
+        onAuthSuccess(isUserAdmin(cred.user.email, profile));
       }
     } catch (err) {
       setError(formatAuthError(err));
@@ -93,8 +94,8 @@ export function AuthView({
     setGoogleLoading(true);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      await ensureUserDocument(cred.user);
-      onAuthSuccess(isAdminEmail(cred.user.email));
+      const profile = await ensureUserDocument(cred.user);
+      onAuthSuccess(isUserAdmin(cred.user.email, profile));
     } catch (err) {
       setError(formatAuthError(err));
     } finally {
@@ -103,9 +104,11 @@ export function AuthView({
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="relative min-h-screen flex flex-col">
+      <TechCircuitBackdrop variant="hero" showFloatingIcons={true} />
+
       {/* Minimal Header */}
-      <header className="w-full glass-nav">
+      <header className="relative z-20 w-full glass-nav">
         <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 h-16 flex items-center justify-between gap-4">
           <BrandLogo onClick={onBackHome} />
           <button
@@ -119,8 +122,8 @@ export function AuthView({
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="w-full max-w-md glass-surface rounded-2xl p-6 sm:p-8">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
+        <div className="w-full max-w-md glass-surface-strong rounded-2xl p-6 sm:p-8">
           {/* Card Header */}
           <div className="flex flex-col items-center text-center">
             <img
@@ -132,7 +135,7 @@ export function AuthView({
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
               {isRegister ? 'Create Klorix Account' : 'Welcome Back'}
             </h1>
-            <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
+            <p className="mt-1.5 text-xs text-slate-300/80 leading-relaxed">
               {selectedPlanMonths
                 ? `${selectedPlanMonths} মাসের সাবস্ক্রিপশন প্ল্যান সিলেক্ট করা আছে — লগইন করে পেমেন্ট সম্পন্ন করুন।`
                 : isRegister
@@ -142,7 +145,7 @@ export function AuthView({
           </div>
 
           {/* Mode Toggle */}
-          <div className="mt-6 grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950/70 border border-white/[0.07]">
+          <div className="mt-6 grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#09051d]/80 border border-white/10">
             <button
               type="button"
               onClick={() => {
@@ -151,7 +154,7 @@ export function AuthView({
               }}
               className={`py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 !isRegister
-                  ? 'bg-sky-500 text-slate-950'
+                  ? 'bg-[#ff1a75] text-white'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -165,7 +168,7 @@ export function AuthView({
               }}
               className={`py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 isRegister
-                  ? 'bg-sky-500 text-slate-950'
+                  ? 'bg-[#ff1a75] text-white'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -215,7 +218,7 @@ export function AuthView({
 
           <div className="my-5 flex items-center gap-3">
             <div className="h-px flex-1 bg-white/10" />
-            <span className="text-[11px] text-slate-400">or with Email & Password</span>
+            <span className="text-[11px] text-slate-400">or with Email &amp; Password</span>
             <div className="h-px flex-1 bg-white/10" />
           </div>
 
@@ -234,7 +237,7 @@ export function AuthView({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="আপনার নাম লিখুন"
-                    className="w-full rounded-xl bg-slate-950/80 border border-white/10 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                    className="w-full rounded-xl glass-input pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -252,7 +255,7 @@ export function AuthView({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-xl bg-slate-950/80 border border-white/10 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                  className="w-full rounded-xl glass-input pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-500"
                 />
               </div>
             </div>
@@ -270,7 +273,7 @@ export function AuthView({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl bg-slate-950/80 border border-white/10 pl-10 pr-10 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                  className="w-full rounded-xl glass-input pl-10 pr-10 py-2.5 text-sm text-white placeholder:text-slate-500"
                 />
                 <button
                   type="button"
@@ -286,7 +289,7 @@ export function AuthView({
             <button
               type="submit"
               disabled={loading || googleLoading}
-              className="w-full py-3 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 px-4 rounded-xl btn-tech-primary font-bold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>{isRegister ? 'Create Account' : 'Login'}</span>

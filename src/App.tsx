@@ -7,7 +7,7 @@ import { AuthView } from './components/AuthView';
 import { LandingPage } from './components/LandingPage';
 import { SubscriberDashboard } from './components/SubscriberDashboard';
 import { SubscriptionCheckout } from './components/SubscriptionCheckout';
-import { auth, db, ensureUserDocument, isAdminEmail } from './lib/firebase';
+import { auth, db, ensureUserDocument, isUserAdmin } from './lib/firebase';
 import {
   DEFAULT_PAYMENT_CONFIG,
   clearStudioGrant,
@@ -35,7 +35,7 @@ export default function App() {
   const [accessNotice, setAccessNotice] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const isAdmin = isAdminEmail(user?.email);
+  const isAdmin = isUserAdmin(user?.email, userProfile);
   const hasActiveSub = isSubscriptionActive(userProfile);
 
   const pushToast = useCallback(
@@ -49,7 +49,7 @@ export default function App() {
     []
   );
 
-  // Check if redirected from direct /tool_10.html access attempt
+  // Check if redirected from direct tool HTML access attempt
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('access') === 'restricted') {
@@ -119,7 +119,7 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Ensure users/{uid} exists & subscribe to real-time subscription status changes
+  // Ensure users/{uid} exists & subscribe to real-time role & subscription changes
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -180,7 +180,7 @@ export default function App() {
     };
   }, [user]);
 
-  // Automatic real-time view synchronization for logged-in users (including automatic Admin detection)
+  // Automatic real-time view synchronization for logged-in users (including dynamic Admin promotion/demotion)
   useEffect(() => {
     if (!authReady || !user || profileLoading) return;
 
@@ -199,7 +199,7 @@ export default function App() {
     if (hasActiveSub) {
       if (view === 'checkout' || view === 'login' || view === 'register') {
         setView('dashboard');
-        pushToast('আপনার সাবস্ক্রিপশন অ্যাক্টিভ হয়েছে! Vector Video Generator চালু হচ্ছে।', 'success');
+        pushToast('আপনার সাবস্ক্রিপশন অ্যাক্টিভ হয়েছে! Klorix Creator Suite চালু হচ্ছে।', 'success');
       }
     } else {
       if (view === 'dashboard' || view === 'login' || view === 'register') {
@@ -258,7 +258,7 @@ export default function App() {
             className="w-12 h-12 object-contain"
           />
           <div className="inline-flex items-center gap-2 text-sm">
-            <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
+            <Loader2 className="w-4 h-4 animate-spin text-[#ff3385]" />
             <span>আপনার অ্যাকাউন্ট লোড হচ্ছে...</span>
           </div>
         </div>
@@ -353,8 +353,8 @@ export default function App() {
                 t.type === 'success'
                   ? 'border-emerald-500/40 text-emerald-100'
                   : t.type === 'error'
-                    ? 'border-rose-500/40 text-rose-100'
-                    : 'border-sky-500/35 text-slate-100'
+                    ? 'border-rose-500/45 text-rose-100'
+                    : 'border-[#ff1a75]/35 text-slate-100'
               }`}
             >
               {t.type === 'success' && (
@@ -364,7 +364,7 @@ export default function App() {
                 <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               )}
               {t.type === 'info' && (
-                <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+                <Info className="w-4 h-4 text-[#ff4d94] shrink-0 mt-0.5" />
               )}
               <span className="flex-1 leading-relaxed">{t.message}</span>
               <button
