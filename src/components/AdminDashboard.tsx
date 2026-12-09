@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import {
   collection,
@@ -14,12 +14,18 @@ import {
   Check,
   Clock,
   Copy,
+  Crown,
+  ExternalLink,
   Film,
   History,
+  Image as ImageIcon,
+  Link2,
   Loader2,
   LogOut,
+  MessageCircle,
   Plus,
   Power,
+  RotateCcw,
   Save,
   Search,
   Settings,
@@ -27,17 +33,22 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
+  Sliders,
   Tag,
   Trash2,
+  Upload,
   UserCheck,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
+import { STUDIO_SERVICES, STUDIO_TOOLS } from '../config/tools';
 import { ADMIN_EMAIL, db, isRootAdminEmail } from '../lib/firebase';
 import {
   PLAN_MONTH_OPTIONS,
+  buildWhatsAppHref,
   calculatePlanPrice,
+  compressImageFileToDataUrl,
   formatDateTime,
   formatRemainingDays,
   isSubscriptionActive,
@@ -46,17 +57,22 @@ import {
   type CouponDiscountType,
   type PaymentConfig,
   type PaymentRecord,
+  type SiteContentConfig,
+  type SiteMediaMap,
   type UserProfile,
 } from '../types/klorix';
 import { BrandLogo } from './BrandLogo';
 import { SubscriberDashboard } from './SubscriberDashboard';
 import { TechCircuitBackdrop } from './TechCircuitBackdrop';
+import { ToolInterfacePreview } from './ToolInterfacePreview';
 
-type AdminTab = 'pending' | 'history' | 'users' | 'coupons' | 'settings' | 'studio';
+type AdminTab = 'pending' | 'history' | 'users' | 'coupons' | 'site' | 'settings' | 'studio';
 
 interface AdminDashboardProps {
   user: User;
   paymentConfig: PaymentConfig;
+  siteContent: SiteContentConfig;
+  siteMedia: SiteMediaMap;
   onLogout: () => void;
   onBackHome: () => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -67,6 +83,8 @@ const MONTH_MS = 30 * 86400000;
 export function AdminDashboard({
   user,
   paymentConfig,
+  siteContent,
+  siteMedia,
   onLogout,
   onBackHome,
   onToast,
@@ -98,6 +116,22 @@ export function AdminDashboard({
   const [couponNote, setCouponNote] = useState('');
   const [savingCoupon, setSavingCoupon] = useState(false);
 
+  // Site Content, WhatsApp & Main Admin Profile Form State
+  const [whatsappEnabled, setWhatsappEnabled] = useState(siteContent.whatsappEnabled);
+  const [whatsappNumber, setWhatsappNumber] = useState(siteContent.whatsappNumber);
+  const [whatsappLabel, setWhatsappLabel] = useState(siteContent.whatsappLabel);
+  const [whatsappMessage, setWhatsappMessage] = useState(siteContent.whatsappMessage);
+  const [announcementEnabled, setAnnouncementEnabled] = useState(siteContent.announcementEnabled);
+  const [announcementText, setAnnouncementText] = useState(siteContent.announcementText);
+  const [supportEmail, setSupportEmail] = useState(siteContent.supportEmail);
+  const [mainAdminTitle, setMainAdminTitle] = useState(siteContent.mainAdminTitle);
+  const [mainAdminBio, setMainAdminBio] = useState(siteContent.mainAdminBio);
+  const [mainAdminAvatarUrl, setMainAdminAvatarUrl] = useState(siteContent.mainAdminAvatarUrl);
+  const [savingSiteContent, setSavingSiteContent] = useState(false);
+
+  // Per-item image URL drafts for Tools & Services
+  const [mediaUrlDrafts, setMediaUrlDrafts] = useState<Record<string, string>>({});
+
   // Settings Form State
   const [baseMonthlyPrice, setBaseMonthlyPrice] = useState(String(paymentConfig.baseMonthlyPrice));
   const [extraMonthDiscount, setExtraMonthDiscount] = useState(
@@ -108,7 +142,7 @@ export function AdminDashboard({
   const [paymentNote, setPaymentNote] = useState(paymentConfig.paymentNote);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  // Sync settings form whenever live paymentConfig updates from Firestore
+  // Sync payment settings form whenever live paymentConfig updates
   useEffect(() => {
     setBaseMonthlyPrice(String(paymentConfig.baseMonthlyPrice));
     setExtraMonthDiscount(String(paymentConfig.extraMonthDiscount));
@@ -116,6 +150,35 @@ export function AdminDashboard({
     setNagadNumber(paymentConfig.nagadNumber);
     setPaymentNote(paymentConfig.paymentNote);
   }, [paymentConfig]);
+
+  // Sync site content form whenever live siteContent updates
+  useEffect(() => {
+    setWhatsappEnabled(siteContent.whatsappEnabled);
+    setWhatsappNumber(siteContent.whatsappNumber);
+    setWhatsappLabel(siteContent.whatsappLabel);
+    setWhatsappMessage(siteContent.whatsappMessage);
+    setAnnouncementEnabled(siteContent.announcementEnabled);
+    setAnnouncementText(siteContent.announcementText);
+    setSupportEmail(siteContent.supportEmail);
+    setMainAdminTitle(siteContent.mainAdminTitle);
+    setMainAdminBio(siteContent.mainAdminBio);
+    setMainAdminAvatarUrl(siteContent.mainAdminAvatarUrl);
+  }, [siteContent]);
+
+  // Sync URL inputs when Firestore siteMedia updates (only for URL-sourced entries; avoid putting huge data URLs inside text inputs)
+  useEffect(() => {
+    setMediaUrlDrafts((prev) => {
+      const next = { ...prev };
+      Object.entries(siteMedia).forEach(([id, entry]) => {
+        if (entry.sourceType === 'url') {
+          next[id] = entry.imageUrl;
+        } else if (!(id in next)) {
+          next[id] = '';
+        }
+      });
+      return next;
+    });
+  }, [siteMedia]);
 
   // Real-time listeners for users, payments & coupons
   useEffect(() => {
@@ -146,7 +209,13 @@ export function AdminDashboard({
             createdAt: Number(data.createdAt || 0),
           };
         });
-        list.sort((a, b) => b.createdAt - a.createdAt);
+        // Sort Root Admin first, then other Admins, then newest users
+        list.sort((a, b) => {
+          const aRoot = isRootAdminEmail(a.email) ? 2 : a.role === 'admin' ? 1 : 0;
+          const bRoot = isRootAdminEmail(b.email) ? 2 : b.role === 'admin' ? 1 : 0;
+          if (aRoot !== bRoot) return bRoot - aRoot;
+          return b.createdAt - a.createdAt;
+        });
         setUsers(list);
         usersLoaded = true;
         markDone();
@@ -237,6 +306,21 @@ export function AdminDashboard({
   }, []);
 
   const now = Date.now();
+
+  const mainAdminProfile = useMemo(() => {
+    const rootDoc = users.find((u) => isRootAdminEmail(u.email));
+    if (rootDoc) return rootDoc;
+    return {
+      uid: user.uid,
+      name: user.displayName || 'Klorix Admin',
+      email: ADMIN_EMAIL,
+      role: 'admin' as const,
+      subscriptionStatus: 'active' as const,
+      planMonths: 12,
+      expiresAt: 0,
+      createdAt: Date.now(),
+    };
+  }, [users, user]);
 
   const pendingPayments = useMemo(
     () => payments.filter((p) => p.status === 'pending'),
@@ -435,11 +519,7 @@ export function AdminDashboard({
 
     setBusyId(`${targetUser.uid}-role`);
     try {
-      await setDoc(
-        doc(db, 'users', targetUser.uid),
-        { role: nextRole },
-        { merge: true }
-      );
+      await setDoc(doc(db, 'users', targetUser.uid), { role: nextRole }, { merge: true });
       setConfirmRoleUid(null);
       onToast(
         nextRole === 'admin'
@@ -573,6 +653,124 @@ export function AdminDashboard({
     }
   }
 
+  async function handleSaveSiteContent(e: FormEvent) {
+    e.preventDefault();
+    setSavingSiteContent(true);
+    try {
+      await setDoc(
+        doc(db, 'settings', 'siteContent'),
+        {
+          whatsappEnabled,
+          whatsappNumber: whatsappNumber.trim(),
+          whatsappLabel: whatsappLabel.trim() || 'WhatsApp',
+          whatsappMessage: whatsappMessage.trim(),
+          announcementEnabled,
+          announcementText: announcementText.trim(),
+          supportEmail: supportEmail.trim(),
+          mainAdminTitle: mainAdminTitle.trim() || 'Founder & Lead Administrator',
+          mainAdminBio: mainAdminBio.trim(),
+          mainAdminAvatarUrl: mainAdminAvatarUrl.trim(),
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      );
+      onToast('WhatsApp বাটন, ব্যানার এবং Main Admin প্রোফাইল লাইভ আপডেট হয়েছে!', 'success');
+    } catch (err) {
+      console.error('Site content save error:', err);
+      onToast('সেভ করতে সমস্যা হয়েছে: ' + ((err as Error)?.message || ''), 'error');
+    } finally {
+      setSavingSiteContent(false);
+    }
+  }
+
+  async function handleUploadAdminAvatar(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusyId('admin-avatar');
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 360, 0.85);
+      setMainAdminAvatarUrl(dataUrl);
+      await setDoc(
+        doc(db, 'settings', 'siteContent'),
+        { mainAdminAvatarUrl: dataUrl, updatedAt: Date.now() },
+        { merge: true }
+      );
+      onToast('Main Admin প্রোফাইল ছবি আপলোড ও সেভ হয়েছে!', 'success');
+    } catch (err) {
+      onToast((err as Error)?.message || 'ছবি আপলোড করতে সমস্যা হয়েছে।', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleSaveMediaUrl(itemId: string, label: string) {
+    const rawUrl = (mediaUrlDrafts[itemId] || '').trim();
+    if (!rawUrl) {
+      onToast('আগে একটি সঠিক ইমেজ লিংক (URL) দিন।', 'error');
+      return;
+    }
+    setBusyId(`media-${itemId}`);
+    try {
+      await setDoc(doc(db, 'siteMedia', itemId), {
+        id: itemId,
+        imageUrl: rawUrl,
+        sourceType: 'url',
+        updatedAt: Date.now(),
+        updatedBy: user.email || ADMIN_EMAIL,
+      });
+      onToast(`${label}-এর ইমেজ লিংক লাইভ আপডেট হয়েছে!`, 'success');
+    } catch (err) {
+      console.error('Save media URL error:', err);
+      onToast('ইমেজ সেভ করতে সমস্যা হয়েছে: ' + ((err as Error)?.message || ''), 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleUploadMediaFile(
+    itemId: string,
+    label: string,
+    e: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setBusyId(`media-${itemId}`);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 1120, 0.82);
+      await setDoc(doc(db, 'siteMedia', itemId), {
+        id: itemId,
+        imageUrl: dataUrl,
+        sourceType: 'upload',
+        updatedAt: Date.now(),
+        updatedBy: user.email || ADMIN_EMAIL,
+      });
+      setMediaUrlDrafts((prev) => ({ ...prev, [itemId]: '' }));
+      onToast(`${label}-এর ইমেজ সফলভাবে আপলোড হয়েছে!`, 'success');
+    } catch (err) {
+      console.error('Upload media error:', err);
+      onToast((err as Error)?.message || 'ইমেজ আপলোড ব্যর্থ হয়েছে।', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleResetMedia(itemId: string, label: string) {
+    setBusyId(`media-${itemId}`);
+    try {
+      await deleteDoc(doc(db, 'siteMedia', itemId));
+      setMediaUrlDrafts((prev) => ({ ...prev, [itemId]: '' }));
+      onToast(`${label}-এর কাস্টম ইমেজ রিমুভ করে ডিফল্ট ভিউ ফিরিয়ে আনা হয়েছে।`, 'info');
+    } catch (err) {
+      console.error('Reset media error:', err);
+      onToast('ইমেজ রিমুভ করতে সমস্যা হয়েছে।', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleSaveSettings(e: FormEvent) {
     e.preventDefault();
     const parsedBase = Number(baseMonthlyPrice);
@@ -635,11 +833,14 @@ export function AdminDashboard({
   const tabs: { id: AdminTab; label: string; count?: number; icon: typeof Clock }[] = [
     { id: 'pending', label: 'Pending Payments', count: pendingPayments.length, icon: Clock },
     { id: 'history', label: 'Payment History', icon: History },
-    { id: 'users', label: 'Users & Admins', count: users.length, icon: Users },
+    { id: 'users', label: 'Members & Admins', count: users.length, icon: Users },
     { id: 'coupons', label: 'Coupon Codes', count: coupons.length, icon: Tag },
+    { id: 'site', label: 'Tools, Media & WhatsApp', icon: Sliders },
     { id: 'settings', label: 'Price & Payment', icon: Settings },
     { id: 'studio', label: 'Creator Studio', icon: Film },
   ];
+
+  const previewWaHref = buildWhatsAppHref(whatsappNumber, whatsappMessage);
 
   return (
     <div className="relative min-h-screen flex flex-col text-slate-100 overflow-x-hidden">
@@ -683,7 +884,7 @@ export function AdminDashboard({
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="glass-surface rounded-xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>মোট ইউজার ও অ্যাডমিন</span>
+              <span>মোট মেম্বার ও অ্যাডমিন</span>
               <Users className="w-4 h-4 text-indigo-400" />
             </div>
             <div className="mt-2 text-2xl sm:text-3xl font-extrabold font-mono text-white tabular-nums">
@@ -801,7 +1002,7 @@ export function AdminDashboard({
                             </div>
 
                             <div>
-                              <div className="text-slate-400">Plan & Amount</div>
+                              <div className="text-slate-400">Plan &amp; Amount</div>
                               <div className="font-mono font-bold text-emerald-400 text-sm mt-0.5 tabular-nums">
                                 ৳{p.amount} · {p.months} মাস
                               </div>
@@ -816,7 +1017,7 @@ export function AdminDashboard({
                             </div>
 
                             <div>
-                              <div className="text-slate-400">Sender & TrxID</div>
+                              <div className="text-slate-400">Sender &amp; TrxID</div>
                               <div className="font-mono text-slate-200 mt-0.5 tabular-nums">
                                 {p.senderNumber}
                               </div>
@@ -971,126 +1172,274 @@ export function AdminDashboard({
               </section>
             )}
 
-            {/* TAB 3: USERS & MULTI-ADMIN ROLE CONTROL */}
+            {/* TAB 3: MEMBERS & MULTI-ADMIN ROLE CONTROL (WITH HIGHLIGHTED MAIN ADMIN PROFILE) */}
             {activeTab === 'users' && (
-              <section className="glass-surface rounded-2xl p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-white">
-                      Users &amp; Admin Role Control
-                    </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      যেকোনো রেজিস্টার্ড ইউজারকে Admin বানাতে বা Admin রোল রিমুভ করতে এবং ম্যানুয়ালি সাবস্ক্রিপশন কন্ট্রোল করতে পারবেন।
-                    </p>
-                  </div>
+              <div className="space-y-6">
+                {/* Highlighted Main Admin Spotlight Card */}
+                <section className="glass-surface-strong rounded-2xl p-6 relative overflow-hidden">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+                    <div className="flex items-center gap-4 min-w-0">
+                      {siteContent.mainAdminAvatarUrl ? (
+                        <img
+                          src={siteContent.mainAdminAvatarUrl}
+                          alt={mainAdminProfile.name}
+                          referrerPolicy="no-referrer"
+                          className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl object-cover border-2 border-[#ff1a75]/70 shadow-xl shrink-0"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gradient-to-br from-[#ff1a75] via-fuchsia-600 to-indigo-600 border border-white/25 flex items-center justify-center text-white text-2xl font-extrabold shadow-xl shrink-0">
+                          {(mainAdminProfile.name || 'K').charAt(0).toUpperCase()}
+                        </div>
+                      )}
 
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="relative">
-                      <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={userSearch}
-                        onChange={(e) => setUserSearch(e.target.value)}
-                        placeholder="Search name or email..."
-                        className="rounded-lg glass-input pl-9 pr-3 py-2 text-xs text-white placeholder:text-slate-500 w-56"
-                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#ff4d94]">
+                          <Crown className="w-4 h-4 shrink-0" />
+                          <span>Main Admin Profile</span>
+                          <span aria-hidden="true" className="text-indigo-400/50">·</span>
+                          <span className="text-indigo-200">{siteContent.mainAdminTitle}</span>
+                        </div>
+                        <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-white truncate">
+                          {mainAdminProfile.name}
+                        </h2>
+                        <div className="text-xs font-mono text-slate-300 truncate mt-0.5">
+                          {mainAdminProfile.email}
+                        </div>
+                        {siteContent.mainAdminBio && (
+                          <p className="text-xs text-slate-300/85 mt-1.5 max-w-2xl leading-relaxed">
+                            {siteContent.mainAdminBio}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 p-1 rounded-lg bg-[#09051d]/80 border border-white/10">
-                      {(['all', 'active', 'inactive', 'admins'] as const).map((f) => (
-                        <button
-                          key={f}
-                          type="button"
-                          onClick={() => setUserFilter(f)}
-                          className={`px-2.5 py-1 rounded text-xs font-medium capitalize cursor-pointer ${
-                            userFilter === f
-                              ? 'bg-[#ff1a75] text-white font-semibold'
-                              : 'text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          {f}
-                        </button>
-                      ))}
+
+                    <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 shrink-0">
+                      <div className="text-xs font-mono text-emerald-400 font-semibold">
+                        Full System Authority · Protected Account
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('site')}
+                        className="px-3.5 py-2 rounded-xl btn-tech-outline text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Sliders className="w-3.5 h-3.5 text-[#ff4d94]" />
+                        <span>Edit Main Admin Profile</span>
+                      </button>
                     </div>
                   </div>
-                </div>
+                </section>
 
-                {filteredUsers.length === 0 ? (
-                  <div className="py-12 text-center border border-dashed border-white/10 rounded-xl text-sm text-slate-400">
-                    কোনো ইউজার পাওয়া যায়নি।
+                {/* All Members & Admins Directory */}
+                <section className="glass-surface rounded-2xl p-6 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold text-white">
+                        All Registered Members ({users.length})
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        যেকোনো রেজিস্টার্ড মেম্বারকে Admin বানাতে বা Admin রোল রিমুভ করতে এবং সাবস্ক্রিপশন কন্ট্রোল করতে পারবেন।
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={userSearch}
+                          onChange={(e) => setUserSearch(e.target.value)}
+                          placeholder="Search name or email..."
+                          className="rounded-lg glass-input pl-9 pr-3 py-2 text-xs text-white placeholder:text-slate-500 w-56"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1 p-1 rounded-lg bg-[#09051d]/80 border border-white/10">
+                        {(['all', 'active', 'inactive', 'admins'] as const).map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setUserFilter(f)}
+                            className={`px-2.5 py-1 rounded text-xs font-medium capitalize cursor-pointer ${
+                              userFilter === f
+                                ? 'bg-[#ff1a75] text-white font-semibold'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {f}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-white/10 text-slate-400">
-                          <th className="py-2.5 pr-4 font-medium">User</th>
-                          <th className="py-2.5 pr-4 font-medium">Role</th>
-                          <th className="py-2.5 pr-4 font-medium">Subscription</th>
-                          <th className="py-2.5 pr-4 font-medium">Remaining</th>
-                          <th className="py-2.5 font-medium text-right">Admin &amp; Plan Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/[0.06]">
-                        {filteredUsers.map((u) => {
-                          const active = isSubscriptionActive(u, now);
-                          const isExpired =
-                            u.subscriptionStatus === 'active' && u.expiresAt > 0 && u.expiresAt <= now;
-                          const isRoot = isRootAdminEmail(u.email);
-                          const userIsAdmin = isRoot || u.role === 'admin';
-                          const isSelf = u.uid === user.uid;
 
-                          return (
-                            <tr key={u.uid} className="hover:bg-white/[0.02]">
-                              <td className="py-3.5 pr-4">
-                                <div className="font-semibold text-white">{u.name}</div>
-                                <div className="text-slate-400">{u.email}</div>
-                              </td>
-                              <td className="py-3.5 pr-4 whitespace-nowrap font-semibold">
-                                {isRoot ? (
-                                  <span className="inline-flex items-center gap-1.5 text-[#ff4d94]">
-                                    <ShieldCheck className="w-3.5 h-3.5" />
-                                    <span>Root Admin</span>
-                                  </span>
-                                ) : userIsAdmin ? (
-                                  <span className="inline-flex items-center gap-1.5 text-indigo-300">
-                                    <Shield className="w-3.5 h-3.5" />
-                                    <span>Admin</span>
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400">User</span>
-                                )}
-                              </td>
-                              <td className="py-3.5 pr-4 whitespace-nowrap font-semibold">
-                                {active ? (
-                                  <span className="text-emerald-400">Active ({u.planMonths || 1}m)</span>
-                                ) : isExpired ? (
-                                  <span className="text-amber-400">Expired</span>
-                                ) : (
-                                  <span className="text-slate-400">Inactive</span>
-                                )}
-                              </td>
-                              <td className="py-3.5 pr-4 font-mono text-slate-200 whitespace-nowrap tabular-nums">
-                                {active ? formatRemainingDays(u.expiresAt, now) : '—'}
-                              </td>
-                              <td className="py-3.5 text-right whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1.5">
-                                  {/* Role Promote / Demote Control */}
-                                  {!isRoot && !isSelf && (
-                                    confirmRoleUid === u.uid ? (
-                                      <div className="inline-flex items-center gap-1 mr-1">
+                  {filteredUsers.length === 0 ? (
+                    <div className="py-12 text-center border border-dashed border-white/10 rounded-xl text-sm text-slate-400">
+                      কোনো মেম্বার পাওয়া যায়নি।
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-white/10 text-slate-400">
+                            <th className="py-2.5 pr-4 font-medium">Member</th>
+                            <th className="py-2.5 pr-4 font-medium">Role</th>
+                            <th className="py-2.5 pr-4 font-medium">Subscription</th>
+                            <th className="py-2.5 pr-4 font-medium">Remaining</th>
+                            <th className="py-2.5 font-medium text-right">Admin &amp; Plan Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {filteredUsers.map((u) => {
+                            const active = isSubscriptionActive(u, now);
+                            const isExpired =
+                              u.subscriptionStatus === 'active' && u.expiresAt > 0 && u.expiresAt <= now;
+                            const isRoot = isRootAdminEmail(u.email);
+                            const userIsAdmin = isRoot || u.role === 'admin';
+                            const isSelf = u.uid === user.uid;
+
+                            return (
+                              <tr
+                                key={u.uid}
+                                className={
+                                  isRoot
+                                    ? 'bg-[#ff1a75]/[0.08] hover:bg-[#ff1a75]/[0.12]'
+                                    : 'hover:bg-white/[0.02]'
+                                }
+                              >
+                                <td className="py-3.5 pr-4">
+                                  <div className="flex items-center gap-2.5">
+                                    {isRoot && siteContent.mainAdminAvatarUrl ? (
+                                      <img
+                                        src={siteContent.mainAdminAvatarUrl}
+                                        alt={u.name}
+                                        referrerPolicy="no-referrer"
+                                        className="w-8 h-8 rounded-lg object-cover border border-[#ff1a75]/60 shrink-0"
+                                      />
+                                    ) : (
+                                      <div
+                                        className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+                                          isRoot
+                                            ? 'bg-gradient-to-br from-[#ff1a75] to-indigo-600 text-white'
+                                            : userIsAdmin
+                                              ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/35'
+                                              : 'bg-white/[0.06] text-slate-300 border border-white/10'
+                                        }`}
+                                      >
+                                        {(u.name || u.email || 'U').charAt(0).toUpperCase()}
+                                      </div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="font-semibold text-white truncate">
+                                        {u.name}
+                                        {isRoot && (
+                                          <span className="ml-2 text-[11px] font-mono text-[#ff4d94]">
+                                            (Main Admin)
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-slate-400 truncate">{u.email}</div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="py-3.5 pr-4 whitespace-nowrap font-semibold">
+                                  {isRoot ? (
+                                    <span className="inline-flex items-center gap-1.5 text-[#ff4d94]">
+                                      <Crown className="w-3.5 h-3.5" />
+                                      <span>Main Admin</span>
+                                    </span>
+                                  ) : userIsAdmin ? (
+                                    <span className="inline-flex items-center gap-1.5 text-indigo-300">
+                                      <Shield className="w-3.5 h-3.5" />
+                                      <span>Admin</span>
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-400">Member</span>
+                                  )}
+                                </td>
+                                <td className="py-3.5 pr-4 whitespace-nowrap font-semibold">
+                                  {active ? (
+                                    <span className="text-emerald-400">Active ({u.planMonths || 1}m)</span>
+                                  ) : isExpired ? (
+                                    <span className="text-amber-400">Expired</span>
+                                  ) : (
+                                    <span className="text-slate-400">Inactive</span>
+                                  )}
+                                </td>
+                                <td className="py-3.5 pr-4 font-mono text-slate-200 whitespace-nowrap tabular-nums">
+                                  {active ? formatRemainingDays(u.expiresAt, now) : '—'}
+                                </td>
+                                <td className="py-3.5 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    {!isRoot && !isSelf && (
+                                      confirmRoleUid === u.uid ? (
+                                        <div className="inline-flex items-center gap-1 mr-1">
+                                          <button
+                                            type="button"
+                                            disabled={busyId === `${u.uid}-role`}
+                                            onClick={() =>
+                                              handleToggleUserAdminRole(u, userIsAdmin ? 'user' : 'admin')
+                                            }
+                                            className="px-2.5 py-1.5 rounded-lg bg-[#ff1a75] hover:bg-[#ff3385] text-white font-semibold text-[11px] cursor-pointer"
+                                          >
+                                            {userIsAdmin ? 'Confirm Remove' : 'Confirm Admin'}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setConfirmRoleUid(null)}
+                                            className="px-2 py-1.5 rounded-lg bg-white/10 text-slate-300 text-[11px] cursor-pointer"
+                                          >
+                                            Cancel
+                                          </button>
+                                        </div>
+                                      ) : (
                                         <button
                                           type="button"
-                                          disabled={busyId === `${u.uid}-role`}
-                                          onClick={() =>
-                                            handleToggleUserAdminRole(u, userIsAdmin ? 'user' : 'admin')
-                                          }
-                                          className="px-2.5 py-1.5 rounded-lg bg-[#ff1a75] hover:bg-[#ff3385] text-white font-semibold text-[11px] cursor-pointer"
+                                          onClick={() => setConfirmRoleUid(u.uid)}
+                                          className={`px-2.5 py-1.5 rounded-lg border font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer mr-1 ${
+                                            userIsAdmin
+                                              ? 'bg-amber-500/12 hover:bg-amber-500/22 border-amber-500/35 text-amber-300'
+                                              : 'bg-indigo-500/15 hover:bg-indigo-500/28 border-indigo-400/35 text-indigo-200'
+                                          }`}
                                         >
-                                          {userIsAdmin ? 'Confirm Remove' : 'Confirm Admin'}
+                                          {userIsAdmin ? (
+                                            <>
+                                              <ShieldOff className="w-3 h-3" />
+                                              <span>Remove Admin</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <ShieldCheck className="w-3 h-3" />
+                                              <span>Make Admin</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      )
+                                    )}
+
+                                    {[1, 2, 3].map((m) => (
+                                      <button
+                                        key={m}
+                                        type="button"
+                                        disabled={busyId === `${u.uid}-${m}`}
+                                        onClick={() => handleManualExtend(u, m)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] disabled:opacity-50 cursor-pointer"
+                                      >
+                                        +{m}M
+                                      </button>
+                                    ))}
+
+                                    {confirmRevokeUid === u.uid ? (
+                                      <div className="inline-flex items-center gap-1 ml-1">
+                                        <button
+                                          type="button"
+                                          disabled={busyId === `${u.uid}-revoke`}
+                                          onClick={() => handleRevokeUser(u)}
+                                          className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-[11px] cursor-pointer"
+                                        >
+                                          Confirm
                                         </button>
                                         <button
                                           type="button"
-                                          onClick={() => setConfirmRoleUid(null)}
+                                          onClick={() => setConfirmRevokeUid(null)}
                                           className="px-2 py-1.5 rounded-lg bg-white/10 text-slate-300 text-[11px] cursor-pointer"
                                         >
                                           Cancel
@@ -1099,84 +1448,29 @@ export function AdminDashboard({
                                     ) : (
                                       <button
                                         type="button"
-                                        onClick={() => setConfirmRoleUid(u.uid)}
-                                        className={`px-2.5 py-1.5 rounded-lg border font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer mr-1 ${
-                                          userIsAdmin
-                                            ? 'bg-amber-500/12 hover:bg-amber-500/22 border-amber-500/35 text-amber-300'
-                                            : 'bg-indigo-500/15 hover:bg-indigo-500/28 border-indigo-400/35 text-indigo-200'
-                                        }`}
+                                        disabled={!active && u.subscriptionStatus === 'none'}
+                                        onClick={() => setConfirmRevokeUid(u.uid)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-rose-500/12 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold text-[11px] disabled:opacity-35 cursor-pointer ml-1"
                                       >
-                                        {userIsAdmin ? (
-                                          <>
-                                            <ShieldOff className="w-3 h-3" />
-                                            <span>Remove Admin</span>
-                                          </>
-                                        ) : (
-                                          <>
-                                            <ShieldCheck className="w-3 h-3" />
-                                            <span>Make Admin</span>
-                                          </>
-                                        )}
+                                        Revoke
                                       </button>
-                                    )
-                                  )}
-
-                                  {[1, 2, 3].map((m) => (
-                                    <button
-                                      key={m}
-                                      type="button"
-                                      disabled={busyId === `${u.uid}-${m}`}
-                                      onClick={() => handleManualExtend(u, m)}
-                                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] disabled:opacity-50 cursor-pointer"
-                                    >
-                                      +{m}M
-                                    </button>
-                                  ))}
-
-                                  {confirmRevokeUid === u.uid ? (
-                                    <div className="inline-flex items-center gap-1 ml-1">
-                                      <button
-                                        type="button"
-                                        disabled={busyId === `${u.uid}-revoke`}
-                                        onClick={() => handleRevokeUser(u)}
-                                        className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-[11px] cursor-pointer"
-                                      >
-                                        Confirm
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setConfirmRevokeUid(null)}
-                                        className="px-2 py-1.5 rounded-lg bg-white/10 text-slate-300 text-[11px] cursor-pointer"
-                                      >
-                                        Cancel
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      disabled={!active && u.subscriptionStatus === 'none'}
-                                      onClick={() => setConfirmRevokeUid(u.uid)}
-                                      className="px-2.5 py-1.5 rounded-lg bg-rose-500/12 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold text-[11px] disabled:opacity-35 cursor-pointer ml-1"
-                                    >
-                                      Revoke
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </div>
             )}
 
             {/* TAB 4: COUPON CODES MANAGEMENT */}
             {activeTab === 'coupons' && (
               <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Create Coupon Form */}
                 <form
                   onSubmit={handleCreateCoupon}
                   className="lg:col-span-5 glass-surface rounded-2xl p-6 space-y-4"
@@ -1190,9 +1484,7 @@ export function AdminDashboard({
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-medium text-slate-300">
-                        Coupon Code
-                      </label>
+                      <label className="text-xs font-medium text-slate-300">Coupon Code</label>
                       <button
                         type="button"
                         onClick={handleGenerateRandomCode}
@@ -1246,12 +1538,9 @@ export function AdminDashboard({
                     </div>
                   </div>
 
-                  {/* Applicable Plans Selector */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-medium text-slate-300">
-                        Applicable Plans
-                      </label>
+                      <label className="text-xs font-medium text-slate-300">Applicable Plans</label>
                       <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
@@ -1340,15 +1629,12 @@ export function AdminDashboard({
                   </button>
                 </form>
 
-                {/* Live Coupon List */}
                 <div className="lg:col-span-7 glass-surface rounded-2xl p-6 space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-lg font-bold text-white">Active &amp; Saved Coupons</h3>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        মোট {coupons.length}টি কুপন · কপি, পজ বা ডিলিট করুন যেকোনো সময়।
-                      </p>
-                    </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-white">Active &amp; Saved Coupons</h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      মোট {coupons.length}টি কুপন · কপি, পজ বা ডিলিট করুন যেকোনো সময়।
+                    </p>
                   </div>
 
                   {coupons.length === 0 ? (
@@ -1471,7 +1757,445 @@ export function AdminDashboard({
               </section>
             )}
 
-            {/* TAB 5: PRICE & PAYMENT SETTINGS */}
+            {/* TAB 5: SITE CONTROLS, WHATSAPP, MAIN ADMIN PROFILE & TOOLS/SERVICES MEDIA */}
+            {activeTab === 'site' && (
+              <div className="space-y-6">
+                {/* Part A: WhatsApp Button, Announcement Bar & Main Admin Profile */}
+                <form
+                  onSubmit={handleSaveSiteContent}
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+                >
+                  {/* WhatsApp & Site Controls */}
+                  <section className="lg:col-span-7 glass-surface rounded-2xl p-6 space-y-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-lg font-bold text-white inline-flex items-center gap-2">
+                          <MessageCircle className="w-5 h-5 text-emerald-400" />
+                          <span>WhatsApp Button &amp; Site Controls</span>
+                        </h2>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          ওয়েবসাইটের ফ্লোটিং WhatsApp বাটন, টপ অ্যানাউন্সমেন্ট বার ও সাপোর্ট ইমেইল এখান থেকেই কন্ট্রোল করুন।
+                        </p>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-white cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={whatsappEnabled}
+                          onChange={(e) => setWhatsappEnabled(e.target.checked)}
+                          className="accent-emerald-500 w-4 h-4"
+                        />
+                        <span>WhatsApp ON</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                          WhatsApp Number (কান্ট্রি কোডসহ)
+                        </label>
+                        <input
+                          type="text"
+                          value={whatsappNumber}
+                          onChange={(e) => setWhatsappNumber(e.target.value)}
+                          placeholder="88017XXXXXXXX"
+                          className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm font-mono text-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                          Button Label
+                        </label>
+                        <input
+                          type="text"
+                          value={whatsappLabel}
+                          onChange={(e) => setWhatsappLabel(e.target.value)}
+                          placeholder="WhatsApp"
+                          className="w-full rounded-xl glass-input px-3.5 py-2.5 text-sm text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                        Default WhatsApp Greeting Message
+                      </label>
+                      <input
+                        type="text"
+                        value={whatsappMessage}
+                        onChange={(e) => setWhatsappMessage(e.target.value)}
+                        placeholder="আসসালামু আলাইকুম, আমি Klorix Stock সম্পর্কে জানতে চাই।"
+                        className="w-full rounded-xl glass-input px-3.5 py-2.5 text-xs text-white"
+                      />
+                    </div>
+
+                    {previewWaHref && (
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3.5 py-2.5 text-xs">
+                        <span className="text-emerald-200 truncate">
+                          Live Link: <span className="font-mono">{previewWaHref}</span>
+                        </span>
+                        <a
+                          href={previewWaHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-emerald-300 hover:text-emerald-200 shrink-0"
+                        >
+                          <span>Test</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Announcement Bar & Support Email */}
+                    <div className="pt-4 border-t border-white/10 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-slate-200">
+                          Top Announcement Banner (কুপন বা অফার ঘোষণা)
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={announcementEnabled}
+                            onChange={(e) => setAnnouncementEnabled(e.target.checked)}
+                            className="accent-[#ff1a75] w-4 h-4"
+                          />
+                          <span>Show Banner</span>
+                        </label>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={announcementText}
+                        onChange={(e) => setAnnouncementText(e.target.value)}
+                        placeholder="যেমন: স্পেশাল অফার! KLORIX20 কোড ব্যবহার করে ২০% ডিসকাউন্ট নিন।"
+                        className="w-full rounded-xl glass-input px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500"
+                      />
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                          Support / Contact Email (Footer)
+                        </label>
+                        <input
+                          type="email"
+                          value={supportEmail}
+                          onChange={(e) => setSupportEmail(e.target.value)}
+                          placeholder="klorixtech@gmail.com"
+                          className="w-full rounded-xl glass-input px-3.5 py-2.5 text-xs font-mono text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={savingSiteContent}
+                      className="px-6 py-3 rounded-xl btn-tech-primary font-bold text-sm inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                    >
+                      {savingSiteContent ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Save className="w-4 h-4" />
+                      )}
+                      <span>Save Site &amp; WhatsApp Settings</span>
+                    </button>
+                  </section>
+
+                  {/* Main Admin Profile Highlight Editor */}
+                  <section className="lg:col-span-5 glass-surface rounded-2xl p-6 space-y-4">
+                    <div>
+                      <h3 className="text-base font-bold text-white inline-flex items-center gap-2">
+                        <Crown className="w-4 h-4 text-[#ff4d94]" />
+                        <span>Main Admin Profile Highlight</span>
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Members সেকশনে আপনার Main Admin প্রোফাইলের ছবি, পদবি ও বায়ো কাস্টমাইজ করুন।
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                      {mainAdminAvatarUrl ? (
+                        <img
+                          src={mainAdminAvatarUrl}
+                          alt="Main Admin"
+                          referrerPolicy="no-referrer"
+                          className="w-16 h-16 rounded-2xl object-cover border-2 border-[#ff1a75]/70 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#ff1a75] to-indigo-600 flex items-center justify-center text-white text-xl font-extrabold shrink-0">
+                          {(mainAdminProfile.name || 'K').charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="space-y-2 flex-1 min-w-0">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg btn-tech-outline text-xs font-semibold cursor-pointer">
+                          {busyId === 'admin-avatar' ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5 text-[#ff4d94]" />
+                          )}
+                          <span>Upload Profile Photo</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleUploadAdminAvatar}
+                            className="hidden"
+                          />
+                        </label>
+                        {mainAdminAvatarUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setMainAdminAvatarUrl('')}
+                            className="block text-[11px] text-rose-300 hover:text-rose-200 cursor-pointer"
+                          >
+                            Remove photo
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                        Avatar Image URL (অথবা উপরে Upload করুন)
+                      </label>
+                      <input
+                        type="text"
+                        value={mainAdminAvatarUrl.startsWith('data:') ? '' : mainAdminAvatarUrl}
+                        onChange={(e) => setMainAdminAvatarUrl(e.target.value)}
+                        placeholder="https://example.com/admin-photo.jpg"
+                        className="w-full rounded-xl glass-input px-3 py-2 text-xs font-mono text-white placeholder:text-slate-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                        Role Title
+                      </label>
+                      <input
+                        type="text"
+                        value={mainAdminTitle}
+                        onChange={(e) => setMainAdminTitle(e.target.value)}
+                        placeholder="Founder & Lead Administrator"
+                        className="w-full rounded-xl glass-input px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                        Short Bio
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={mainAdminBio}
+                        onChange={(e) => setMainAdminBio(e.target.value)}
+                        placeholder="Klorix Stock Creator Suite — Platform Owner"
+                        className="w-full rounded-xl glass-input px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </section>
+                </form>
+
+                {/* Part B: Tools & Services Product-Style Showcase Image Manager */}
+                <section className="glass-surface rounded-2xl p-6 space-y-6">
+                  <div>
+                    <h2 className="text-lg font-bold text-white inline-flex items-center gap-2">
+                      <ImageIcon className="w-5 h-5 text-[#ff4d94]" />
+                      <span>Tools &amp; Services Image Manager (Link বা Upload)</span>
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      প্রতিটি টুল ও সার্ভিস কার্ডের উপরে প্রোডাক্ট কার্ডের মতো ইমেজ যুক্ত করুন। লিংক পেস্ট করে অথবা ডিভাইস থেকে আপলোড করে সেভ করলেই সাথে সাথে ওয়েবসাইটে দেখাবে।
+                    </p>
+                  </div>
+
+                  {/* Tools Media Grid */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-bold text-indigo-200">
+                      Creator Suite Tools (ডিফল্ট ইন্টারফেস অথবা কাস্টম ইমেজ)
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      {STUDIO_TOOLS.map((tool) => {
+                        const saved = siteMedia[tool.id];
+                        const isBusy = busyId === `media-${tool.id}`;
+                        return (
+                          <div
+                            key={tool.id}
+                            className="rounded-2xl overflow-hidden border border-white/10 bg-[#09051d]/80 flex flex-col"
+                          >
+                            <ToolInterfacePreview
+                              itemId={tool.id}
+                              title={tool.name}
+                              customImageUrl={saved?.imageUrl}
+                              showDefaultInterface={true}
+                            />
+                            <div className="p-4 space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <div>
+                                  <div className="text-sm font-bold text-white">{tool.name}</div>
+                                  <div className="text-[11px] text-slate-400">
+                                    {saved
+                                      ? saved.sourceType === 'upload'
+                                        ? 'Custom Uploaded Image Active'
+                                        : 'Custom Image URL Active'
+                                      : 'Showing Default Live UI Interface'}
+                                  </div>
+                                </div>
+                                {saved && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleResetMedia(tool.id, tool.name)}
+                                    className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                    <span>Reset</span>
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="flex gap-2">
+                                <input
+                                  type="url"
+                                  value={mediaUrlDrafts[tool.id] || ''}
+                                  onChange={(e) =>
+                                    setMediaUrlDrafts((prev) => ({
+                                      ...prev,
+                                      [tool.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Paste Image URL (https://...)"
+                                  className="flex-1 min-w-0 rounded-lg glass-input px-3 py-2 text-xs font-mono text-white placeholder:text-slate-500"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleSaveMediaUrl(tool.id, tool.name)}
+                                  className="px-3 py-2 rounded-lg btn-tech-primary text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                                >
+                                  {isBusy ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Link2 className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>Save</span>
+                                </button>
+                              </div>
+
+                              <label className="w-full py-2 px-3 rounded-lg border border-dashed border-indigo-400/35 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-200 text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                                <Upload className="w-3.5 h-3.5 text-[#ff4d94]" />
+                                <span>Upload Image from Device</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  disabled={isBusy}
+                                  onChange={(e) => handleUploadMediaFile(tool.id, tool.name, e)}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Services Media Grid */}
+                  <div className="space-y-3 pt-4 border-t border-white/10">
+                    <h3 className="text-sm font-bold text-indigo-200">
+                      Services &amp; Capabilities Cards (প্রোডাক্ট কার্ড স্টাইল ইমেজ)
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      {STUDIO_SERVICES.map((svc) => {
+                        const saved = siteMedia[svc.id];
+                        const isBusy = busyId === `media-${svc.id}`;
+                        return (
+                          <div
+                            key={svc.id}
+                            className="rounded-2xl overflow-hidden border border-white/10 bg-[#09051d]/80 flex flex-col"
+                          >
+                            {saved?.imageUrl ? (
+                              <ToolInterfacePreview
+                                itemId={svc.id}
+                                title={svc.title}
+                                customImageUrl={saved.imageUrl}
+                                showDefaultInterface={false}
+                              />
+                            ) : (
+                              <div className="aspect-[16/7] w-full bg-[#0c0725] border-b border-white/10 flex flex-col items-center justify-center text-xs text-slate-400 px-4 text-center">
+                                <ImageIcon className="w-5 h-5 text-indigo-400/70 mb-1.5" />
+                                <span>কোনো ইমেজ যুক্ত নেই — নিচে লিংক বা আপলোড করলে কার্ডের উপরে দেখাবে</span>
+                              </div>
+                            )}
+
+                            <div className="p-4 space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="text-[11px] font-mono text-indigo-300">
+                                    {svc.code}
+                                  </div>
+                                  <div className="text-sm font-bold text-white truncate">
+                                    {svc.title}
+                                  </div>
+                                </div>
+                                {saved && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleResetMedia(svc.id, svc.title)}
+                                    className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                    <span>Remove</span>
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="flex gap-2">
+                                <input
+                                  type="url"
+                                  value={mediaUrlDrafts[svc.id] || ''}
+                                  onChange={(e) =>
+                                    setMediaUrlDrafts((prev) => ({
+                                      ...prev,
+                                      [svc.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Paste Image URL (https://...)"
+                                  className="flex-1 min-w-0 rounded-lg glass-input px-3 py-2 text-xs font-mono text-white placeholder:text-slate-500"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleSaveMediaUrl(svc.id, svc.title)}
+                                  className="px-3 py-2 rounded-lg btn-tech-primary text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                                >
+                                  {isBusy ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Link2 className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>Save</span>
+                                </button>
+                              </div>
+
+                              <label className="w-full py-2 px-3 rounded-lg border border-dashed border-indigo-400/35 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-200 text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                                <Upload className="w-3.5 h-3.5 text-[#ff4d94]" />
+                                <span>Upload Image from Device</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  disabled={isBusy}
+                                  onChange={(e) => handleUploadMediaFile(svc.id, svc.title, e)}
+                                  className="hidden"
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* TAB 6: PRICE & PAYMENT SETTINGS */}
             {activeTab === 'settings' && (
               <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <form
@@ -1606,7 +2330,7 @@ export function AdminDashboard({
                   <div className="pt-3 border-t border-white/10 flex items-start gap-2 text-xs text-slate-400">
                     <ShieldAlert className="w-4 h-4 text-[#ff4d94] shrink-0 mt-0.5" />
                     <span>
-                      নতুন প্রাইসিং, কুপন ও অ্যাডমিন রোল সবকিছু রিয়েল-টাইমে Firestore থেকে সিঙ্ক হয়।
+                      নতুন প্রাইসিং, কুপন, ইমেজ, WhatsApp বাটন ও অ্যাডমিন রোল সবকিছু রিয়েল-টাইমে Firestore থেকে সিঙ্ক হয়।
                     </span>
                   </div>
                 </div>

@@ -6,12 +6,13 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Relative base ensures built HTML/CSS/JS/media resolve cleanly on both
+    // GitHub Pages (custom domain or repo subpath) and Vercel deployments.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies src/assets into dist/ and generates GitHub Pages static helpers (.nojekyll + 404.html)
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -24,6 +25,19 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          if (fs.existsSync(distDir)) {
+            // Ensure GitHub Pages serves static assets without Jekyll interference
+            const nojekyllPath = path.resolve(distDir, '.nojekyll');
+            if (!fs.existsSync(nojekyllPath)) {
+              fs.writeFileSync(nojekyllPath, '');
+            }
+            // SPA fallback for direct URL reloads on GitHub Pages
+            const indexHtml = path.resolve(distDir, 'index.html');
+            const notFoundHtml = path.resolve(distDir, '404.html');
+            if (fs.existsSync(indexHtml)) {
+              fs.copyFileSync(indexHtml, notFoundHtml);
+            }
           }
         },
       },

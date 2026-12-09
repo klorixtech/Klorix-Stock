@@ -25,7 +25,7 @@ export function BrandLogo({ size = 'md', onClick, className = '' }: BrandLogoPro
     <span className={`inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 ${className}`}>
       {!imgError ? (
         <img
-          src="/logo.png"
+          src="./logo.png"
           alt="Klorix Stock Logo"
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}

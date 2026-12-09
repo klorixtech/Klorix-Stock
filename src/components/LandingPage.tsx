@@ -9,23 +9,29 @@ import {
   Image as ImageIcon,
   Layers,
   Lock,
+  Megaphone,
   Menu,
   Palette,
   ScanSearch,
   Tag,
   X,
 } from 'lucide-react';
-import { STUDIO_TOOLS } from '../config/tools';
+import { STUDIO_SERVICES, STUDIO_TOOLS } from '../config/tools';
 import {
   PLAN_MONTH_OPTIONS,
   calculatePlanPrice,
   type PaymentConfig,
+  type SiteContentConfig,
+  type SiteMediaMap,
 } from '../types/klorix';
 import { BrandLogo } from './BrandLogo';
 import { TechCircuitBackdrop } from './TechCircuitBackdrop';
+import { ToolInterfacePreview } from './ToolInterfacePreview';
 
 interface LandingPageProps {
   paymentConfig: PaymentConfig;
+  siteContent: SiteContentConfig;
+  siteMedia: SiteMediaMap;
   accessNotice?: string | null;
   onDismissNotice?: () => void;
   onNavigateLogin: () => void;
@@ -48,6 +54,8 @@ const SAMPLE_CATEGORIES = [
 
 export function LandingPage({
   paymentConfig,
+  siteContent,
+  siteMedia,
   accessNotice,
   onDismissNotice,
   onNavigateLogin,
@@ -64,6 +72,16 @@ export function LandingPage({
     <div className="relative min-h-screen w-full flex flex-col text-slate-100 overflow-x-clip">
       {/* High-Tech Midnight-Indigo Circuit Traces + Subtle Animated Adobe Stock Glass Emblems */}
       <TechCircuitBackdrop variant="hero" showFloatingIcons={true} />
+
+      {/* Optional Admin-Controlled Announcement Banner */}
+      {siteContent.announcementEnabled && siteContent.announcementText.trim() && (
+        <div className="relative z-40 w-full bg-gradient-to-r from-indigo-950 via-[#2a0a3d] to-indigo-950 border-b border-[#ff1a75]/30 px-4 py-2 text-center text-xs font-medium text-pink-100">
+          <div className="inline-flex items-center justify-center gap-2">
+            <Megaphone className="w-3.5 h-3.5 text-[#ff4d94] shrink-0" />
+            <span>{siteContent.announcementText}</span>
+          </div>
+        </div>
+      )}
 
       {/* Top Navbar (Clean 3-Zone Contract — Zero Admin Login Exposure) */}
       <header className="sticky top-0 z-40 w-full glass-nav">
@@ -83,7 +101,7 @@ export function LandingPage({
               href="#features"
               className="hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              Features
+              Services
             </a>
             <a
               href="#pricing"
@@ -148,7 +166,7 @@ export function LandingPage({
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-3 py-2.5 rounded-lg text-sm text-slate-200 hover:bg-white/5"
               >
-                Features
+                Services
               </a>
               <a
                 href="#pricing"
@@ -315,7 +333,6 @@ export function LandingPage({
                 {/* High-Tech Glass Preview Stage */}
                 <div className="rounded-xl overflow-hidden border border-indigo-400/20 bg-[#070416]">
                   <div className="aspect-video relative flex items-center justify-center bg-gradient-to-br from-[#140a3a] via-[#1c0f4d] to-[#0b0724] p-5 overflow-hidden">
-                    {/* Crisp Inner Circuit Geometry */}
                     <svg
                       viewBox="0 0 420 230"
                       fill="none"
@@ -328,7 +345,6 @@ export function LandingPage({
                       <circle cx="296" cy="48" r="3" fill="#ff1a75" />
                     </svg>
 
-                    {/* Center Glassmorphic Asset Preview Card */}
                     <div className="relative z-10 w-full max-w-[300px] rounded-2xl bg-[#10092d]/85 backdrop-blur-xl border border-white/15 p-4 shadow-2xl space-y-3">
                       <div className="flex items-center justify-between text-[11px] font-mono">
                         <span className="text-[#ff4d94] font-semibold">ADOBE STOCK READY</span>
@@ -390,7 +406,7 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Studio Tools Ecosystem Section */}
+        {/* Studio Tools Ecosystem Section — Product-Card Style Top Interface / Custom Image + Text Below */}
         <section id="tools" className="w-full border-t border-white/[0.08]">
           <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 py-16 sm:py-20">
             <div className="max-w-3xl">
@@ -409,87 +425,99 @@ export function LandingPage({
             <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 xl:gap-8">
               {STUDIO_TOOLS.map((tool) => {
                 const isLive = tool.status === 'live';
+                const customImg = siteMedia[tool.id]?.imageUrl;
                 return (
-                  <div
+                  <article
                     key={tool.id}
-                    className={`glass-surface rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 transition-colors hover:border-[#ff1a75]/35 ${
+                    className={`group glass-surface rounded-2xl overflow-hidden flex flex-col transition-colors hover:border-[#ff1a75]/40 ${
                       isLive ? '' : 'opacity-80'
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="inline-flex items-center gap-2 text-xs font-medium text-indigo-300">
-                          {tool.id === 'ai-image-generator' ? (
-                            <ImageIcon className="w-4 h-4 shrink-0 text-[#ff4d94]" />
-                          ) : tool.id === 'stock-image-tagger' ? (
-                            <ScanSearch className="w-4 h-4 shrink-0 text-[#ff4d94]" />
-                          ) : tool.id === 'stock-video-tagger' ? (
-                            <Clapperboard className="w-4 h-4 shrink-0 text-[#ff4d94]" />
-                          ) : (
-                            <Film className="w-4 h-4 shrink-0 text-[#ff4d94]" />
-                          )}
-                          <span>{tool.tagline}</span>
-                        </span>
-                        <span
-                          className={`text-xs font-mono font-semibold shrink-0 ${
-                            isLive ? 'text-emerald-400' : 'text-slate-400'
-                          }`}
-                        >
-                          {isLive ? 'Live' : 'Upcoming'}
-                        </span>
-                      </div>
+                    {/* Top Product-Style Interface / Custom Image Showcase */}
+                    <ToolInterfacePreview
+                      itemId={tool.id}
+                      title={tool.name}
+                      customImageUrl={customImg}
+                      showDefaultInterface={true}
+                    />
 
-                      <h3 className="mt-3 text-xl sm:text-2xl font-bold text-white">
-                        {tool.name}
-                      </h3>
-                      <p className="mt-2.5 text-sm text-slate-300/90 leading-relaxed">
-                        {tool.description}
-                      </p>
-
-                      <div className="mt-5 pt-4 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-300">
-                        {tool.highlights.map((item) => (
-                          <div key={item} className="flex items-center gap-2">
-                            {isLive ? (
-                              <Check className="w-3.5 h-3.5 text-[#ff4d94] shrink-0" />
+                    {/* Card Details Below Media */}
+                    <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between gap-6">
+                      <div>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="inline-flex items-center gap-2 text-xs font-medium text-indigo-300">
+                            {tool.id === 'ai-image-generator' ? (
+                              <ImageIcon className="w-4 h-4 shrink-0 text-[#ff4d94]" />
+                            ) : tool.id === 'stock-image-tagger' ? (
+                              <ScanSearch className="w-4 h-4 shrink-0 text-[#ff4d94]" />
+                            ) : tool.id === 'stock-video-tagger' ? (
+                              <Clapperboard className="w-4 h-4 shrink-0 text-[#ff4d94]" />
                             ) : (
-                              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                              <Film className="w-4 h-4 shrink-0 text-[#ff4d94]" />
                             )}
-                            <span>{item}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                            <span>{tool.tagline}</span>
+                          </span>
+                          <span
+                            className={`text-xs font-mono font-semibold shrink-0 ${
+                              isLive ? 'text-emerald-400' : 'text-slate-400'
+                            }`}
+                          >
+                            {isLive ? 'Live' : 'Upcoming'}
+                          </span>
+                        </div>
 
-                    {isLive ? (
-                      <button
-                        type="button"
-                        onClick={() => (isLoggedIn ? onOpenDashboard() : onNavigateRegister())}
-                        className="w-full sm:w-fit px-5 py-2.5 rounded-xl btn-tech-outline font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <span>{isLoggedIn ? `Launch ${tool.name}` : 'Get Access Now'}</span>
-                        <ArrowRight className="w-4 h-4 text-[#ff4d94]" />
-                      </button>
-                    ) : (
-                      <div className="text-xs text-slate-400 font-medium">
-                        আসন্ন রিলিজে যুক্ত হবে।
+                        <h3 className="mt-3 text-xl sm:text-2xl font-bold text-white">
+                          {tool.name}
+                        </h3>
+                        <p className="mt-2.5 text-sm text-slate-300/90 leading-relaxed">
+                          {tool.description}
+                        </p>
+
+                        <div className="mt-5 pt-4 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-300">
+                          {tool.highlights.map((item) => (
+                            <div key={item} className="flex items-center gap-2">
+                              {isLive ? (
+                                <Check className="w-3.5 h-3.5 text-[#ff4d94] shrink-0" />
+                              ) : (
+                                <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                              )}
+                              <span>{item}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    )}
-                  </div>
+
+                      {isLive ? (
+                        <button
+                          type="button"
+                          onClick={() => (isLoggedIn ? onOpenDashboard() : onNavigateRegister())}
+                          className="w-full sm:w-fit px-5 py-2.5 rounded-xl btn-tech-outline font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <span>{isLoggedIn ? `Launch ${tool.name}` : 'Get Access Now'}</span>
+                          <ArrowRight className="w-4 h-4 text-[#ff4d94]" />
+                        </button>
+                      ) : (
+                        <div className="text-xs text-slate-400 font-medium">
+                          আসন্ন রিলিজে যুক্ত হবে।
+                        </div>
+                      )}
+                    </div>
+                  </article>
                 );
               })}
             </div>
           </div>
         </section>
 
-        {/* Features Section (Asymmetric Bento Grid) */}
+        {/* Services & Capabilities Section (Asymmetric Bento Grid + Optional Admin Product-Style Images) */}
         <section id="features" className="w-full border-t border-white/[0.08]">
           <div className="w-full px-4 sm:px-6 md:px-10 lg:px-12 xl:px-16 2xl:px-20 py-16 sm:py-20">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold text-[#ff4d94] mb-2">
-                Creator Suite Capabilities
+                Services &amp; Core Capabilities
               </p>
               <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white text-balance">
-                কন্ট্রিবিউটরদের প্রোডাকশন স্পিড বাড়ানোর অটোমেটেড ইঞ্জিন
+                কন্ট্রিবিউটরদের প্রোডাকশন স্পিড বাড়ানোর অটোমেটেড সার্ভিস
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-300/85 leading-relaxed">
                 আইডিয়া জেনারেশন, AI ভিশন অ্যানালাইসিস, 4K এক্সপোর্ট এবং XMP/IPTC বাইনারি মেটাডেটা — সবকিছু এক প্ল্যাটফর্মে।
@@ -497,101 +525,80 @@ export function LandingPage({
             </div>
 
             <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 xl:gap-8">
-              {/* Feature 01 — Wide 2-col */}
-              <div className="md:col-span-2 glass-surface rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
-                <div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-xs font-mono text-indigo-300">01. Category Engine</span>
-                    <Layers className="w-5 h-5 text-[#ff4d94] shrink-0" />
-                  </div>
-                  <h3 className="mt-3 text-lg sm:text-xl font-bold text-white">
-                    All 21 Official Adobe Stock Categories
-                  </h3>
-                  <p className="mt-2.5 text-sm text-slate-300/90 leading-relaxed max-w-2xl">
-                    Animals থেকে Travel পর্যন্ত Adobe Stock-এর ২১টি অফিশিয়াল ক্যাটাগরিতে অটো-রোটেশন
-                    করে ইউনিক কমার্শিয়াল ভিডিও ও ভেক্টর কনসেপ্ট তৈরি করে এবং ডাউনলোডের সময় ফাইলের নামে ক্যাটাগরি প্রিন্ট করে দেয়।
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-white/[0.08] flex flex-wrap gap-x-4 gap-y-2 text-xs font-mono text-slate-400">
-                  {SAMPLE_CATEGORIES.map((cat) => (
-                    <span key={cat}>{cat}</span>
-                  ))}
-                  <span className="text-[#ff4d94]">+ 13 more official categories</span>
-                </div>
-              </div>
+              {STUDIO_SERVICES.map((svc) => {
+                const customImg = siteMedia[svc.id]?.imageUrl;
+                return (
+                  <article
+                    key={svc.id}
+                    className={`group glass-surface rounded-2xl overflow-hidden flex flex-col transition-colors hover:border-[#ff1a75]/35 ${
+                      svc.wide ? 'md:col-span-2' : ''
+                    }`}
+                  >
+                    {/* Optional Admin-Uploaded / Linked Product-Style Image Above Text */}
+                    <ToolInterfacePreview
+                      itemId={svc.id}
+                      title={svc.title}
+                      customImageUrl={customImg}
+                      showDefaultInterface={false}
+                    />
 
-              {/* Feature 02 — 1-col */}
-              <div className="glass-surface rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
-                <div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-xs font-mono text-indigo-300">02. GPU Renderer</span>
-                    <Cpu className="w-5 h-5 text-[#ff4d94] shrink-0" />
-                  </div>
-                  <h3 className="mt-3 text-lg sm:text-xl font-bold text-white">
-                    4K 60Mbps GPU Turbo Render
-                  </h3>
-                  <p className="mt-2.5 text-sm text-slate-300/90 leading-relaxed">
-                    Zero-Copy WebCodecs হার্ডওয়্যার অ্যাক্সিলারেটেড H.264 এনকোডার দিয়ে সরাসরি ব্রাউজারেই
-                    60 Mbps 4K UHD এবং 35 Mbps 1080p MP4 দ্রুত রেন্ডার ও ডাউনলোড করুন।
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-white/[0.08] text-xs font-mono text-slate-400 tabular-nums">
-                  3840×2160 · 30/60 FPS · Auto Mute
-                </div>
-              </div>
+                    <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between gap-6">
+                      <div>
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-xs font-mono text-indigo-300">{svc.code}</span>
+                          {svc.id === 'service-categories' ? (
+                            <Layers className="w-5 h-5 text-[#ff4d94] shrink-0" />
+                          ) : svc.id === 'service-renderer' ? (
+                            <Cpu className="w-5 h-5 text-[#ff4d94] shrink-0" />
+                          ) : svc.id === 'service-metadata' ? (
+                            <FileCode2 className="w-5 h-5 text-[#ff4d94] shrink-0" />
+                          ) : (
+                            <Palette className="w-5 h-5 text-[#ff4d94] shrink-0" />
+                          )}
+                        </div>
+                        <h3 className="mt-3 text-lg sm:text-xl font-bold text-white">
+                          {svc.title}
+                        </h3>
+                        <p className="mt-2.5 text-sm text-slate-300/90 leading-relaxed max-w-2xl">
+                          {svc.description}
+                        </p>
+                      </div>
 
-              {/* Feature 03 — 1-col */}
-              <div className="glass-surface rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
-                <div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-xs font-mono text-indigo-300">03. Binary SEO</span>
-                    <FileCode2 className="w-5 h-5 text-[#ff4d94] shrink-0" />
-                  </div>
-                  <h3 className="mt-3 text-lg sm:text-xl font-bold text-white">
-                    Auto XMP, IPTC &amp; Acceptance Score
-                  </h3>
-                  <p className="mt-2.5 text-sm text-slate-300/90 leading-relaxed">
-                    প্রতিটি ইমেজ ও ভিডিওতে Adobe XMP + IPTC মেটাডেটা, ৪৯টি কিওয়ার্ড এবং Adobe Stock Acceptance Probability স্কোর অটোমেটিক তৈরি হয়।
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-white/[0.08] text-xs font-mono text-slate-400">
-                  XMP UUID · IPTC APP13 · Adobe CSV
-                </div>
-              </div>
-
-              {/* Feature 04 — Wide 2-col */}
-              <div className="md:col-span-2 glass-surface rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
-                <div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-xs font-mono text-indigo-300">04. Compositing</span>
-                    <Palette className="w-5 h-5 text-[#ff4d94] shrink-0" />
-                  </div>
-                  <h3 className="mt-3 text-lg sm:text-xl font-bold text-white">
-                    Chroma Key Green/Blue Screen &amp; Batch Export
-                  </h3>
-                  <p className="mt-2.5 text-sm text-slate-300/90 leading-relaxed max-w-2xl">
-                    পিওর Chroma Green (#00FF00), Chroma Blue (#0047FF), Black Matte এবং White Studio ব্যাকগ্রাউন্ড সাপোর্ট। সাথে একক ও Select All স্মার্ট ব্যাচ ডাউনলোড।
-                  </p>
-                </div>
-                <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs text-slate-300">
-                  <span className="inline-flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-sm bg-[#00FF00] border border-white/20" />
-                    Chroma Green
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-sm bg-[#0047FF] border border-white/20" />
-                    Chroma Blue
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-sm bg-black border border-white/25" />
-                    Black Matte
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-sm bg-white border border-white/20" />
-                    White Studio
-                  </span>
-                </div>
-              </div>
+                      {svc.id === 'service-categories' ? (
+                        <div className="pt-4 border-t border-white/[0.08] flex flex-wrap gap-x-4 gap-y-2 text-xs font-mono text-slate-400">
+                          {SAMPLE_CATEGORIES.map((cat) => (
+                            <span key={cat}>{cat}</span>
+                          ))}
+                          <span className="text-[#ff4d94]">{svc.footerMeta}</span>
+                        </div>
+                      ) : svc.id === 'service-compositing' ? (
+                        <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs text-slate-300">
+                          <span className="inline-flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-sm bg-[#00FF00] border border-white/20" />
+                            Chroma Green
+                          </span>
+                          <span className="inline-flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-sm bg-[#0047FF] border border-white/20" />
+                            Chroma Blue
+                          </span>
+                          <span className="inline-flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-sm bg-black border border-white/25" />
+                            Black Matte
+                          </span>
+                          <span className="inline-flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-sm bg-white border border-white/20" />
+                            White Studio
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="pt-4 border-t border-white/[0.08] text-xs font-mono text-slate-400 tabular-nums">
+                          {svc.footerMeta}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -719,13 +726,24 @@ export function LandingPage({
             <BrandLogo size="sm" />
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span>© {new Date().getFullYear()} Klorix Stock. All rights reserved.</span>
+            {siteContent.supportEmail && (
+              <>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <a
+                  href={`mailto:${siteContent.supportEmail}`}
+                  className="hover:text-slate-200 transition-colors"
+                >
+                  {siteContent.supportEmail}
+                </a>
+              </>
+            )}
           </div>
           <div className="flex items-center gap-6">
             <a href="#tools" className="hover:text-slate-200 transition-colors">
               Tools
             </a>
             <a href="#features" className="hover:text-slate-200 transition-colors">
-              Features
+              Services
             </a>
             <a href="#pricing" className="hover:text-slate-200 transition-colors">
               Pricing

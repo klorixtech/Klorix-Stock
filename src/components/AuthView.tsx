@@ -127,7 +127,7 @@ export function AuthView({
           {/* Card Header */}
           <div className="flex flex-col items-center text-center">
             <img
-              src="/logo.png"
+              src="./logo.png"
               alt="Klorix Stock"
               referrerPolicy="no-referrer"
               className="w-12 h-12 object-contain mb-3"

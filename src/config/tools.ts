@@ -9,10 +9,18 @@ export interface StudioToolDefinition {
   highlights: string[];
 }
 
+export interface StudioServiceDefinition {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  footerMeta: string;
+  wide?: boolean;
+}
+
 /**
  * Central Tools Registry for Klorix Stock.
- * Add new subscriber tools (e.g. Image Generator, Metadata Batcher) here
- * to automatically expose them across the Landing Page and Subscriber Studio.
+ * Uses relative `./` paths so both Vercel and GitHub Pages (root or subpath) resolve cleanly.
  */
 export const STUDIO_TOOLS: StudioToolDefinition[] = [
   {
@@ -23,7 +31,7 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     description:
       '২১টি অফিশিয়াল Adobe Stock ক্যাটাগরি, ১২টি রেডিমেড প্রিসেট, Simple ও 4-Step Advanced AI ইঞ্জিন, Chroma Key এবং অটোমেটিক XMP মেটাডেটা ইনজেকশনসহ 4K MP4 রেন্ডারার।',
     status: 'live',
-    iframeSrc: '/tool_10.html',
+    iframeSrc: './tool_10.html',
     highlights: [
       '21 Official Adobe Stock Categories',
       '4K 60Mbps GPU Turbo WebCodecs',
@@ -39,7 +47,7 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     description:
       '২১টি অফিশিয়াল Adobe Stock ক্যাটাগরি, শেয়ার্ড Gemini API কানেকশন, 16MP (5333×3000) ও 8K JPEG/SVG এক্সপোর্ট এবং অটোমেটিক XMP মেটাডেটা ও ৪৯টি কিওয়ার্ড ইনজেকশন।',
     status: 'live',
-    iframeSrc: '/image_tool.html',
+    iframeSrc: './image_tool.html',
     highlights: [
       '21 Official Adobe Stock Categories',
       'Shared Gemini API Key Rotation',
@@ -55,7 +63,7 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     description:
       'Gemini, ChatGPT বা যেকোনো জায়গার ইমেজ আপলোড করলেই AI Vision স্ক্যান করে Adobe Stock টাইটেল, ৪৯টি কিওয়ার্ড, ক্যাটাগরি ও Generative AI/Release টিক-চিহ্ন গাইড দেবে — ডাউনলোডে XMP/IPTC এমবেড ও ক্যাটাগরি নামে রিনেম হবে।',
     status: 'live',
-    iframeSrc: '/image_tagger.html',
+    iframeSrc: './image_tagger.html',
     highlights: [
       'Auto AI Vision Scan & Checklist Guide',
       'Dual XMP APP1 + IPTC APP13 Embed',
@@ -71,13 +79,50 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     description:
       'যেকোনো জায়গার ভিডিও আপলোড করলে ৪টি ফ্রেম স্ক্যান করে টাইটেল, ৪৮টি কিওয়ার্ড, ক্যাটাগরি ও Adobe Stock টিক-চিহ্ন গাইড দেবে — ডাউনলোডে সাউন্ড মিউট, ৩৫–৬০ Mbps অপ্টিমাইজ ও MP4 XMP এমবেড হবে।',
     status: 'live',
-    iframeSrc: '/video_tagger.html',
+    iframeSrc: './video_tagger.html',
     highlights: [
       '4-Keyframe Vision & Upload Checklist',
       'Auto Audio Mute & 35–60 Mbps H.264',
       'Binary MP4 XMP UUID & UDTA Embed',
       'Category-Printed Rename & Adobe CSV',
     ],
+  },
+];
+
+export const STUDIO_SERVICES: StudioServiceDefinition[] = [
+  {
+    id: 'service-categories',
+    code: '01. Category Engine',
+    title: 'All 21 Official Adobe Stock Categories',
+    description:
+      'Animals থেকে Travel পর্যন্ত Adobe Stock-এর ২১টি অফিশিয়াল ক্যাটাগরিতে অটো-রোটেশন করে ইউনিক কমার্শিয়াল ভিডিও ও ভেক্টর কনসেপ্ট তৈরি করে এবং ডাউনলোডের সময় ফাইলের নামে ক্যাটাগরি প্রিন্ট করে দেয়।',
+    footerMeta: '+ 13 more official categories',
+    wide: true,
+  },
+  {
+    id: 'service-renderer',
+    code: '02. GPU Renderer',
+    title: '4K 60Mbps GPU Turbo Render',
+    description:
+      'Zero-Copy WebCodecs হার্ডওয়্যার অ্যাক্সিলারেটেড H.264 এনকোডার দিয়ে সরাসরি ব্রাউজারেই 60 Mbps 4K UHD এবং 35 Mbps 1080p MP4 দ্রুত রেন্ডার ও ডাউনলোড করুন।',
+    footerMeta: '3840×2160 · 30/60 FPS · Auto Mute',
+  },
+  {
+    id: 'service-metadata',
+    code: '03. Binary SEO',
+    title: 'Auto XMP, IPTC & Acceptance Score',
+    description:
+      'প্রতিটি ইমেজ ও ভিডিওতে Adobe XMP + IPTC মেটাডেটা, ৪৯টি কিওয়ার্ড এবং Adobe Stock Acceptance Probability স্কোর অটোমেটিক তৈরি হয়।',
+    footerMeta: 'XMP UUID · IPTC APP13 · Adobe CSV',
+  },
+  {
+    id: 'service-compositing',
+    code: '04. Compositing',
+    title: 'Chroma Key Green/Blue Screen & Batch Export',
+    description:
+      'পিওর Chroma Green (#00FF00), Chroma Blue (#0047FF), Black Matte এবং White Studio ব্যাকগ্রাউন্ড সাপোর্ট। সাথে একক ও Select All স্মার্ট ব্যাচ ডাউনলোড।',
+    footerMeta: 'Chroma Green · Chroma Blue · Black Matte · White Studio',
+    wide: true,
   },
 ];
 

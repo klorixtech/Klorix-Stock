@@ -47,6 +47,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Public site controls (WhatsApp button, announcement banner, main admin spotlight, footer contact)
+    match /settings/siteContent {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Public tool & service showcase images (one document per tool/service ID)
+    match /siteMedia/{mediaId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // User profiles (users can only read own profile & create initial locked profile; only Admin can manage subscriptions & admin roles)
     match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();

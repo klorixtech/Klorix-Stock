@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { CheckCircle2, Info, Loader2, X, XCircle } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthView } from './components/AuthView';
 import { LandingPage } from './components/LandingPage';
 import { SubscriberDashboard } from './components/SubscriberDashboard';
 import { SubscriptionCheckout } from './components/SubscriptionCheckout';
+import { WhatsAppButton } from './components/WhatsAppButton';
 import { auth, db, ensureUserDocument, isUserAdmin } from './lib/firebase';
 import {
   DEFAULT_PAYMENT_CONFIG,
+  DEFAULT_SITE_CONTENT,
   clearStudioGrant,
   isSubscriptionActive,
   type AppView,
   type PaymentConfig,
+  type SiteContentConfig,
+  type SiteMediaMap,
   type UserProfile,
 } from './types/klorix';
 
@@ -30,6 +34,8 @@ export default function App() {
   const [profileLoading, setProfileLoading] = useState(false);
 
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
+  const [siteContent, setSiteContent] = useState<SiteContentConfig>(DEFAULT_SITE_CONTENT);
+  const [siteMedia, setSiteMedia] = useState<SiteMediaMap>({});
   const [view, setView] = useState<AppView>('landing');
   const [selectedPlanMonths, setSelectedPlanMonths] = useState<number | null>(null);
   const [accessNotice, setAccessNotice] = useState<string | null>(null);
@@ -102,6 +108,89 @@ export default function App() {
 
     return () => unsub();
   }, [user?.uid]);
+
+  // Real-time listener for settings/siteContent (WhatsApp button, banner, main admin spotlight)
+  useEffect(() => {
+    const ref = doc(db, 'settings', 'siteContent');
+    const unsub = onSnapshot(
+      ref,
+      (snap) => {
+        if (!snap.exists()) {
+          setSiteContent(DEFAULT_SITE_CONTENT);
+          return;
+        }
+        const d = snap.data();
+        setSiteContent({
+          whatsappEnabled:
+            typeof d.whatsappEnabled === 'boolean'
+              ? d.whatsappEnabled
+              : DEFAULT_SITE_CONTENT.whatsappEnabled,
+          whatsappNumber:
+            typeof d.whatsappNumber === 'string'
+              ? d.whatsappNumber.trim()
+              : DEFAULT_SITE_CONTENT.whatsappNumber,
+          whatsappLabel:
+            typeof d.whatsappLabel === 'string' && d.whatsappLabel.trim()
+              ? d.whatsappLabel.trim()
+              : DEFAULT_SITE_CONTENT.whatsappLabel,
+          whatsappMessage:
+            typeof d.whatsappMessage === 'string'
+              ? d.whatsappMessage
+              : DEFAULT_SITE_CONTENT.whatsappMessage,
+          announcementEnabled: Boolean(d.announcementEnabled),
+          announcementText: typeof d.announcementText === 'string' ? d.announcementText : '',
+          supportEmail:
+            typeof d.supportEmail === 'string'
+              ? d.supportEmail.trim()
+              : DEFAULT_SITE_CONTENT.supportEmail,
+          mainAdminTitle:
+            typeof d.mainAdminTitle === 'string' && d.mainAdminTitle.trim()
+              ? d.mainAdminTitle.trim()
+              : DEFAULT_SITE_CONTENT.mainAdminTitle,
+          mainAdminBio:
+            typeof d.mainAdminBio === 'string'
+              ? d.mainAdminBio
+              : DEFAULT_SITE_CONTENT.mainAdminBio,
+          mainAdminAvatarUrl:
+            typeof d.mainAdminAvatarUrl === 'string' ? d.mainAdminAvatarUrl.trim() : '',
+          updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : undefined,
+        });
+      },
+      () => {
+        setSiteContent(DEFAULT_SITE_CONTENT);
+      }
+    );
+
+    return () => unsub();
+  }, []);
+
+  // Real-time listener for siteMedia collection (custom images for Tools & Services)
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, 'siteMedia'),
+      (snap) => {
+        const next: SiteMediaMap = {};
+        snap.docs.forEach((d) => {
+          const data = d.data();
+          if (typeof data.imageUrl === 'string' && data.imageUrl.trim()) {
+            next[d.id] = {
+              id: d.id,
+              imageUrl: data.imageUrl.trim(),
+              sourceType: data.sourceType === 'upload' ? 'upload' : 'url',
+              updatedAt: Number(data.updatedAt || 0),
+              updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
+            };
+          }
+        });
+        setSiteMedia(next);
+      },
+      () => {
+        setSiteMedia({});
+      }
+    );
+
+    return () => unsub();
+  }, []);
 
   // Firebase Auth state observer
   useEffect(() => {
@@ -252,7 +341,7 @@ export default function App() {
       return (
         <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-slate-300 px-4">
           <img
-            src="/logo.png"
+            src="./logo.png"
             alt="Klorix Stock"
             referrerPolicy="no-referrer"
             className="w-12 h-12 object-contain"
@@ -282,6 +371,8 @@ export default function App() {
         <AdminDashboard
           user={user}
           paymentConfig={paymentConfig}
+          siteContent={siteContent}
+          siteMedia={siteMedia}
           onLogout={handleLogout}
           onBackHome={() => setView('landing')}
           onToast={pushToast}
@@ -322,6 +413,8 @@ export default function App() {
     return (
       <LandingPage
         paymentConfig={paymentConfig}
+        siteContent={siteContent}
+        siteMedia={siteMedia}
         accessNotice={accessNotice}
         onDismissNotice={() => setAccessNotice(null)}
         onNavigateLogin={() => setView('login')}
@@ -336,15 +429,21 @@ export default function App() {
     );
   }
 
+  const showFloatingWhatsApp = view !== 'admin' && view !== 'dashboard';
+
   return (
     <>
       {renderView()}
+
+      {showFloatingWhatsApp && <WhatsAppButton siteContent={siteContent} />}
 
       {/* Toast Notifications */}
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)]"
+          className={`fixed right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] ${
+            showFloatingWhatsApp && siteContent.whatsappEnabled ? 'bottom-20' : 'bottom-4'
+          }`}
         >
           {toasts.map((t) => (
             <div

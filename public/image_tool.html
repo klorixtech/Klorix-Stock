@@ -8,9 +8,9 @@
       function blockAccess() {
         try { document.documentElement.style.display = "none"; window.stop(); } catch (_) {}
         try {
-          if (window.top && window.top !== window.self) window.top.location.replace("/?access=restricted");
-          else window.location.replace("/?access=restricted");
-        } catch (_) { window.location.replace("/?access=restricted"); }
+          if (window.top && window.top !== window.self) window.top.location.replace("./?access=restricted");
+          else window.location.replace("./?access=restricted");
+        } catch (_) { window.location.replace("./?access=restricted"); }
       }
       function hasValidGrant() {
         try {

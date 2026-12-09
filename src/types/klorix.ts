@@ -7,6 +7,30 @@ export interface PaymentConfig {
   updatedAt?: number;
 }
 
+export interface SiteContentConfig {
+  whatsappEnabled: boolean;
+  whatsappNumber: string;
+  whatsappLabel: string;
+  whatsappMessage: string;
+  announcementEnabled: boolean;
+  announcementText: string;
+  supportEmail: string;
+  mainAdminTitle: string;
+  mainAdminBio: string;
+  mainAdminAvatarUrl: string;
+  updatedAt?: number;
+}
+
+export interface SiteMediaEntry {
+  id: string;
+  imageUrl: string;
+  sourceType: 'url' | 'upload';
+  updatedAt: number;
+  updatedBy?: string;
+}
+
+export type SiteMediaMap = Record<string, SiteMediaEntry>;
+
 export interface UserProfile {
   uid: string;
   name: string;
@@ -103,6 +127,78 @@ export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
   paymentNote:
     'উপরের পার্সোনাল নাম্বারে Send Money (সেন্ড মানি) করে আপনার নাম্বার এবং Transaction ID নিচে সাবমিট করুন।',
 };
+
+export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
+  whatsappEnabled: true,
+  whatsappNumber: '8801XXXXXXXXX',
+  whatsappLabel: 'WhatsApp',
+  whatsappMessage: 'আসসালামু আলাইকুম, আমি Klorix Stock সার্ভিস ও সাবস্ক্রিপশন সম্পর্কে জানতে চাই।',
+  announcementEnabled: false,
+  announcementText: '',
+  supportEmail: 'klorixtech@gmail.com',
+  mainAdminTitle: 'Founder & Lead Administrator',
+  mainAdminBio: 'Klorix Stock Creator Suite — Platform Owner & Operations Lead',
+  mainAdminAvatarUrl: '',
+};
+
+export function buildWhatsAppHref(number: string, message?: string): string {
+  const digits = (number || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  const query = message && message.trim() ? `?text=${encodeURIComponent(message.trim())}` : '';
+  return `https://wa.me/${digits}${query}`;
+}
+
+/**
+ * Compresses a browser-selected image File into a crisp WebP/JPEG data URL
+ * suitable for storing inside a dedicated Firestore siteMedia document.
+ */
+export function compressImageFileToDataUrl(
+  file: File,
+  maxWidth = 1120,
+  quality = 0.82
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('ইমেজ ফাইলটি পড়া যায়নি।'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('সঠিক ইমেজ ফরম্যাট সিলেক্ট করুন।'));
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context তৈরি করা যায়নি।'));
+          return;
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        let dataUrl = canvas.toDataURL('image/webp', quality);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+        }
+        // Keep safely under Firestore 1MB doc cap
+        if (dataUrl.length > 750_000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+        }
+        if (dataUrl.length > 880_000) {
+          reject(new Error('ইমেজটি অনেক বড়। অনুগ্রহ করে ছোট সাইজের ইমেজ আপলোড করুন।'));
+          return;
+        }
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 const PLAN_DESCRIPTIONS: Record<number, { label: string; sublabel: string; featured?: boolean }> = {
   1: { label: '১ মাস', sublabel: 'Starter Access' },
