@@ -16,8 +16,8 @@
     scene: '#000000',
   };
 
-  // Still-image families (omit motion-only wipe transitions)
-  const IMG_FAMS = ['icon', 'icon_grid', 'character', 'infographic', 'loader', 'landscape', 'background'];
+  // Still-image faceless safe commercial families (zero awkward faces / zero release risk)
+  const IMG_FAMS = ['icon', 'icon_grid', 'infographic', 'loader', 'landscape', 'background'];
 
   const state = {
     spec: null,
@@ -429,14 +429,12 @@
     return `FAMILIES (family: variants):
 - icon: single | badge | trio   (bold commercial vector illustration / emblem from ICONS)
 - icon_grid: grid6 | grid8 | row4 | row3   (commercial vector icon pack set)
-- character: ${ALL_ACTS.join(' | ')}   (flat 2D editorial vector character; walk_across needs bg "scene")
 - infographic: ${VARIANTS.infographic.join(' | ')}   (clean data charts & workflow graphics, no gibberish text)
 - loader: ${VARIANTS.loader.join(' | ')}   (clean UI progress badges & meters)
 - landscape: ${VARIANTS.landscape.join(' | ')}   (full flat editorial vector landscape, bg must be "scene")
 - background: ${VARIANTS.background.join(' | ')}   (clean geometric/wave vector background, bg "scene")
 ICONS (exact ids): ${ICON_NAMES.join(', ')}
 ICON STYLES: flat, glossy, line, badge.
-CHARACTER types: ${CHAR_TYPES.join(', ')}. scenes: ${SCENES_OK.join(', ')}.
 bg: white | soft | dark | green (isolated commercial stock graphic) | scene (full environment).`;
   }
 
@@ -451,16 +449,16 @@ ${famPref && famPref !== 'AUTO' ? `REQUIRED family: ${famPref}.` : 'Choose the m
 ${topic ? `USER TOPIC: "${topic}" — pick the closest commercial match from the catalog.` : ''}
 ${ref ? 'REFERENCE MEDIA IS ATTACHED: analyze its subject, commercial buyer need, visual style and colors, then design a NEW original commercial stock vector for the same buyer need. Never copy brands, logos or exact compositions.' : ''}
 RULES:
-- Practical, high-utility commercial concept buyers actually purchase on Adobe Stock (icons, icon packs, flat editorial characters, business charts, flat landscapes).
+- Practical, high-utility commercial concept buyers actually purchase on Adobe Stock (icons, icon packs, business charts, UI elements, flat landscapes). NEVER include human faces or cartoon people.
 - Do NOT repeat these already-used concepts: [${used}]
-- Prefer bg "white" or "soft" for isolated vectors/icons/infographics, or "scene" for landscapes/characters.
+- Prefer bg "white" or "soft" for isolated vectors/icons/infographics, or "scene" for landscapes/backgrounds.
 - palette: 4 harmonious commercial hex colors with strong contrast against bg.
 - icons: 3-6 exact ids from ICONS (first is the hero).
-- poseT: a number between 0.15 and 0.85 representing the most iconic visual pose/composition.
+- poseT: a number between 0.15 and 0.85 representing the most iconic visual composition.
 - titleBase: English, 32-48 characters, descriptive, no brand names, no "AI" or "16MP" or background color.
 - keywords: 44 English lowercase keywords ordered by importance. No brands.
 Return JSON only:
-{"topicName":"...","family":"icon","variant":"single","icons":["rocket","gear","chip"],"style":"glossy","bg":"white","poseT":0.3,"palette":["#1e293b","#f59e0b","#ec4899","#38bdf8"],"character":{"type":"young_man","scene":"office","shirt":"#4a8ae8","type2":"woman_hijab","shirt2":"#e76f51"},"titleBase":"...","keywords":["..."]}`;
+{"topicName":"...","family":"icon","variant":"single","icons":["rocket","gear","chip"],"style":"glossy","bg":"white","poseT":0.3,"palette":["#1e293b","#f59e0b","#ec4899","#38bdf8"],"titleBase":"...","keywords":["..."]}`;
   }
 
   function rasterPlanPrompt(cat) {
@@ -469,8 +467,9 @@ Return JSON only:
     const ref = state.src === 'ref' && state.refs.length;
     return `You are an Adobe Stock commercial vector art director. Plan ONE ultra-clean, flat/3D-flat commercial vector stock illustration for category #${cat[0]} "${cat[1]}".
 Avoid used topics: [${used}]. ${topic ? `User topic: "${topic}".` : ''} ${ref ? 'Reference media is attached: create a NEW original commercial vector illustration for the same buyer need without copying brands/logos/text.' : ''}
+STRICT RULE: NEVER depict human faces, recognizable people, or brand logos — focus on crisp commercial objects, icons, nature, or flat scenes.
 Return JSON only:
-{"topicName":"...","imagePrompt":"Detailed commercial Adobe Stock vector illustration prompt on clean solid pure white background, no text, no watermark, crisp vector edges, balanced studio lighting","titleBase":"32-48 char English title","keywords":["44 lowercase english keywords"]}`;
+{"topicName":"...","imagePrompt":"Detailed commercial Adobe Stock vector illustration prompt on clean solid pure white background, no human faces, no text, no watermark, crisp vector edges, balanced studio lighting","titleBase":"32-48 char English title","keywords":["44 lowercase english keywords"]}`;
   }
 
   /* ================================================================
@@ -734,7 +733,7 @@ Return JSON only:
   }
 
   function redrawStage() {
-    // Match stage preview aspect to selected export aspect ratio
+    // Match stage preview & shell aspect to selected export aspect ratio (zero black bars)
     const asp = state.exportW / state.exportH;
     const pw = 1600;
     const ph_ = Math.round(pw / asp);
@@ -742,20 +741,25 @@ Return JSON only:
       stage.width = pw;
       stage.height = ph_;
     }
+    const shell = stage.parentElement;
+    if (shell) {
+      shell.style.aspectRatio = `${state.exportW} / ${state.exportH}`;
+      shell.style.maxWidth = `calc(49vh * ${asp.toFixed(4)})`;
+    }
     renderIllustration(stageCtx, stage.width, stage.height);
   }
 
   /* ================================================================
      ADOBE STOCK SEO METADATA & FILENAME PREVIEW
   ================================================================ */
-  function buildCategoryFileName(categoryName, title, ext) {
+  function buildCategoryFileName(categoryId, categoryName, title, ext) {
     const cleanCat = (categoryName || 'Illustration').replace(/[<>:"/\\|?*]+/g, '').trim();
     const cleanTitle = (title || 'Commercial Vector Illustration')
       .replace(/[<>:"/\\|?*]+/g, '')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 62);
-    return `${cleanCat} - ${cleanTitle}.${ext}`;
+      .slice(0, 56);
+    return `Cat${categoryId || '4'} - ${cleanCat} - ${cleanTitle}.${ext}`;
   }
 
   function syncSeo() {
@@ -822,9 +826,32 @@ Return JSON only:
   }
 
   function updateFileNamePreview() {
-    const [, catName] = $('catSel').value.split('|');
+    const [catId, catName] = ($('catSel').value || '4|Drinks').split('|');
     const title = $('seoTitle').value.trim();
-    $('fileNamePreview').textContent = 'File: ' + buildCategoryFileName(catName, title, 'jpg');
+    $('fileNamePreview').textContent = 'File: ' + buildCategoryFileName(catId, catName, title, 'jpg');
+
+    const isAiRaster = state.mode === 'raster';
+    const gCat = $('guideCat');
+    if (gCat) gCat.textContent = `#${catId} — ${catName}`;
+    const gBadge = $('guideModeBadge');
+    if (gBadge) {
+      gBadge.textContent = isAiRaster ? 'AI Image Mode' : 'Zero Release Risk ✓';
+      gBadge.className = 'badge-sm ' + (isAiRaster ? 'cyan' : 'emerald');
+    }
+    const gAi = $('guideGenAi');
+    if (gAi) {
+      gAi.innerHTML = isAiRaster
+        ? '<span class="guide-pill check">☑ টিক দিন (Check)</span>'
+        : '<span class="guide-pill uncheck">☐ খালি রাখুন (Uncheck)</span>';
+    }
+    const gFic = $('guideFictional');
+    if (gFic) {
+      gFic.innerHTML = isAiRaster
+        ? '<span class="guide-pill check">☑ টিক দিন (Check)</span>'
+        : '<span class="guide-pill uncheck">☐ খালি রাখুন</span>';
+    }
+    const gRel = $('guideRelease');
+    if (gRel) gRel.innerHTML = '<span class="guide-pill no">No সিলেক্ট করুন</span>';
   }
 
   function updateSeoCounts() {
@@ -1162,7 +1189,7 @@ ${kwItems}
       const out = injectJpegXmpMetadata(await rawBlob.arrayBuffer(), title, kws, catName, catId);
       verifyJpegXmp(out);
 
-      const fileName = buildCategoryFileName(catName, title, 'jpg');
+      const fileName = buildCategoryFileName(catId, catName, title, 'jpg');
       const url = URL.createObjectURL(new Blob([out], { type: 'image/jpeg' }));
       const a = document.createElement('a');
       a.href = url;
@@ -1191,7 +1218,7 @@ ${kwItems}
     const W = state.exportW;
     const H = state.exportH;
     const title = $('seoTitle').value.trim() || 'Commercial Vector Illustration';
-    const [, catName] = $('catSel').value.split('|');
+    const [catId, catName] = $('catSel').value.split('|');
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
@@ -1201,7 +1228,7 @@ ${kwItems}
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = buildCategoryFileName(catName, title, 'png');
+    a.download = buildCategoryFileName(catId, catName, title, 'png');
     document.body.appendChild(a);
     a.click();
     a.remove();

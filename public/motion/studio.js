@@ -368,7 +368,6 @@
     return `FAMILIES (family: variants):
 - icon: single | badge | trio   (animated vector icon(s) from the ICONS list)
 - icon_grid: grid6 | grid8 | row4 | row3   (set of animated icon tiles)
-- character: ${ALL_ACTS.join(' | ')}   (flat 2D cartoon person; walk_across needs bg "scene")
 - infographic: ${VARIANTS.infographic.join(' | ')}   (no text, icons + shapes)
 - loader: ${VARIANTS.loader.join(' | ')}   (UI elements; numbers allowed)
 - transition: ${VARIANTS.transition.join(' | ')}   (full-frame wipes on key background)
@@ -376,7 +375,6 @@
 - background: ${VARIANTS.background.join(' | ')}   (motion background loop, bg "scene"; use rarely)
 ICONS (exact ids): ${ICON_NAMES.join(', ')}
 ICON STYLES: flat, glossy, line, neon (only on black/white), badge.  ICON ANIMATIONS: ${ANIMS.join(', ')}
-CHARACTER types: ${CHAR_TYPES.join(', ')}.  scenes: ${SCENES_OK.join(', ')} (used when bg is "scene").
 bg: green | blue | black | white (isolated overlay for keying) | scene (full environment).`;
   }
 
@@ -391,15 +389,14 @@ ${famPref && famPref !== 'AUTO' ? `REQUIRED family: ${famPref}.` : 'Choose the f
 ${topic ? `USER TOPIC: "${topic}" — build the closest match from the catalog.` : ''}
 ${ref ? 'REFERENCE MEDIA IS ATTACHED: identify its subject, buyer use-case, style, motion and palette, then design a NEW original asset for the same buyer need using the catalog. Never copy logos, brands, characters, text or the exact composition.' : ''}
 RULES:
-- Practical, natural, searchable concept a video editor would actually buy (UI overlays, icons, explainer characters, infographics, scenery). Not abstract sci-fi.
+- Practical, natural, searchable concept a video editor would actually buy (UI overlays, icons, icon packs, infographics, loaders, transitions, scenery). NEVER use human faces or cartoon characters.
 - Do NOT repeat these already-used concepts: [${used}]
 - palette: 4 harmonious hex colors with good contrast. If bg is green use no green; if bg is blue use no blue.
-- character.shirt / shirt2: hex colors; type2 is the second person for handshake/conversation.
 - icons: 3-6 ids that fit the concept (first one is the hero).
 - titleBase: English, 32-48 characters, descriptive, no brand names, do not mention background color or 4K.
 - keywords: 44 English lowercase keywords ordered by importance, including the category, subject, action, style and use-case. No brands.
 Return JSON only:
-{"topicName":"...","family":"icon","variant":"single","icons":["rocket","gear","chip"],"style":"glossy","anim":"pop","bg":"green","palette":["#1e293b","#f59e0b","#ec4899","#38bdf8"],"character":{"type":"young_man","scene":"office","shirt":"#4a8ae8","type2":"woman_hijab","shirt2":"#e76f51"},"titleBase":"...","keywords":["..."]}`;
+{"topicName":"...","family":"icon","variant":"single","icons":["rocket","gear","chip"],"style":"glossy","anim":"pop","bg":"green","palette":["#1e293b","#f59e0b","#ec4899","#38bdf8"],"titleBase":"...","keywords":["..."]}`;
   }
 
   function codePrompt(cat) {
@@ -408,7 +405,7 @@ Return JSON only:
     const ref = state.src === 'ref' && state.refs.length;
     return `You are an elite Adobe Stock motion graphics engineer. Create a UNIQUE commercial 2D vector chroma-keyable overlay animation for Adobe Stock category #${cat[0]} "${cat[1]}".
 Avoid these used concepts: [${used}]. ${topic ? `User topic: "${topic}".` : ''} ${ref ? 'Reference media is attached: make an original asset for the same buyer need; never copy logos, text or exact composition.' : ''}
-RULES: no brand logos; never call fillText/strokeText; no realistic faces; no shadowBlur; crisp dark outlines (#0f172a, lineWidth >= 6*u); frame 0 must show the full graphic (scale >= 0.78); seamless smooth loop; rich detail (200+ lines, gradients, highlights, secondary motion).
+RULES: no brand logos; never call fillText/strokeText; NO human faces or cartoon people; no shadowBlur; crisp dark outlines (#0f172a, lineWidth >= 6*u); frame 0 must show the full graphic (scale >= 0.78); seamless smooth loop; rich detail (200+ lines, gradients, highlights, secondary motion).
 Write the BODY of: function(ctx, W, H, t, duration, palette, Easing). Origin is already at the canvas centre. u = Math.min(W,H)/1080. t goes 0..1. palette has primary, secondary, accent.
 Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#ec4899","titleBase":"32-45 char English title","keywords":["44 lowercase english keywords"],"drawCode":"..."}`;
   }
@@ -677,6 +674,34 @@ Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e
     checkClash();
   }
 
+  function buildVideoFileName(catId, catName, title, W, fps, dur) {
+    const cleanCat = (catName || 'Technology').replace(/[<>:"/\\|?*]+/g, '').trim();
+    const cleanTitle = (title || 'Animated Vector Graphic')
+      .replace(/[<>:"/\\|?*]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 56);
+    const resTag = W === 3840 ? '4K' : '1080p';
+    return `Cat${catId} - ${cleanCat} - ${cleanTitle} (${resTag} ${fps}fps ${dur}s).mp4`;
+  }
+
+  function updateStockGuideAndFileName() {
+    const [catId, catName] = ($('catSel').value || '19|Technology').split('|');
+    const title = $('seoTitle').value.trim();
+    const fnEl = $('fileNamePreview');
+    if (fnEl) {
+      fnEl.textContent = 'File: ' + buildVideoFileName(catId, catName, title, state.width, state.fps, state.duration);
+    }
+    const gCat = $('guideCat');
+    if (gCat) gCat.textContent = `#${catId} — ${catName}`;
+    const gAi = $('guideGenAi');
+    if (gAi) gAi.innerHTML = '<span class="guide-pill uncheck">☐ খালি রাখুন (Uncheck)</span>';
+    const gFic = $('guideFictional');
+    if (gFic) gFic.innerHTML = '<span class="guide-pill uncheck">☐ খালি রাখুন</span>';
+    const gRel = $('guideRelease');
+    if (gRel) gRel.innerHTML = '<span class="guide-pill no">No সিলেক্ট করুন</span>';
+  }
+
   function updateSeoCounts() {
     const t = $('seoTitle').value.trim().length;
     const k = $('seoKw')
@@ -684,9 +709,10 @@ Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e
       .map((s) => s.trim())
       .filter(Boolean).length;
     $('titleCount').textContent = t + '/70';
-    $('titleCount').className = t > 70 ? 'bad' : 'ok';
+    $('titleCount').className = 'mono ' + (t > 70 ? 'bad' : 'ok');
     $('kwCount').textContent = k + '/49';
-    $('kwCount').className = k > 49 || k < 25 ? 'bad' : 'ok';
+    $('kwCount').className = 'mono ' + (k > 49 || k < 25 ? 'bad' : 'ok');
+    updateStockGuideAndFileName();
   }
 
   $('seoTitle').oninput = updateSeoCounts;
@@ -824,10 +850,14 @@ Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e
     state.height = h;
     syncSeo();
   };
-  $('fpsSel').onchange = (e) => { state.fps = +e.target.value; };
+  $('fpsSel').onchange = (e) => {
+    state.fps = +e.target.value;
+    updateStockGuideAndFileName();
+  };
   $('durSel').onchange = (e) => {
     state.duration = +e.target.value;
     state.time = 0;
+    updateStockGuideAndFileName();
   };
   $('playBtn').onclick = (e) => {
     state.playing = !state.playing;
@@ -1221,9 +1251,7 @@ ${kwItems}
       const out = injectAdobeStockMetadata(muxer.target.buffer, title, kws, catName, catId);
       verifyMp4(out);
 
-      const catSlug = catName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 56);
-      const name = `cat${catId}-${catSlug}-${slug}-${W === 3840 ? '4k' : '1080p'}-${fps}fps-${dur}s.mp4`;
+      const name = buildVideoFileName(catId, catName, title, W, fps, dur);
 
       const url = URL.createObjectURL(new Blob([out], { type: 'video/mp4' }));
       const a = document.createElement('a');

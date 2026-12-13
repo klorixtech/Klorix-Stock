@@ -1679,7 +1679,7 @@ function fixPalette(pal, bg) {
 
 function normSpec(s, catId) {
   s = Object.assign({}, s || {});
-  if (!VARIANTS[s.family]) s.family = 'icon';
+  if (!VARIANTS[s.family] || s.family === 'character') s.family = 'icon';
   if (!VARIANTS[s.family].includes(s.variant)) s.variant = VARIANTS[s.family][0];
   s.icons = (Array.isArray(s.icons) ? s.icons : []).filter((n) => ICON[n]);
   const cm = CATMAP[catId] || CATMAP['19'];
@@ -1688,7 +1688,7 @@ function normSpec(s, catId) {
   if (!ANIMS.includes(s.anim)) s.anim = 'pop';
   if (!['green', 'blue', 'black', 'white', 'scene'].includes(s.bg)) s.bg = 'green';
   if (SCENE_FAMS.includes(s.family)) s.bg = 'scene';
-  if (s.bg === 'scene' && !['character', 'landscape', 'background'].includes(s.family)) s.bg = 'green';
+  if (s.bg === 'scene' && !SCENE_FAMS.includes(s.family)) s.bg = 'green';
   if ((s.bg === 'green' || s.bg === 'blue') && s.style === 'neon') s.style = 'line';
   s.character = Object.assign({ type: 'young_man', scene: 'office' }, s.character || {});
   if (!CHAR_TYPES.includes(s.character.type)) s.character.type = 'young_man';

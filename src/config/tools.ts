@@ -27,16 +27,16 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     id: 'vector-video-generator',
     name: 'Vector Video Generator',
     shortName: 'Vector Video',
-    tagline: '8-Family Commercial 2D Vector Motion Studio (4K 60Mbps)',
+    tagline: '7-Family Safe Commercial 2D Vector Video Studio (4K 60Mbps)',
     description:
-      '৮টি কমার্শিয়াল ভেক্টর ফ্যামিলি (৪৯+ আইকন, রিগড ক্যারেক্টার, ইনফোগ্রাফিক, লোডার, ট্রানজিশন, সিনারি), রেফারেন্স ইমেজ/ভিডিও অ্যানালাইজার, অফলাইন ইঞ্জিন, ব্যাচ 4K MP4 রেন্ডার এবং অটো XMP মেটাডেটা ইনজেকশন।',
+      '৭টি সেফ কমার্শিয়াল ভেক্টর ফ্যামিলি (৬৭+ আইকন, আইকন প্যাক, ইনফোগ্রাফিক, লোডার, ট্রানজিশন, সিনারি — কোনো হিউম্যান ফেস ছাড়া), রেফারেন্স ইমেজ/ভিডিও আপলোড, Adobe Stock টিক-চিহ্ন গাইড, ক্যাটাগরি-প্রিন্টেড নাম ও ব্যাচ 4K MP4 রেন্ডার।',
     status: 'live',
     iframeSrc: './tool_10.html',
     highlights: [
-      '8 Commercial Families & 49+ Vector Icons',
-      'Reference Image/Video + Offline Engine',
-      'Batch 4K 60Mbps H.264 & Auto XMP UUID',
-      '21 Categories + Chroma Green/Blue/Scene',
+      '7 Faceless Safe Vector Families & 67+ Icons',
+      'Live Adobe Stock Upload Checklist Guide',
+      'Category-First Filename + Auto XMP UUID',
+      'Reference Upload + Offline & Batch 4K Render',
     ],
   },
   {
@@ -45,14 +45,14 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     shortName: 'Image Studio',
     tagline: 'Commercial 2D Vector Image Studio (16MP + Reference Mode)',
     description:
-      '৭টি কমার্শিয়াল ভেক্টর ফ্যামিলি (৬৭+ আইকন, আইকন প্যাক, ২ডি ক্যারেক্টার, ইনফোগ্রাফিক, সিনারি), রেফারেন্স ইমেজ/ভিডিও আপলোড, অফলাইন ইঞ্জিন, ব্যাচ 16MP JPEG/PNG এক্সপোর্ট ও অটো APP1 XMP মেটাডেটা।',
+      '৬টি সেফ কমার্শিয়াল ভেক্টর ফ্যামিলি (৬৭+ আইকন, আইকন প্যাক, ইনফোগ্রাফিক, সিনারি — কোনো হিউম্যান ফেস ছাড়া), রেফারেন্স আপলোড, Adobe Stock টিক-চিহ্ন গাইড, ক্যাটাগরি-প্রিন্টেড নাম ও ব্যাচ 16MP JPEG/PNG এক্সপোর্ট।',
     status: 'live',
     iframeSrc: './image_tool.html',
     highlights: [
-      '7 Commercial Vector Families & 67+ Icons',
-      'Reference Image/Video + Offline Engine',
-      'Batch 16MP JPEG/PNG & APP1 XMP Embed',
-      '21 Categories + Pose & Palette Editor',
+      '6 Faceless Safe Vector Families & 67+ Icons',
+      'Live Adobe Stock Upload Checklist Guide',
+      'Category-First Filename + APP1 XMP Embed',
+      'Reference Upload + Offline & Batch 16MP',
     ],
   },
   {
