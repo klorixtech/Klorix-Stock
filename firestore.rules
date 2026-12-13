@@ -35,9 +35,9 @@ service cloud.firestore {
         && (data.discountType != 'percent' || data.discountValue <= 100)
         && data.active is bool
         && data.applicablePlans is list
-        && data.maxUses is int
+        && data.maxUses is number
         && data.maxUses >= 0
-        && data.usedCount is int
+        && data.usedCount is number
         && data.usedCount >= 0;
     }
 
@@ -59,7 +59,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // User profiles (users can only read own profile & create initial locked profile; only Admin can manage subscriptions & admin roles)
+    // User profiles (users can read own profile & create initial locked profile; only Admin can manage subscriptions & admin roles)
     match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
@@ -77,11 +77,13 @@ service cloud.firestore {
       allow update: if isAdmin() && (
         isRootAdmin()
         || !('email' in resource.data)
+        || !(resource.data.email is string)
         || resource.data.email.lower() != 'klorixtech@gmail.com'
       );
 
       allow delete: if isRootAdmin() && (
         !('email' in resource.data)
+        || !(resource.data.email is string)
         || resource.data.email.lower() != 'klorixtech@gmail.com'
       );
     }
@@ -103,7 +105,7 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.method in ['bKash', 'Nagad']
-        && request.resource.data.months is int
+        && request.resource.data.months is number
         && request.resource.data.months >= 1
         && request.resource.data.months <= 12
         && request.resource.data.amount is number

@@ -27,16 +27,16 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     id: 'vector-video-generator',
     name: 'Vector Video Generator',
     shortName: 'Vector Video',
-    tagline: '4K 60Mbps 2D Vector AI Video Factory',
+    tagline: '8-Family Commercial 2D Vector Motion Studio (4K 60Mbps)',
     description:
-      '২১টি অফিশিয়াল Adobe Stock ক্যাটাগরি, ১২টি রেডিমেড প্রিসেট, Simple ও 4-Step Advanced AI ইঞ্জিন, Chroma Key এবং অটোমেটিক XMP মেটাডেটা ইনজেকশনসহ 4K MP4 রেন্ডারার।',
+      '৮টি কমার্শিয়াল ভেক্টর ফ্যামিলি (৪৯+ আইকন, রিগড ক্যারেক্টার, ইনফোগ্রাফিক, লোডার, ট্রানজিশন, সিনারি), রেফারেন্স ইমেজ/ভিডিও অ্যানালাইজার, অফলাইন ইঞ্জিন, ব্যাচ 4K MP4 রেন্ডার এবং অটো XMP মেটাডেটা ইনজেকশন।',
     status: 'live',
     iframeSrc: './tool_10.html',
     highlights: [
-      '21 Official Adobe Stock Categories',
-      '4K 60Mbps GPU Turbo WebCodecs',
-      'Auto XMP UUID & 48 Keywords',
-      'Chroma Green / Blue / Matte',
+      '8 Commercial Families & 49+ Vector Icons',
+      'Reference Image/Video + Offline Engine',
+      'Batch 4K 60Mbps H.264 & Auto XMP UUID',
+      '21 Categories + Chroma Green/Blue/Scene',
     ],
   },
   {

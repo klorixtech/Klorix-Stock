@@ -1,0 +1,1299 @@
+'use strict';
+/* ================================================================
+   KLORIX STOCK MOTION STUDIO — MODULE 4: AI PLANNER, STAGE & 4K H.264 EXPORTER
+================================================================ */
+(function initStockMotionStudio() {
+  const stage = $('stage');
+  const stageCtx = stage.getContext('2d', { alpha: false });
+
+  const state = {
+    spec: null,
+    bg: 'green',
+    palette: ['#1e293b', '#f59e0b', '#ec4899', '#38bdf8'],
+    scale: 1,
+    offX: 0,
+    offY: 0,
+    rotDeg: 0,
+    duration: 8,
+    fps: 30,
+    width: 3840,
+    height: 2160,
+    time: 0,
+    playing: true,
+    conceptTitleBase: '',
+    baseKeywords: [],
+    src: 'auto',
+    refs: [],
+    batchRunning: false,
+    batchCancel: false,
+  };
+
+  /* ================================================================
+     NON-BLOCKING STUDIO TOAST (NO window.alert)
+  ================================================================ */
+  let toastTimer = null;
+  function showToast(msg, kind = 'info') {
+    const el = $('studioToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'toast show ' + kind;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.remove('show');
+    }, 3600);
+  }
+
+  /* ================================================================
+     USED TOPICS HISTORY (SYNCED WITH KLORIX DASHBOARD as_used_topics_v1)
+  ================================================================ */
+  let rotIdx = parseInt(lsGet('as_cat_rot_idx_v2', '0'), 10) % 21;
+  if (!Number.isFinite(rotIdx) || rotIdx < 0) rotIdx = 0;
+
+  function getUsed() {
+    try {
+      const raw = lsGet('as_used_topics_v1', '[]');
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+  function addUsed(s) {
+    const u = getUsed();
+    u.push(s);
+    lsSet('as_used_topics_v1', JSON.stringify(u.slice(-400)));
+    renderUsed();
+  }
+  function renderUsed() {
+    const u = getUsed();
+    $('usedCount').textContent = String(u.length);
+    $('usedList').innerHTML =
+      u
+        .slice()
+        .reverse()
+        .map(
+          (t, i) =>
+            `<div class="used-row"><span class="bad">×</span> <span>${u.length - i}. ${String(t).replace(/</g, '&lt;')}</span></div>`
+        )
+        .join('') || '<span class="muted-txt">No history yet.</span>';
+  }
+  $('clearHist').onclick = () => {
+    lsSet('as_used_topics_v1', '[]');
+    renderUsed();
+    showToast('Topic history cleared.', 'info');
+  };
+
+  /* ================================================================
+     GEMINI MULTI-KEY ROTATION & MODEL AUTO-DISCOVERY
+  ================================================================ */
+  const apiKeysInput = $('apiKeysInput');
+  apiKeysInput.value = lsGet('as_gemini_api_keys_v1', '');
+  let currentKeyIndex = 0;
+  let MODEL_LIST = [];
+
+  function getKeys() {
+    return apiKeysInput.value
+      .split(/[\n,]+/)
+      .map((k) => k.trim())
+      .filter((k) => k.length > 8);
+  }
+
+  function updateKeyBadges() {
+    const k = getKeys();
+    $('keyCountBadge').textContent = k.length + (k.length === 1 ? ' key' : ' keys');
+    if (!k.length) {
+      $('activeKeyBadge').textContent = 'None';
+    } else {
+      if (currentKeyIndex >= k.length) currentKeyIndex = 0;
+      const s = k[currentKeyIndex];
+      $('activeKeyBadge').textContent = `#${currentKeyIndex + 1} (${s.slice(0, 5)}…${s.slice(-4)})`;
+    }
+  }
+
+  apiKeysInput.addEventListener('input', updateKeyBadges);
+  $('saveKeysBtn').onclick = () => {
+    lsSet('as_gemini_api_keys_v1', apiKeysInput.value);
+    currentKeyIndex = 0;
+    updateKeyBadges();
+    showToast(`Saved ${getKeys().length} Gemini API key(s). Shared across all tools.`, 'ok');
+  };
+  $('modelSelect').onchange = () => {
+    $('customModelInput').classList.toggle('hidden', $('modelSelect').value !== 'CUSTOM');
+    lsSet('sms_model', $('modelSelect').value);
+  };
+
+  async function gfetch(model, key, body, timeout = 120000) {
+    const ac = new AbortController();
+    const to = setTimeout(() => ac.abort(), timeout);
+    try {
+      return await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          signal: ac.signal,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify(body),
+        }
+      );
+    } finally {
+      clearTimeout(to);
+    }
+  }
+
+  async function loadModels(key) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', {
+        headers: { 'x-goog-api-key': key },
+      });
+      const d = await r.json();
+      if (!r.ok) return [];
+      const ver = (n) => {
+        const m = n.match(/gemini-(\d+(?:\.\d+)?)/);
+        return m ? parseFloat(m[1]) : 0;
+      };
+      return (d.models || [])
+        .filter(
+          (m) =>
+            (m.supportedGenerationMethods || []).includes('generateContent') &&
+            /gemini/i.test(m.name) &&
+            !/(tts|image|embedding|live|audio|1\.5|2\.0)/i.test(m.name)
+        )
+        .map((m) => m.name.replace('models/', ''))
+        .sort((a, b) => ver(b) - ver(a) || Number(/lite/.test(a)) - Number(/lite/.test(b)));
+    } catch {
+      return [];
+    }
+  }
+
+  function fillModels(list) {
+    const sel = $('modelSelect');
+    const keep = lsGet('sms_model', 'AUTO');
+    sel.innerHTML = '<option value="AUTO">Auto (try available Flash models)</option>';
+    for (const m of list) {
+      const o = document.createElement('option');
+      o.value = m;
+      o.textContent = m;
+      sel.appendChild(o);
+    }
+    const c = document.createElement('option');
+    c.value = 'CUSTOM';
+    c.textContent = 'Custom model name...';
+    sel.appendChild(c);
+    if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+  }
+
+  $('testKeysBtn').onclick = async () => {
+    const box = $('keyTestBox');
+    const keys = getKeys();
+    box.classList.remove('hidden');
+    if (!keys.length) {
+      box.innerHTML = '<span class="bad">Paste at least one API key first.</span>';
+      return;
+    }
+    box.innerHTML = '<span class="cy">Testing keys...</span>';
+    const lines = [];
+    let models = [];
+    for (let i = 0; i < keys.length; i++) {
+      const ms = await loadModels(keys[i]);
+      if (ms.length && !models.length) models = ms;
+      const short = keys[i].slice(0, 6) + '…' + keys[i].slice(-4);
+      lines.push(
+        ms.length
+          ? `<div class="ok">✓ Key #${i + 1} (${short}): ${ms.filter((m) => /flash|hydrogen/.test(m)).slice(0, 4).join(', ') || ms.slice(0, 3).join(', ')}</div>`
+          : `<div class="bad">✗ Key #${i + 1} (${short}): failed</div>`
+      );
+    }
+    box.innerHTML = lines.join('');
+    if (models.length) {
+      MODEL_LIST = models;
+      fillModels(models);
+    }
+  };
+
+  function modelCandidates() {
+    const v = $('modelSelect').value;
+    if (v === 'CUSTOM') return [$('customModelInput').value.trim() || 'gemini-2.5-flash'];
+    const auto = MODEL_LIST.length
+      ? MODEL_LIST.filter((m) => /flash|hydrogen/.test(m)).slice(0, 5)
+      : ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-4-hydrogen'];
+    return v === 'AUTO' ? auto : [v, ...auto.filter((m) => m !== v)];
+  }
+
+  function parseJSON(text) {
+    const t = text.replace(/```json/gi, '').replace(/```/g, '').trim();
+    const a = t.indexOf('{');
+    const b = t.lastIndexOf('}');
+    if (a < 0 || b < 0) throw new Error('No JSON object in model output');
+    return JSON.parse(t.slice(a, b + 1));
+  }
+
+  async function callGemini(parts, onStatus) {
+    const keys = getKeys();
+    if (!keys.length) throw new Error('Add a Gemini API key first (or switch Engine to Offline Random).');
+    let last = null;
+    for (let ka = 0; ka < keys.length; ka++) {
+      const ki = (currentKeyIndex + ka) % keys.length;
+      const key = keys[ki];
+      currentKeyIndex = ki;
+      updateKeyBadges();
+      for (const m of modelCandidates()) {
+        try {
+          if (onStatus) onStatus(`Key #${ki + 1} → ${m}`);
+          const genCfg = { responseMimeType: 'application/json', maxOutputTokens: 32768 };
+          if (!/^gemini-4-/i.test(m)) genCfg.temperature = 0.9;
+          const r = await gfetch(m, key, {
+            contents: [{ role: 'user', parts }],
+            generationConfig: genCfg,
+          });
+          if (!r.ok) {
+            const t = await r.text();
+            if (r.status === 401 || r.status === 403) throw new Error('AUTH_' + r.status + ': ' + t.slice(0, 90));
+            throw new Error(`HTTP ${r.status} on ${m}`);
+          }
+          const d = await r.json();
+          const txtOut = (d.candidates?.[0]?.content?.parts || [])
+            .filter((p) => !p.thought)
+            .map((p) => p.text || '')
+            .join('')
+            .trim();
+          if (!txtOut) throw new Error('Empty output from ' + m);
+          return parseJSON(txtOut);
+        } catch (e) {
+          last = e;
+          if (String(e.message).startsWith('AUTH_')) break;
+        }
+      }
+    }
+    throw last || new Error('All keys and models failed.');
+  }
+
+  /* ================================================================
+     REFERENCE MEDIA (IMAGES & VIDEO KEYFRAME EXTRACTOR)
+  ================================================================ */
+  async function fileToJpegB64(file) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    await new Promise((res, rej) => {
+      img.onload = res;
+      img.onerror = rej;
+      img.src = url;
+    });
+    const c = document.createElement('canvas');
+    const s = Math.min(1, 768 / Math.max(img.width, img.height));
+    c.width = Math.round(img.width * s);
+    c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
+
+  async function videoFrames(file, n = 6) {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.muted = true;
+    v.src = url;
+    v.preload = 'auto';
+    await new Promise((res, rej) => {
+      v.onloadeddata = res;
+      v.onerror = rej;
+    });
+    const out = [];
+    const c = document.createElement('canvas');
+    const s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+    c.width = Math.round(v.videoWidth * s);
+    c.height = Math.round(v.videoHeight * s);
+    for (let i = 0; i < n; i++) {
+      v.currentTime = v.duration * (0.08 + (0.84 * i) / (n - 1));
+      await new Promise((r) => { v.onseeked = r; });
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      out.push(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+    }
+    URL.revokeObjectURL(url);
+    return out;
+  }
+
+  async function addRefs(files) {
+    for (const f of files) {
+      try {
+        if (f.type.startsWith('video/')) {
+          const fr_ = await videoFrames(f);
+          state.refs.push(...fr_);
+        } else if (f.type.startsWith('image/')) {
+          state.refs.push(await fileToJpegB64(f));
+        }
+      } catch {
+        showToast('Could not read reference file: ' + f.name, 'bad');
+      }
+    }
+    state.refs = state.refs.slice(-8);
+    $('refThumbs').innerHTML =
+      state.refs.map((b) => `<img src="data:image/jpeg;base64,${b}" alt="Reference frame" />`).join('') +
+      (state.refs.length ? ' <button type="button" class="btn sm" id="clrRef">Clear</button>' : '');
+    const c = $('clrRef');
+    if (c) {
+      c.onclick = () => {
+        state.refs = [];
+        $('refThumbs').innerHTML = '';
+      };
+    }
+  }
+
+  $('refDrop').onclick = () => $('refFile').click();
+  $('refFile').onchange = (e) => addRefs([...e.target.files]);
+  $('refDrop').ondragover = (e) => {
+    e.preventDefault();
+    $('refDrop').classList.add('drag');
+  };
+  $('refDrop').ondragleave = () => $('refDrop').classList.remove('drag');
+  $('refDrop').ondrop = (e) => {
+    e.preventDefault();
+    $('refDrop').classList.remove('drag');
+    addRefs([...e.dataTransfer.files]);
+  };
+
+  document.querySelectorAll('#srcTabs button').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('#srcTabs button').forEach((x) => x.classList.remove('on'));
+      b.classList.add('on');
+      state.src = b.dataset.src;
+      $('topicBox').classList.toggle('hidden', state.src !== 'topic');
+      $('refBox').classList.toggle('hidden', state.src !== 'ref');
+    };
+  });
+
+  /* ================================================================
+     ART-DIRECTOR PROMPTS (STRUCTURED CATALOG + OPTIONAL AI FREEFORM)
+  ================================================================ */
+  function catalogText() {
+    return `FAMILIES (family: variants):
+- icon: single | badge | trio   (animated vector icon(s) from the ICONS list)
+- icon_grid: grid6 | grid8 | row4 | row3   (set of animated icon tiles)
+- character: ${ALL_ACTS.join(' | ')}   (flat 2D cartoon person; walk_across needs bg "scene")
+- infographic: ${VARIANTS.infographic.join(' | ')}   (no text, icons + shapes)
+- loader: ${VARIANTS.loader.join(' | ')}   (UI elements; numbers allowed)
+- transition: ${VARIANTS.transition.join(' | ')}   (full-frame wipes on key background)
+- landscape: ${VARIANTS.landscape.join(' | ')}   (full flat scenery seamless loop, bg must be "scene")
+- background: ${VARIANTS.background.join(' | ')}   (motion background loop, bg "scene"; use rarely)
+ICONS (exact ids): ${ICON_NAMES.join(', ')}
+ICON STYLES: flat, glossy, line, neon (only on black/white), badge.  ICON ANIMATIONS: ${ANIMS.join(', ')}
+CHARACTER types: ${CHAR_TYPES.join(', ')}.  scenes: ${SCENES_OK.join(', ')} (used when bg is "scene").
+bg: green | blue | black | white (isolated overlay for keying) | scene (full environment).`;
+  }
+
+  function specPrompt(cat, famPref) {
+    const used = getUsed().slice(-60).join('; ');
+    const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
+    const ref = state.src === 'ref' && state.refs.length;
+    return `You are an Adobe Stock motion-graphics art director. Design ONE new, commercially useful 2D vector video for Adobe Stock category #${cat[0]} "${cat[1]}".
+The video is drawn by a fixed animation engine, so choose ONLY from this catalog:
+${catalogText()}
+${famPref && famPref !== 'AUTO' ? `REQUIRED family: ${famPref}.` : 'Choose the family that sells best for this category.'}
+${topic ? `USER TOPIC: "${topic}" — build the closest match from the catalog.` : ''}
+${ref ? 'REFERENCE MEDIA IS ATTACHED: identify its subject, buyer use-case, style, motion and palette, then design a NEW original asset for the same buyer need using the catalog. Never copy logos, brands, characters, text or the exact composition.' : ''}
+RULES:
+- Practical, natural, searchable concept a video editor would actually buy (UI overlays, icons, explainer characters, infographics, scenery). Not abstract sci-fi.
+- Do NOT repeat these already-used concepts: [${used}]
+- palette: 4 harmonious hex colors with good contrast. If bg is green use no green; if bg is blue use no blue.
+- character.shirt / shirt2: hex colors; type2 is the second person for handshake/conversation.
+- icons: 3-6 ids that fit the concept (first one is the hero).
+- titleBase: English, 32-48 characters, descriptive, no brand names, do not mention background color or 4K.
+- keywords: 44 English lowercase keywords ordered by importance, including the category, subject, action, style and use-case. No brands.
+Return JSON only:
+{"topicName":"...","family":"icon","variant":"single","icons":["rocket","gear","chip"],"style":"glossy","anim":"pop","bg":"green","palette":["#1e293b","#f59e0b","#ec4899","#38bdf8"],"character":{"type":"young_man","scene":"office","shirt":"#4a8ae8","type2":"woman_hijab","shirt2":"#e76f51"},"titleBase":"...","keywords":["..."]}`;
+  }
+
+  function codePrompt(cat) {
+    const used = getUsed().slice(-60).join('; ');
+    const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
+    const ref = state.src === 'ref' && state.refs.length;
+    return `You are an elite Adobe Stock motion graphics engineer. Create a UNIQUE commercial 2D vector chroma-keyable overlay animation for Adobe Stock category #${cat[0]} "${cat[1]}".
+Avoid these used concepts: [${used}]. ${topic ? `User topic: "${topic}".` : ''} ${ref ? 'Reference media is attached: make an original asset for the same buyer need; never copy logos, text or exact composition.' : ''}
+RULES: no brand logos; never call fillText/strokeText; no realistic faces; no shadowBlur; crisp dark outlines (#0f172a, lineWidth >= 6*u); frame 0 must show the full graphic (scale >= 0.78); seamless smooth loop; rich detail (200+ lines, gradients, highlights, secondary motion).
+Write the BODY of: function(ctx, W, H, t, duration, palette, Easing). Origin is already at the canvas centre. u = Math.min(W,H)/1080. t goes 0..1. palette has primary, secondary, accent.
+Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#ec4899","titleBase":"32-45 char English title","keywords":["44 lowercase english keywords"],"drawCode":"..."}`;
+  }
+
+  function validateDrawCode(code) {
+    if (!code || typeof code !== 'string') throw new Error('No drawCode');
+    if (/fillText|strokeText/.test(code)) throw new Error('Text not allowed in freeform vector code');
+    if (/shadowBlur\s*=\s*[1-9]/.test(code)) throw new Error('shadowBlur not allowed');
+    const fn = new Function('ctx', 'W', 'H', 't', 'duration', 'palette', 'Easing', code);
+    const c = document.createElement('canvas');
+    c.width = 480;
+    c.height = 270;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    for (const t of [0.035, 0.3, 0.55, 0.9]) {
+      x.save();
+      x.fillStyle = '#00FF00';
+      x.fillRect(0, 0, 480, 270);
+      x.translate(240, 135);
+      fn(x, 480, 270, t, 8, { primary: '#1e293b', secondary: '#f59e0b', accent: '#ec4899' }, Easing);
+      x.restore();
+      const d = x.getImageData(0, 0, 480, 270).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 16) if (d[i] !== 0 || d[i + 1] !== 255 || d[i + 2] !== 0) n++;
+      if (n < 400) throw new Error('Empty frame at t=' + t);
+    }
+    return fn;
+  }
+
+  /* ================================================================
+     CATEGORY ROTATION & GENERATION FLOW
+  ================================================================ */
+  function fillCats() {
+    $('catMode').innerHTML =
+      '<option value="AUTO">Auto-rotate all 21 categories</option>' +
+      CATS.map(([i, n]) => `<option value="${i}">${i} — ${n}</option>`).join('');
+    $('catSel').innerHTML = CATS.map(([i, n]) => `<option value="${i}|${n}">${i} — ${n}</option>`).join('');
+  }
+
+  function nextCatLabel() {
+    const m = $('catMode').value;
+    if (m === 'AUTO') {
+      const c = CATS[rotIdx % 21];
+      $('nextCat').textContent = `Next: #${c[0]} ${c[1]}`;
+    } else {
+      $('nextCat').textContent = 'Locked';
+    }
+  }
+
+  function pickCat() {
+    const m = $('catMode').value;
+    if (m === 'AUTO') {
+      const c = CATS[rotIdx % 21];
+      rotIdx = (rotIdx + 1) % 21;
+      lsSet('as_cat_rot_idx_v2', String(rotIdx));
+      nextCatLabel();
+      return c;
+    }
+    return CATS.find((c) => c[0] === m) || CATS[18];
+  }
+
+  function setProgress(p, txtStr) {
+    $('aiBox').classList.remove('hidden');
+    $('aiBar').style.width = p * 100 + '%';
+    if (txtStr) $('aiStep').textContent = txtStr;
+  }
+
+  async function generate() {
+    const cat = pickCat();
+    const famPref = $('famMode').value;
+    const engine = $('engineMode').value;
+    $('genStatus').textContent = `Cat #${cat[0]}…`;
+    $('genBtn').disabled = true;
+    setProgress(0.12, 'Planning commercial video…');
+    let spec = null;
+    try {
+      if (famPref === 'ai_code') {
+        const parts = [
+          { text: codePrompt(cat) },
+          ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
+        ];
+        let fn = null;
+        let res = null;
+        let lastBad = null;
+        for (let a = 1; a <= 3 && !fn; a++) {
+          res = await callGemini(parts, (m) => setProgress(0.25 + a * 0.2, `Try ${a}/3 · ${m}`));
+          try {
+            fn = validateDrawCode(res.drawCode);
+          } catch (e) {
+            lastBad = e;
+          }
+        }
+        if (!fn) throw new Error('No usable animation after 3 tries (' + (lastBad && lastBad.message) + ')');
+        customDrawFunction = fn;
+        spec = normSpec(
+          {
+            family: 'ai_code',
+            variant: 'custom',
+            bg: res.recommendedBg === 'blue' ? 'blue' : 'green',
+            palette: [res.primaryColor, res.secondaryColor, res.accentColor, '#38bdf8'],
+            titleBase: res.titleBase,
+            keywords: res.keywords,
+            topicName: res.topicName,
+          },
+          cat[0]
+        );
+      } else if (engine === 'ai' && getKeys().length) {
+        const parts = [
+          { text: specPrompt(cat, famPref) },
+          ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
+        ];
+        const res = await callGemini(parts, (m) => setProgress(0.45, m));
+        if (famPref !== 'AUTO') res.family = famPref;
+        spec = normSpec(res, cat[0]);
+      } else {
+        if (engine === 'ai') {
+          setProgress(0.5, 'No API key — using Offline Commercial Engine');
+          showToast('No API key found; generated using Offline Commercial Engine.', 'info');
+        }
+        spec = localSpec(cat[0], famPref, getUsed());
+      }
+      applySpec(spec, true);
+      addUsed(`${spec.topicName} [${signature(spec)}]`);
+      $('genStatus').textContent = `Cat #${cat[0]} Ready`;
+      setProgress(1, 'Ready');
+    } catch (e) {
+      $('genStatus').textContent = 'Error';
+      showToast('Generation error: ' + e.message, 'bad');
+    }
+    $('genBtn').disabled = false;
+    setTimeout(() => $('aiBox').classList.add('hidden'), 1200);
+    return spec;
+  }
+
+  $('genBtn').onclick = generate;
+  $('catMode').onchange = () => {
+    nextCatLabel();
+    if ($('catMode').value !== 'AUTO') {
+      const c = CATS.find((x) => x[0] === $('catMode').value);
+      if (c) {
+        $('catSel').value = c[0] + '|' + c[1];
+        syncSeo();
+      }
+    }
+  };
+
+  function applySpec(spec, fresh) {
+    state.spec = spec;
+    state.bg = spec.bg;
+    state.palette = spec.palette.slice();
+    if (fresh) {
+      state.offX = 0;
+      state.offY = 0;
+      state.scale = 1;
+      state.rotDeg = 0;
+      $('xR').value = 0;
+      $('yR').value = 0;
+      $('scaleR').value = 100;
+      $('rotR').value = 0;
+      updatePosLabels();
+    }
+    const c = CATS.find((item) => item[0] === spec.cat) || CATS[18];
+    $('catSel').value = c[0] + '|' + c[1];
+    $('catLabel').textContent = `Category #${c[0]} · ${c[1]}`;
+    $('conceptName').textContent = spec.topicName;
+    $('specLine').textContent = `${spec.family} · ${spec.variant}${
+      spec.family === 'icon' || spec.family === 'icon_grid'
+        ? ' · ' + spec.style + (spec.family === 'icon' ? ' · ' + spec.anim : '')
+        : ''
+    }${spec.family === 'character' ? ' · ' + spec.character.type + (spec.bg === 'scene' ? ' @ ' + spec.character.scene : '') : ''}`;
+    state.conceptTitleBase = spec.titleBase;
+    state.baseKeywords = spec.keywords;
+    ['c0', 'c1', 'c2', 'c3'].forEach((id, i) => {
+      $(id).value = state.palette[i];
+    });
+    $('styleSel').value = spec.style;
+    $('animSel').value = spec.anim;
+    setBgButtons();
+    state.time = 0;
+    syncSeo();
+  }
+
+  /* ================================================================
+     FRAME RENDERING PIPELINE
+  ================================================================ */
+  function renderFrame(target, W, H, t01) {
+    ctx = target;
+    CURK = { t: t01, d: state.duration, s: t01 * state.duration };
+    const spec = state.spec;
+    if (!spec) return;
+    PAL = {
+      a: state.palette[0],
+      b: state.palette[1],
+      c: state.palette[2],
+      e: state.palette[3],
+      d: '#0f172a',
+      l: '#ffffff',
+      m: '#cbd5e1',
+      w: '#9a6b4b',
+      bg: state.bg,
+    };
+    ctx.setTransform(W / LW, 0, 0, H / LH, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = state.bg === 'scene' ? '#000' : BG_HEX[state.bg];
+    ctx.fillRect(0, 0, LW, LH);
+    ctx.save();
+    if (!SCENE_FAMS.includes(spec.family) && spec.family !== 'transition' && !(spec.family === 'character' && state.bg === 'scene')) {
+      ctx.translate(LW / 2 + state.offX * LW, LH / 2 + state.offY * LH);
+      if (state.rotDeg !== 0) ctx.rotate((state.rotDeg * Math.PI) / 180);
+      ctx.scale(state.scale, state.scale);
+      ctx.translate(-LW / 2, -LH / 2);
+    }
+    const s2 = Object.assign({}, spec, { bg: state.bg });
+    try {
+      FAM[spec.family](s2);
+    } catch (e) {
+      console.error('Render error:', e);
+    }
+    ctx.restore();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /* ================================================================
+     SEO METADATA SYNC
+  ================================================================ */
+  function syncSeo() {
+    const bgLabel = {
+      green: 'on Green Screen',
+      blue: 'on Blue Screen',
+      black: 'on Black Background',
+      white: 'on White Background',
+      scene: '',
+    }[state.bg];
+    const bgKw = {
+      green: ['green screen', 'chroma key', 'greenscreen', 'green background', 'isolated'],
+      blue: ['blue screen', 'chroma key', 'bluescreen', 'blue background', 'isolated'],
+      black: ['black background', 'luma matte', 'isolated on black', 'dark background', 'overlay'],
+      white: ['white background', 'isolated on white', 'clean background', 'studio white', 'cutout'],
+      scene: ['seamless loop', 'background', 'scene', 'looping', 'full hd'],
+    }[state.bg];
+    const res = state.width === 3840 ? '4K' : 'Full HD';
+    const base = (state.conceptTitleBase || 'Animated Vector Graphic').trim();
+    const suffix = `${bgLabel} ${res}`.trim();
+    let title = `${base} ${suffix}`.replace(/\s+/g, ' ').trim();
+    if (title.length > 70) title = `${base.slice(0, Math.max(10, 70 - suffix.length - 1)).trim()} ${suffix}`;
+    $('seoTitle').value = title;
+    const catName = $('catSel').value.split('|')[1] || '';
+    const catKw = catName
+      .toLowerCase()
+      .split(/\s+and\s+|\s+/)
+      .filter((w) => w.length > 2 && w !== 'the');
+    const all = [...state.baseKeywords.slice(0, 8), ...bgKw, res.toLowerCase(), 'animation', ...catKw, ...state.baseKeywords.slice(8)];
+    const out = [];
+    const seen = new Set();
+    for (const k of all) {
+      const w = String(k).toLowerCase().trim();
+      if (w && !seen.has(w) && !['mastercard', 'visa', 'youtube', 'netflix', 'apple', 'the'].includes(w)) {
+        seen.add(w);
+        out.push(w);
+      }
+      if (out.length >= 49) break;
+    }
+    $('seoKw').value = out.join(', ');
+    updateSeoCounts();
+    checkClash();
+  }
+
+  function updateSeoCounts() {
+    const t = $('seoTitle').value.trim().length;
+    const k = $('seoKw')
+      .value.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean).length;
+    $('titleCount').textContent = t + '/70';
+    $('titleCount').className = t > 70 ? 'bad' : 'ok';
+    $('kwCount').textContent = k + '/49';
+    $('kwCount').className = k > 49 || k < 25 ? 'bad' : 'ok';
+  }
+
+  $('seoTitle').oninput = updateSeoCounts;
+  $('seoKw').oninput = updateSeoCounts;
+  $('catSel').onchange = () => {
+    const [i, n] = $('catSel').value.split('|');
+    $('catLabel').textContent = `Category #${i} · ${n}`;
+    syncSeo();
+  };
+  $('copyMeta').onclick = async (e) => {
+    try {
+      await navigator.clipboard.writeText($('seoTitle').value + '\n\n' + $('seoKw').value);
+      const orig = e.currentTarget.textContent;
+      e.currentTarget.textContent = 'Copied to Clipboard';
+      setTimeout(() => { e.currentTarget.textContent = orig; }, 1400);
+    } catch {
+      showToast('Clipboard blocked — copy manually from the fields.', 'bad');
+    }
+  };
+  function checkClash() {
+    $('clashWarn').classList.toggle('hidden', !state.palette.some((c) => clashes(c, state.bg)));
+  }
+
+  /* ================================================================
+     STAGE & CUSTOMIZATION CONTROLS
+  ================================================================ */
+  function setBgButtons() {
+    document.querySelectorAll('#bgBtns button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.bg === state.bg);
+      const sp = state.spec;
+      const sceneOnly = sp && SCENE_FAMS.includes(sp.family);
+      const sceneOk = sp && ['character', 'landscape', 'background'].includes(sp.family);
+      b.disabled = (sceneOnly && b.dataset.bg !== 'scene') || (!sceneOk && b.dataset.bg === 'scene');
+    });
+  }
+
+  document.querySelectorAll('#bgBtns button').forEach((b) => {
+    b.onclick = () => {
+      state.bg = b.dataset.bg;
+      if (state.spec) state.spec.bg = state.bg;
+      if ((state.bg === 'green' || state.bg === 'blue') && state.palette.some((c) => clashes(c, state.bg))) {
+        state.palette = safePalette(state.bg);
+        ['c0', 'c1', 'c2', 'c3'].forEach((id, i) => { $(id).value = state.palette[i]; });
+      }
+      setBgButtons();
+      syncSeo();
+    };
+  });
+
+  ['c0', 'c1', 'c2', 'c3'].forEach((id, i) => {
+    $(id).oninput = (e) => {
+      state.palette[i] = e.target.value;
+      checkClash();
+    };
+  });
+
+  $('palBtn').onclick = () => {
+    state.palette = safePalette(state.bg === 'scene' ? 'any' : state.bg);
+    ['c0', 'c1', 'c2', 'c3'].forEach((id, i) => { $(id).value = state.palette[i]; });
+    checkClash();
+  };
+
+  $('styleSel').innerHTML = STYLES.map((s) => `<option value="${s}">${s.charAt(0).toUpperCase() + s.slice(1)} style</option>`).join('');
+  $('animSel').innerHTML = ANIMS.map((a) => `<option value="${a}">${ANIM_WORD[a]} motion</option>`).join('');
+  $('styleSel').onchange = (e) => {
+    if (!state.spec) return;
+    state.spec.style = e.target.value;
+    const m = buildMeta(state.spec);
+    state.conceptTitleBase = m.title;
+    syncSeo();
+  };
+  $('animSel').onchange = (e) => {
+    if (!state.spec) return;
+    state.spec.anim = e.target.value;
+    const m = buildMeta(state.spec);
+    state.conceptTitleBase = m.title;
+    syncSeo();
+  };
+
+  function updatePosLabels() {
+    $('scaleVal').textContent = $('scaleR').value + '%';
+    $('xVal').textContent = $('xR').value;
+    $('yVal').textContent = $('yR').value;
+    $('rotVal').textContent = $('rotR').value + '°';
+  }
+  ['scaleR', 'xR', 'yR', 'rotR'].forEach((id) => {
+    $(id).oninput = () => {
+      state.scale = $('scaleR').value / 100;
+      state.offX = $('xR').value / 100;
+      state.offY = $('yR').value / 100;
+      state.rotDeg = Number($('rotR').value) || 0;
+      updatePosLabels();
+    };
+  });
+  $('resetPosBtn').onclick = () => {
+    state.scale = 1;
+    state.offX = 0;
+    state.offY = 0;
+    state.rotDeg = 0;
+    $('scaleR').value = 100;
+    $('xR').value = 0;
+    $('yR').value = 0;
+    $('rotR').value = 0;
+    updatePosLabels();
+  };
+
+  $('remixBtn').onclick = () => {
+    if (!state.spec) return;
+    const s = Object.assign({}, state.spec, {
+      seed: Math.floor(Math.random() * 1e9),
+      palette: safePalette(state.bg === 'scene' ? 'any' : state.bg),
+    });
+    if (s.family === 'icon') {
+      s.anim = ANIMS[Math.floor(Math.random() * ANIMS.length)];
+      s.style = ['flat', 'glossy', 'line', 'badge'][Math.floor(Math.random() * 4)];
+      s.titleBase = '';
+    }
+    s.icons = s.icons.slice(1).concat(s.icons[0]);
+    if (s.family === 'icon') s.icons = [state.spec.icons[0], ...s.icons.filter((n) => n !== state.spec.icons[0])];
+    applySpec(
+      normSpec(
+        Object.assign(s, {
+          titleBase: s.family === 'icon' ? '' : s.titleBase,
+          keywords: s.family === 'icon' ? [] : s.keywords,
+        }),
+        s.cat
+      ),
+      false
+    );
+  };
+
+  $('resSel').onchange = (e) => {
+    const [w, h] = e.target.value.split('x').map(Number);
+    state.width = w;
+    state.height = h;
+    syncSeo();
+  };
+  $('fpsSel').onchange = (e) => { state.fps = +e.target.value; };
+  $('durSel').onchange = (e) => {
+    state.duration = +e.target.value;
+    state.time = 0;
+  };
+  $('playBtn').onclick = (e) => {
+    state.playing = !state.playing;
+    e.currentTarget.textContent = state.playing ? 'Pause' : 'Play';
+  };
+  $('stepBackBtn').onclick = () => {
+    state.playing = false;
+    $('playBtn').textContent = 'Play';
+    state.time = (state.time - 1 / state.fps + state.duration) % state.duration;
+  };
+  $('stepFwdBtn').onclick = () => {
+    state.playing = false;
+    $('playBtn').textContent = 'Play';
+    state.time = (state.time + 1 / state.fps) % state.duration;
+  };
+  $('scrub').oninput = (e) => {
+    state.playing = false;
+    $('playBtn').textContent = 'Play';
+    state.time = (e.target.value / 1000) * state.duration;
+  };
+
+  let lastPerf = performance.now();
+  function previewLoop(now) {
+    const dt = (now - lastPerf) / 1000;
+    lastPerf = now;
+    if (state.playing) state.time = (state.time + dt) % state.duration;
+    const t = state.time / state.duration;
+    renderFrame(stageCtx, stage.width, stage.height, t);
+    $('scrub').value = Math.round(t * 1000);
+    $('timeLbl').textContent = `${state.time.toFixed(2)}s / ${state.duration.toFixed(2)}s`;
+    requestAnimationFrame(previewLoop);
+  }
+
+  /* ================================================================
+     MP4 BINARY XMP UUID & UDTA METADATA INJECTOR + VERIFIER
+  ================================================================ */
+  const textEncoder = new TextEncoder();
+  const textDecoder = new TextDecoder();
+
+  function xmlEscape(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  function writeBox(typeStr, payloadUint8) {
+    const totalSize = 8 + payloadUint8.byteLength;
+    const buf = new Uint8Array(totalSize);
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(0, totalSize, false);
+    for (let i = 0; i < 4; i++) buf[4 + i] = typeStr.charCodeAt(i);
+    buf.set(payloadUint8, 8);
+    return buf;
+  }
+
+  function concatUint8Arrays(arrays) {
+    const totalLen = arrays.reduce((acc, a) => acc + a.byteLength, 0);
+    const out = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const a of arrays) {
+      out.set(a, offset);
+      offset += a.byteLength;
+    }
+    return out;
+  }
+
+  function buildItunesDataAtom(fourCC, strValue) {
+    const strBytes = textEncoder.encode(strValue);
+    const dataPayload = new Uint8Array(8 + strBytes.byteLength);
+    const dv = new DataView(dataPayload.buffer);
+    dv.setUint32(0, 1, false);
+    dv.setUint32(4, 0, false);
+    dataPayload.set(strBytes, 8);
+    const dataBox = writeBox('data', dataPayload);
+    return writeBox(fourCC, dataBox);
+  }
+
+  function buildUdtaBox(title, keywordsArray, categoryName, categoryId) {
+    const hdlrPayload = new Uint8Array(25);
+    const hdlrDv = new DataView(hdlrPayload.buffer);
+    hdlrDv.setUint32(0, 0, false);
+    hdlrDv.setUint32(4, 0, false);
+    hdlrPayload[8] = 'm'.charCodeAt(0);
+    hdlrPayload[9] = 'd'.charCodeAt(0);
+    hdlrPayload[10] = 'i'.charCodeAt(0);
+    hdlrPayload[11] = 'r'.charCodeAt(0);
+    hdlrPayload[12] = 'a'.charCodeAt(0);
+    hdlrPayload[13] = 'p'.charCodeAt(0);
+    hdlrPayload[14] = 'p'.charCodeAt(0);
+    hdlrPayload[15] = 'l'.charCodeAt(0);
+    const hdlrBox = writeBox('hdlr', hdlrPayload);
+
+    const namAtom = buildItunesDataAtom('\xA9nam', title);
+    const descAtom = buildItunesDataAtom('desc', title);
+    const keywAtom = buildItunesDataAtom('keyw', keywordsArray.join(', '));
+    const grpAtom = buildItunesDataAtom('\xA9grp', categoryName);
+    const catgAtom = buildItunesDataAtom('catg', `${categoryId}:${categoryName}`);
+
+    const ilstBox = writeBox('ilst', concatUint8Arrays([namAtom, descAtom, keywAtom, grpAtom, catgAtom]));
+    const metaHeader = new Uint8Array(4);
+    const metaBox = writeBox('meta', concatUint8Arrays([metaHeader, hdlrBox, ilstBox]));
+    return writeBox('udta', metaBox);
+  }
+
+  function buildXmpUuidBox(title, keywordsArray, categoryName, categoryId) {
+    const escapedTitle = xmlEscape(title);
+    const escapedCat = xmlEscape(categoryName);
+    const escapedCatId = xmlEscape(categoryId);
+    const kwItems = keywordsArray.map((k) => `            <rdf:li>${xmlEscape(k)}</rdf:li>`).join('\n');
+
+    const xmpXml = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Klorix Stock Motion Studio">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+        xmlns:dc="http://purl.org/dc/elements/1.1/"
+        xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+        xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+        xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/">
+      <xmp:CreatorTool>Klorix Stock Motion Studio</xmp:CreatorTool>
+      <photoshop:Category>${escapedCat}</photoshop:Category>
+      <photoshop:SupplementalCategories>
+        <rdf:Bag>
+          <rdf:li>${escapedCat}</rdf:li>
+          <rdf:li>ADOBE_STOCK_CATEGORY_ID:${escapedCatId}</rdf:li>
+        </rdf:Bag>
+      </photoshop:SupplementalCategories>
+      <Iptc4xmpCore:SubjectCode>
+        <rdf:Bag>
+          <rdf:li>${escapedCatId}</rdf:li>
+        </rdf:Bag>
+      </Iptc4xmpCore:SubjectCode>
+      <dc:title>
+        <rdf:Alt>
+          <rdf:li xml:lang="x-default">${escapedTitle}</rdf:li>
+        </rdf:Alt>
+      </dc:title>
+      <dc:description>
+        <rdf:Alt>
+          <rdf:li xml:lang="x-default">${escapedTitle}</rdf:li>
+        </rdf:Alt>
+      </dc:description>
+      <dc:subject>
+        <rdf:Bag>
+${kwItems}
+        </rdf:Bag>
+      </dc:subject>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+
+    const xmpBytes = textEncoder.encode(xmpXml);
+    const adobeXmpUuid = new Uint8Array([
+      0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8,
+      0x9c, 0x71, 0x99, 0x94, 0x91, 0xe3, 0xaf, 0xac,
+    ]);
+    return writeBox('uuid', concatUint8Arrays([adobeXmpUuid, xmpBytes]));
+  }
+
+  function injectAdobeStockMetadata(mp4ArrayBuffer, title, keywordsArray, categoryName, categoryId) {
+    const src = new Uint8Array(mp4ArrayBuffer);
+    const dv = new DataView(mp4ArrayBuffer);
+    let offset = 0;
+    let mdatOffset = -1;
+    let moovOffset = -1;
+    let moovSize = 0;
+
+    while (offset + 8 <= src.byteLength) {
+      let size = dv.getUint32(offset, false);
+      const type = String.fromCharCode(src[offset + 4], src[offset + 5], src[offset + 6], src[offset + 7]);
+      let headerSize = 8;
+      if (size === 1) {
+        const high = dv.getUint32(offset + 8, false);
+        const low = dv.getUint32(offset + 12, false);
+        size = high * 4294967296 + low;
+        headerSize = 16;
+      } else if (size === 0) {
+        size = src.byteLength - offset;
+      }
+      if (type === 'mdat') mdatOffset = offset;
+      if (type === 'moov') {
+        moovOffset = offset;
+        moovSize = size;
+      }
+      if (size < headerSize) break;
+      offset += size;
+    }
+
+    if (moovOffset === -1 || mdatOffset === -1 || mdatOffset > moovOffset) {
+      throw new Error('MP4 structure error: mdat must precede moov (fastStart: false required).');
+    }
+
+    const udtaBox = buildUdtaBox(title, keywordsArray, categoryName, categoryId);
+    const xmpUuidBox = buildXmpUuidBox(title, keywordsArray, categoryName, categoryId);
+
+    const beforeMoov = src.subarray(0, moovOffset);
+    const moovBytes = src.subarray(moovOffset, moovOffset + moovSize);
+    const afterMoov = src.subarray(moovOffset + moovSize);
+
+    const newMoov = new Uint8Array(moovSize + udtaBox.byteLength);
+    newMoov.set(moovBytes, 0);
+    newMoov.set(udtaBox, moovSize);
+    new DataView(newMoov.buffer).setUint32(0, newMoov.byteLength, false);
+
+    return concatUint8Arrays([beforeMoov, newMoov, afterMoov, xmpUuidBox]).buffer;
+  }
+
+  function verifyMp4(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const dv = new DataView(arrayBuffer);
+    let offset = 0;
+    const topBoxes = [];
+    let foundXmp = false;
+    let extractedTitle = '';
+    let extractedKws = [];
+    let extractedCat = '';
+    let extractedCatId = '';
+
+    while (offset + 8 <= bytes.byteLength) {
+      let size = dv.getUint32(offset, false);
+      const type = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
+      if (size === 1) {
+        const high = dv.getUint32(offset + 8, false);
+        const low = dv.getUint32(offset + 12, false);
+        size = high * 4294967296 + low;
+      } else if (size === 0) {
+        size = bytes.byteLength - offset;
+      }
+      topBoxes.push(type);
+
+      if (type === 'uuid' && size > 24) {
+        const xmlStr = textDecoder.decode(bytes.subarray(offset + 24, offset + size));
+        if (xmlStr.includes('x:xmpmeta')) {
+          foundXmp = true;
+          const tMatch = xmlStr.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([\s\S]*?)<\/rdf:li>/);
+          if (tMatch) extractedTitle = tMatch[1];
+          const cMatch = xmlStr.match(/<photoshop:Category>([\s\S]*?)<\/photoshop:Category>/);
+          if (cMatch) extractedCat = cMatch[1];
+          const idMatch = xmlStr.match(/ADOBE_STOCK_CATEGORY_ID:(\d+)/);
+          if (idMatch) extractedCatId = idMatch[1];
+          const sMatch = xmlStr.match(/<dc:subject>[\s\S]*?<rdf:Bag>([\s\S]*?)<\/rdf:Bag>/);
+          if (sMatch) {
+            const liMatches = [...sMatch[1].matchAll(/<rdf:li>([\s\S]*?)<\/rdf:li>/g)];
+            extractedKws = liMatches.map((m) => m[1]);
+          }
+        }
+      }
+      if (size < 8) break;
+      offset += size;
+    }
+
+    const fileSizeMB = (bytes.byteLength / (1024 * 1024)).toFixed(2);
+    const reportEl = $('verifyReportBox');
+    if (foundXmp) {
+      reportEl.innerHTML = `
+        <div class="ok" style="font-weight:700">✓ VERIFIED MP4 (${fileSizeMB} MB) — READY FOR ADOBE STOCK</div>
+        <div>• Boxes: <span class="wht">${topBoxes.join(' → ')}</span></div>
+        <div>• Category: <span class="ok">#${extractedCatId} — ${extractedCat}</span></div>
+        <div>• XMP Title: <span class="cy">${extractedTitle}</span></div>
+        <div>• Keywords: <span class="am">${extractedKws.length} tags embedded</span></div>
+      `;
+    } else {
+      reportEl.innerHTML = `<div class="bad" style="font-weight:700">✗ No Adobe XMP UUID metadata found in file (${fileSizeMB} MB).</div>`;
+    }
+  }
+
+  $('verifyFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const buf = await file.arrayBuffer();
+    verifyMp4(buf);
+  });
+
+  /* ================================================================
+     WEBCODECS H.264 4K / 1080P EXPORT & BATCH RENDER
+  ================================================================ */
+  const yieldCh = new MessageChannel();
+  function fastYield() {
+    return new Promise((r) => {
+      yieldCh.port1.onmessage = r;
+      yieldCh.port2.postMessage(null);
+    });
+  }
+
+  (function checkEncoder() {
+    const c = $('encChip');
+    if (typeof VideoEncoder === 'undefined') {
+      c.textContent = 'WebCodecs unavailable (use Chrome/Edge)';
+      c.className = 'bad';
+    } else {
+      c.textContent = 'H.264 Hardware Ready';
+      c.className = 'ok';
+    }
+  })();
+
+  async function renderAndDownload() {
+    if (typeof VideoEncoder === 'undefined') {
+      showToast('WebCodecs is required for MP4 export. Please use Chrome or Edge.', 'bad');
+      return false;
+    }
+    if (typeof Mp4Muxer === 'undefined') {
+      showToast('MP4 muxer library failed to load. Check internet connection and reload.', 'bad');
+      return false;
+    }
+    const W = state.width;
+    const H = state.height;
+    const fps = state.fps;
+    const dur = state.duration;
+    const total = fps * dur;
+    const bitrate = W === 3840 ? 60_000_000 : 35_000_000;
+    const codec = W === 3840 ? (fps === 60 ? 'avc1.640034' : 'avc1.640033') : 'avc1.64002a';
+    const title = $('seoTitle').value.trim();
+    const kws = $('seoKw').value.split(',').map((s) => s.trim()).filter(Boolean);
+    const [catId, catName] = $('catSel').value.split('|');
+
+    $('renderBtn').disabled = true;
+    $('hud').classList.remove('hidden');
+    $('rStatus').textContent = 'Encoding H.264…';
+    const wasPlaying = state.playing;
+    state.playing = false;
+
+    try {
+      const cfgs = [
+        { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: 'prefer-hardware', bitrateMode: 'constant', avc: { format: 'avc' } },
+        { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: 'prefer-hardware' },
+        { codec, width: W, height: H, bitrate, framerate: fps },
+        { codec: 'avc1.640034', width: W, height: H, bitrate, framerate: fps },
+      ];
+      let cfg = null;
+      for (const c of cfgs) {
+        try {
+          if ((await VideoEncoder.isConfigSupported(c)).supported) {
+            cfg = c;
+            break;
+          }
+        } catch {
+          // try next codec config
+        }
+      }
+      if (!cfg) throw new Error(`H.264 at ${W}×${H} is not supported on this device. Switch to 1080p.`);
+
+      const muxer = new Mp4Muxer.Muxer({
+        target: new Mp4Muxer.ArrayBufferTarget(),
+        video: { codec: 'avc', width: W, height: H, frameRate: fps },
+        fastStart: false,
+      });
+      let encErr = null;
+      const enc = new VideoEncoder({
+        output: (ch, meta) => muxer.addVideoChunk(ch, meta),
+        error: (e) => { encErr = e; },
+      });
+      enc.configure(cfg);
+
+      const cv = document.createElement('canvas');
+      cv.width = W;
+      cv.height = H;
+      const cx = cv.getContext('2d', { alpha: false });
+      const t0 = performance.now();
+      const kfi = fps;
+
+      for (let i = 0; i < total; i++) {
+        if (encErr) throw encErr;
+        renderFrame(cx, W, H, i / total);
+        const fr_ = new VideoFrame(cv, {
+          timestamp: Math.round((i * 1e6) / fps),
+          duration: Math.round(1e6 / fps),
+        });
+        enc.encode(fr_, { keyFrame: i % kfi === 0 });
+        fr_.close();
+        while (enc.encodeQueueSize > 16) await fastYield();
+        if (i % 10 === 0 || i === total - 1) {
+          const pct = Math.round(((i + 1) / total) * 100);
+          const el = (performance.now() - t0) / 1000;
+          const rate = (i + 1) / Math.max(0.05, el);
+          $('rPct').textContent = pct + '%';
+          $('rBar').style.width = pct + '%';
+          $('rFrame').textContent = `Frame ${i + 1} / ${total}`;
+          $('rEta').textContent = `${Math.round(rate)} fps · ETA ${((total - i - 1) / rate).toFixed(0)}s`;
+          await fastYield();
+        }
+      }
+
+      $('rStatus').textContent = 'Embedding XMP title, keywords & category…';
+      await enc.flush();
+      enc.close();
+      muxer.finalize();
+
+      const out = injectAdobeStockMetadata(muxer.target.buffer, title, kws, catName, catId);
+      verifyMp4(out);
+
+      const catSlug = catName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 56);
+      const name = `cat${catId}-${catSlug}-${slug}-${W === 3840 ? '4k' : '1080p'}-${fps}fps-${dur}s.mp4`;
+
+      const url = URL.createObjectURL(new Blob([out], { type: 'video/mp4' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 20000);
+
+      const sec = ((performance.now() - t0) / 1000).toFixed(1);
+      $('rStatus').textContent = `✓ Done in ${sec}s`;
+      showToast(`Downloaded ${W === 3840 ? '4K' : '1080p'} MP4 (Cat #${catId}: ${catName})`, 'ok');
+      return true;
+    } catch (e) {
+      $('rStatus').textContent = 'Render failed';
+      showToast('Render error: ' + e.message, 'bad');
+      return false;
+    } finally {
+      $('renderBtn').disabled = false;
+      state.playing = wasPlaying;
+    }
+  }
+
+  $('renderBtn').onclick = renderAndDownload;
+
+  $('batchBtn').onclick = async () => {
+    if (state.batchRunning) {
+      state.batchCancel = true;
+      $('batchBtn').textContent = 'Stopping…';
+      return;
+    }
+    const n = Math.max(1, Math.min(50, +$('batchN').value || 1));
+    state.batchRunning = true;
+    state.batchCancel = false;
+    $('genBtn').disabled = true;
+    for (let i = 0; i < n; i++) {
+      if (state.batchCancel) break;
+      $('batchBtn').textContent = `Stop (${i + 1}/${n})`;
+      const s = await generate();
+      if (!s || state.batchCancel) break;
+      await new Promise((r) => setTimeout(r, 350));
+      const ok = await renderAndDownload();
+      if (!ok || state.batchCancel) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    state.batchRunning = false;
+    state.batchCancel = false;
+    $('genBtn').disabled = false;
+    $('batchBtn').textContent = 'Batch Generate + Render';
+  };
+
+  /* ================================================================
+     INIT
+  ================================================================ */
+  fillCats();
+  nextCatLabel();
+  renderUsed();
+  updateKeyBadges();
+  applySpec(localSpec('19', 'icon', getUsed()), true);
+  requestAnimationFrame(previewLoop);
+
+  (async () => {
+    const k = getKeys();
+    if (k.length) {
+      const ms = await loadModels(k[0]);
+      if (ms.length) {
+        MODEL_LIST = ms;
+        fillModels(ms);
+      }
+    }
+  })();
+})();

@@ -185,7 +185,14 @@ export function SubscriptionCheckout({
       onToast(`কুপন "${found.code}" অ্যাপ্লাই হয়েছে! ৳${check.discountAmount} ডিসকাউন্ট পেয়েছেন।`, 'success');
     } catch (err) {
       console.error('Coupon lookup error:', err);
-      setCouponError('কুপন যাচাই করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'permission-denied') {
+        setCouponError(
+          'Firestore Rules আপডেট না থাকায় কুপন চেক ব্লক হয়েছে। Firebase Console-এ নতুন firestore.rules Publish করুন।'
+        );
+      } else {
+        setCouponError('কুপন যাচাই করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      }
     } finally {
       setCouponLoading(false);
     }
@@ -259,7 +266,11 @@ export function SubscriptionCheckout({
       onToast('আপনার পেমেন্ট সাবমিট হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে সাথে সাথে চালু হবে।', 'success');
     } catch (err) {
       console.error('Payment submission error:', err);
-      const msg = (err as { message?: string })?.message || 'পেমেন্ট সাবমিট করতে সমস্যা হয়েছে।';
+      const code = (err as { code?: string })?.code || '';
+      const msg =
+        code === 'permission-denied'
+          ? 'Firestore Permission Denied — অনুগ্রহ করে Firebase Console → Firestore Database → Rules-এ প্রজেক্টের নতুন firestore.rules পেস্ট করে Publish করুন।'
+          : (err as { message?: string })?.message || 'পেমেন্ট সাবমিট করতে সমস্যা হয়েছে।';
       setFormError(msg);
       onToast('পেমেন্ট সাবমিট ব্যর্থ হয়েছে।', 'error');
     } finally {
