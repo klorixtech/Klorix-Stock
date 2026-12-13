@@ -43,16 +43,16 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
     id: 'ai-image-generator',
     name: 'Vector Image Generator (16MP)',
     shortName: 'Image Studio',
-    tagline: 'Pro 16MP Commercial Vector Illustration Studio',
+    tagline: 'Commercial 2D Vector Image Studio (16MP + Reference Mode)',
     description:
-      '২১টি অফিশিয়াল Adobe Stock ক্যাটাগরি, শেয়ার্ড Gemini API কানেকশন, 16MP (5333×3000) ও 8K JPEG/SVG এক্সপোর্ট এবং অটোমেটিক XMP মেটাডেটা ও ৪৯টি কিওয়ার্ড ইনজেকশন।',
+      '৭টি কমার্শিয়াল ভেক্টর ফ্যামিলি (৬৭+ আইকন, আইকন প্যাক, ২ডি ক্যারেক্টার, ইনফোগ্রাফিক, সিনারি), রেফারেন্স ইমেজ/ভিডিও আপলোড, অফলাইন ইঞ্জিন, ব্যাচ 16MP JPEG/PNG এক্সপোর্ট ও অটো APP1 XMP মেটাডেটা।',
     status: 'live',
     iframeSrc: './image_tool.html',
     highlights: [
-      '21 Official Adobe Stock Categories',
-      'Shared Gemini API Key Rotation',
-      '16MP Ultra-Sharp JPEG & Raw SVG',
-      'Auto Binary XMP & 49 Keywords',
+      '7 Commercial Vector Families & 67+ Icons',
+      'Reference Image/Video + Offline Engine',
+      'Batch 16MP JPEG/PNG & APP1 XMP Embed',
+      '21 Categories + Pose & Palette Editor',
     ],
   },
   {

@@ -36,3075 +36,346 @@
       } catch (_) {}
     })();
   </script>
-  <title>Stock — Pro 16MP Commercial Vector Illustration Studio</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body {
-      background: radial-gradient(circle at 15% 15%, #0f172a 0%, #070a12 60%, #05070c 100%);
-      color: #e2e8f0;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #090d16; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
-    .glass-panel {
-      background: rgba(15, 23, 42, 0.78);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(71, 85, 105, 0.45);
-      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.65);
-    }
-  </style>
+  <title>Klorix Stock — Commercial Vector Image Studio (16MP)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./motion/studio-theme.css" />
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 
-  <!-- COMPACT STATUS BAR -->
-  <div class="border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-md px-4 py-2 flex flex-wrap items-center justify-end gap-2.5 text-xs sticky top-0 z-30">
-    <div id="resBadgeTop" class="px-3 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-emerald-300 font-mono">
-      5120 × 2880 px (14.7 MP)
+  <!-- SLIM TOP STATUS BAR (IDENTICAL TO VIDEO STUDIO) -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">IM</div>
+      <div style="min-width:0;">
+        <div class="brand-title">Commercial Vector Image Studio (16MP)</div>
+        <div class="brand-sub">7 Vector Families · 67+ Icons · Rigged Characters · 16MP JPEG APP1 XMP &amp; Reference Mode</div>
+      </div>
     </div>
-    <div class="px-3 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-300">
-      Active Key: <span id="activeKeyBadge" class="font-bold text-amber-400">None</span>
+    <div class="top-status">
+      <div class="stat-chip"><span id="resBadgeTop" class="mono ok">5120 × 2880 px (14.7 MP)</span></div>
+      <div class="stat-chip">Active Key: <span id="activeKeyBadge" class="mono am">None</span></div>
     </div>
-  </div>
+  </header>
 
-  <!-- MAIN 3-COLUMN WORKSPACE -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 w-full">
+  <!-- UNIFIED 3-COLUMN STUDIO WORKSPACE (IDENTICAL TO VIDEO STUDIO) -->
+  <main class="studio-grid">
 
-    <!-- LEFT SIDEBAR (COL 1-3): FAST API PING & BOX 1 GENERATOR -->
-    <aside class="lg:col-span-3 flex flex-col gap-4">
-      <!-- API Key Manager Box -->
-      <div class="glass-panel rounded-xl p-4 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">
-            1. AI Studio API Keys (3.5 / 3.6 Ready)
-          </h2>
-          <span id="keyCountBadge" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">0 Keys</span>
+    <!-- LEFT COLUMN: 1. API KEYS (ON TOP!) + 2. COMMERCIAL IMAGE GENERATOR + HISTORY -->
+    <aside class="col">
+
+      <!-- 1. AI STUDIO API KEYS (TOP POSITION) -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">1. AI Studio API Keys</span>
+          <span id="keyCountBadge" class="badge-sm mono">0 keys</span>
         </div>
-        <textarea id="apiKeysInput" rows="3" placeholder="AQ.Ab8RN6... (Key 1)&#10;AIzaSy... (Key 2)"
-          class="w-full rounded-lg bg-slate-950/90 border border-slate-700 p-2 text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-500"></textarea>
 
-        <div class="flex flex-col gap-2">
-          <div>
-            <label class="text-[10px] uppercase text-slate-400 font-semibold">Preferred AI Model (3.6 / 3.5 Priority)</label>
-            <select id="geminiModelSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-emerald-300 font-mono">
-              <option value="AUTO_36_35">⚡ Smart Auto (3.6-flash → 3.5-flash-lite → latest → 2.5)</option>
-              <option value="gemini-3.6-flash">gemini-3.6-flash (Pro Detail · Adobe Stock Vector ✓)</option>
-              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast 3.5 Vector Engine ✓)</option>
-              <option value="gemini-flash-latest">gemini-flash-latest</option>
-              <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
-              <option value="gemini-2.5-flash">gemini-2.5-flash (2.5 Standard)</option>
-              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (2.5 Lite)</option>
-              <option value="CUSTOM">Custom Model Name...</option>
-            </select>
-            <input id="customModelInput" type="text" placeholder="Type model e.g. gemini-3.6-flash"
-              class="hidden w-full mt-1.5 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button id="saveKeysBtn" class="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition">
-              Save Keys
-            </button>
-            <button id="testKeysBtn" class="py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-semibold text-xs transition">
-              ⚡ Instant Ping Test
-            </button>
-          </div>
-          <div id="keyTestResultBox" class="hidden rounded-lg bg-slate-950/90 border border-slate-800 p-2 text-[11px] font-mono text-slate-300 max-h-28 overflow-y-auto"></div>
+        <div class="field">
+          <textarea id="apiKeysInput" rows="2" class="mono ok" placeholder="Paste Gemini API keys (one per line) — shared across all Klorix tools"></textarea>
         </div>
+
+        <div class="field">
+          <label class="fld" for="modelSelect">Preferred AI Model</label>
+          <select id="modelSelect" class="mono ok">
+            <option value="AUTO">Auto (try available Flash models)</option>
+            <option value="CUSTOM">Custom model name...</option>
+          </select>
+          <input id="customModelInput" type="text" class="hidden mono" style="margin-top:5px;" placeholder="e.g. gemini-2.5-flash" />
+        </div>
+
+        <div class="grid-2">
+          <button id="saveKeysBtn" type="button" class="btn emerald">Save Keys</button>
+          <button id="testKeysBtn" type="button" class="btn cyan-outline">Instant Ping Test</button>
+        </div>
+
+        <div id="keyTestBox" class="log-box hidden"></div>
       </div>
 
-      <!-- BOX 1: MEANINGFUL COMMERCIAL VECTOR OBJECT GENERATOR -->
-      <div class="glass-panel rounded-xl p-4 flex flex-col gap-3 border-emerald-500/40">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">
-            2. Box 1: Meaningful Vector Object Generator
-          </h2>
-          <span id="genStatusBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">Idle</span>
+      <!-- 2. COMMERCIAL VECTOR IMAGE GENERATOR -->
+      <div class="card border-cyan">
+        <div class="card-head">
+          <span class="card-title cyan">2. Commercial Image Generator</span>
+          <span id="genStatus" class="badge-sm emerald mono">Ready</span>
         </div>
 
-        <!-- 21 Official Adobe Stock Category Mode Selector -->
-        <div>
-          <div class="flex items-center justify-between">
-            <label class="text-[11px] text-slate-300 font-medium">Target Adobe Stock Category:</label>
-            <span id="nextCatIndicator" class="text-[10px] font-mono text-emerald-400">Auto-Rotate ON</span>
+        <!-- Source Mode Tabs: Auto Rotate | Topic | Reference -->
+        <div id="srcTabs" class="seg" role="tablist">
+          <button type="button" class="on" data-src="auto">Auto Rotate</button>
+          <button type="button" data-src="topic">Manual Topic</button>
+          <button type="button" data-src="ref">Reference</button>
+        </div>
+
+        <!-- Manual Topic Input -->
+        <div id="topicBox" class="field hidden">
+          <label class="fld" for="manualTopic">Custom Topic (ইচ্ছেমতো টপিক লিখুন)</label>
+          <input id="manualTopic" type="text" placeholder="e.g. coffee cup, office team, growth chart, landscape..." />
+        </div>
+
+        <!-- Reference Image/Video Dropzone -->
+        <div id="refBox" class="field hidden">
+          <label class="fld">Upload Reference Image or Video (রেফারেন্স দেখে নতুন ডিজাইন বানাবে)</label>
+          <div id="refDrop" class="dropzone">
+            <div>Drop PNG/JPG/MP4 here or click to upload</div>
           </div>
-          <select id="genCategoryModeSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-emerald-500/50 px-2.5 py-2 text-xs text-white font-semibold">
-            <option value="AUTO_ROTATE_21">🔄 Auto-Rotate All 21 Official Categories</option>
-            <option value="1|Animals">1 — Animals (Pet Care Clinic Badge, Paw Cushion, Vet Bowl)</option>
-            <option value="2|Buildings and Architecture">2 — Buildings and Architecture (Smart Home House, Retail Storefront)</option>
-            <option value="3|Business">3 — Business (POS Payment Terminal, Winner Trophy, Briefcase)</option>
-            <option value="4|Drinks">4 — Drinks (Hot Coffee Cup &amp; Saucer, Tropical Cocktail Glass)</option>
-            <option value="5|The Environment">5 — The Environment (Solar Panel &amp; Wind Turbine Charger)</option>
-            <option value="6|States of Mind">6 — States of Mind (Zen Balance Stones &amp; Candle, Mood Gauge)</option>
-            <option value="7|Food">7 — Food (Gourmet Burger/Pizza Box, Restaurant Cloche Platter)</option>
-            <option value="8|Graphic Resources">8 — Graphic Resources (3D UI Toggle Deck, Search Bar, Badges)</option>
-            <option value="9|Hobbies and Leisure">9 — Hobbies and Leisure (Gaming Controller, Headphones, Camera)</option>
-            <option value="10|Industry">10 — Industry (Robotic Assembly Arm, Titanium Gears &amp; Wrench)</option>
-            <option value="11|Landscapes">11 — Landscapes (Mountain Sunrise Camping Emblem, Lighthouse)</option>
-            <option value="12|Lifestyle">12 — Lifestyle (Shopping Bags &amp; Gift Box, Smart Fitness Watch)</option>
-            <option value="13|People">13 — People (Verified User Profile Card &amp; Team Network Nodes)</option>
-            <option value="14|Plants and Flowers">14 — Plants and Flowers (Potted Houseplant &amp; Blooming Lotus)</option>
-            <option value="15|Culture and Religion">15 — Culture and Religion (Golden Festival Lantern &amp; Crescent)</option>
-            <option value="16|Science">16 — Science (Lab Microscope, Chemistry Flask &amp; DNA Helix)</option>
-            <option value="17|Social Issues">17 — Social Issues (Golden Scales of Justice, Charity Heart Box)</option>
-            <option value="18|Sports">18 — Sports (Championship Trophy Cup, Winner Medal, Dumbbells)</option>
-            <option value="19|Technology">19 — Technology (Streaming Media Console, Cloud Server Shield)</option>
-            <option value="20|Transport">20 — Transport (Express Delivery Truck, EV Charging Station)</option>
-            <option value="21|Travel">21 — Travel (Travel Suitcase, Boarding Ticket &amp; Compass)</option>
-          </select>
+          <input id="refFile" type="file" accept="image/*,video/*" multiple class="hidden" />
+          <div id="refThumbs" class="ref-thumbs"></div>
         </div>
 
-        <!-- Commercial Art Style Selector -->
-        <div>
-          <label class="text-[11px] text-slate-300 font-medium">Adobe Stock Vector Art Style:</label>
-          <select id="artStyleSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-cyan-200 font-semibold">
-            <option value="AUTO_STYLE">🎨 Auto Best-Seller Style (Rotates Editorial, Isometric &amp; Flat-3D)</option>
-            <option value="Modern Commercial Flat-3D Vector">Modern Commercial Flat-3D Vector (Clean Soft Gradients)</option>
-            <option value="Isometric Commercial Scene Vector">Isometric Commercial Scene Vector (30° Architectural Depth)</option>
-            <option value="Clean Editorial Illustrator Vector">Clean Editorial Illustrator Vector (Lineless Layered Planes)</option>
-            <option value="Minimal Luxury Gradient Vector">Minimal Luxury Gradient Vector (Premium Soft Shading)</option>
-          </select>
-        </div>
-
-        <!-- Quality & Detail Polish Mode Selector -->
-        <div>
-          <label class="text-[11px] text-slate-300 font-medium">Illustration Engine &amp; Quality Mode:</label>
-          <select id="qualityModeSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-emerald-500/40 px-2.5 py-1.5 text-xs text-emerald-200 font-semibold">
-            <option value="AI_STUDIO_IMAGE">🎨 Real AI Studio Illustration (Nano Banana / Imagen · True Adobe Stock Pro)</option>
-            <option value="PRO_2PASS">✨ Vector SVG 2-Pass Visual Polish (Code-Drawn Vector)</option>
-            <option value="FAST_1PASS">⚡ Vector SVG 1-Pass Draft (Quick Preview)</option>
-          </select>
-        </div>
-
-        <!-- Optional Manual Topic Input + Quick Examples -->
-        <div>
-          <label class="text-[11px] text-slate-300 font-medium">Manual Topic (খালি রাখলে AI নিজেই বেস্ট-সেলিং টপিক ঠিক করবে):</label>
-          <input id="manualTopicInput" type="text" placeholder="যেমন: Colorful Bird, Cute Robot, Water Bottle, Potted Plant..."
-            class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500" />
-          <div class="flex flex-wrap gap-1.5 mt-1.5">
-            <button type="button" data-quick-topic="Colorful Tropical Bird Perched on Leafy Branch" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🐦 Bird</button>
-            <button type="button" data-quick-topic="Friendly Cute Modern White and Blue Standing Robot" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🤖 Robot</button>
-            <button type="button" data-quick-topic="Reusable Insulated Stainless Steel Water Bottle with Water Drops" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🧴 Water Bottle</button>
-            <button type="button" data-quick-topic="Lush Potted Monstera Plant in Ceramic Planter" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🪴 Plant</button>
-            <button type="button" data-quick-topic="Stylized Person Meditating in Peaceful Lotus Yoga Pose" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🧘 Human</button>
-            <button type="button" data-quick-topic="Red Vintage Space Rocket Launching with Flame" class="quick-topic-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 cursor-pointer">🚀 Rocket</button>
+        <!-- Target Adobe Stock Category -->
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="catMode" style="margin:0;">Target Adobe Stock Category</label>
+            <span id="nextCat" class="mono ok" style="font-size:10px;">Next: #1</span>
           </div>
+          <select id="catMode" class="select-emerald"></select>
         </div>
 
-        <!-- MAIN GENERATE BUTTON -->
-        <button id="autoGenerateBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2 cursor-pointer">
-          <span>✨ AI PLAN &amp; GENERATE STOCK VECTOR</span>
+        <!-- Commercial Asset Family -->
+        <div class="field">
+          <label class="fld" for="famMode">Commercial Illustration Family</label>
+          <select id="famMode">
+            <option value="AUTO">Auto — Best Commercial Match</option>
+            <option value="icon">Commercial Vector Icon / Emblem</option>
+            <option value="icon_grid">Vector Icon Pack Grid (6 / 8 / Row)</option>
+            <option value="character">2D Flat Editorial Character (12 Poses)</option>
+            <option value="infographic">Business Infographic &amp; Charts</option>
+            <option value="loader">UI Progress Badge &amp; Graphic</option>
+            <option value="landscape">Flat Editorial Vector Landscape</option>
+            <option value="background">Abstract Vector Background</option>
+          </select>
+        </div>
+
+        <!-- Engine Selector -->
+        <div class="field">
+          <label class="fld" for="engineMode">Planner &amp; Render Engine</label>
+          <select id="engineMode">
+            <option value="ai">Gemini Art Director (Smart Commercial Vector + SEO)</option>
+            <option value="local">Offline Commercial Vector Engine (Instant, Zero API)</option>
+            <option value="ai_raster">Real AI Studio Illustration (Gemini Image Model)</option>
+          </select>
+        </div>
+
+        <!-- Main Generate CTA -->
+        <button id="genBtn" type="button" class="btn gen-cta full">
+          Generate Commercial Image
         </button>
 
-        <!-- INLINE ERROR BANNER (Iframe-Safe, No window.alert) -->
-        <div id="aiErrorBox" class="hidden rounded-lg bg-rose-950/80 border border-rose-500/50 p-2.5 text-[11px] text-rose-200 leading-relaxed"></div>
+        <!-- AI Planning Progress -->
+        <div id="aiBox" class="prog-box hidden">
+          <div id="aiStep" class="mono cy" style="font-size:10.5px;">Planning…</div>
+          <div class="prog-track">
+            <div id="aiBar" class="prog-fill"></div>
+          </div>
+        </div>
 
-        <!-- LIVE GENERATION PERCENTAGE HUD -->
-        <div id="aiProgressBox" class="hidden rounded-lg bg-slate-950/95 border border-cyan-500/40 p-3 text-xs text-slate-300 space-y-2">
-          <div class="flex items-center justify-between">
-            <span id="aiStepText" class="text-cyan-300 font-semibold truncate">Designing Commercial Vector Illustration...</span>
-            <span id="aiPctBadge" class="text-sm font-black font-mono text-emerald-400">0%</span>
+        <!-- Clear Auto-Batch Section -->
+        <div class="batch-box">
+          <div class="row">
+            <div class="qty-wrap" title="কতগুলো ইউনিক ইমেজ একসাথে অটোমেটিক তৈরি ও ডাউনলোড করবেন">
+              <span>Qty:</span>
+              <input id="batchN" type="number" min="1" max="50" value="3" class="mono" />
+            </div>
+            <button id="batchBtn" type="button" class="btn purple" style="flex:1;">Batch Generate + Download</button>
           </div>
-          <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-            <div id="aiProgressBar" class="bg-gradient-to-r from-emerald-500 to-cyan-400 h-full w-0 transition-all duration-150"></div>
-          </div>
-          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
-            <span id="aiCodeSizeText">Vector Shapes: 0</span>
-            <span id="aiTimerText">Elapsed: 0.0s</span>
-          </div>
+          <div class="batch-hint">Qty-তে সংখ্যা (যেমন 3 বা 5) দিলে একের পর এক ততগুলো ইউনিক 16MP ইমেজ অটো জেনারেট ও ডাউনলোড হবে।</div>
         </div>
       </div>
 
-      <!-- ANTI-REPETITION TOPIC HISTORY -->
-      <div class="glass-panel rounded-xl p-4 flex-1 flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Used Image Topics (No Repeat)</h3>
-          <button id="clearHistoryBtn" class="text-[10px] text-rose-400 hover:underline">Reset History</button>
+      <!-- USED TOPICS HISTORY -->
+      <div class="card">
+        <div class="card-head" style="margin-bottom:5px;">
+          <span class="card-title slate">Used Image Topics (<span id="usedCount" class="mono">0</span>)</span>
+          <button id="clearHist" type="button" class="btn sm ghost" style="padding:2px 7px; font-size:10px; color:#fb7185;">Reset</button>
         </div>
-        <div id="usedTopicsList" class="flex-1 max-h-36 overflow-y-auto bg-slate-950/80 rounded-lg p-2 border border-slate-800 text-[11px] text-slate-400 space-y-1 font-mono"></div>
+        <div id="usedList" class="used-list"></div>
       </div>
+
     </aside>
 
-    <!-- CENTER STAGE (COL 4-8): LIVE VECTOR PREVIEW & OBJECT TRANSFORM EDITOR -->
-    <section class="lg:col-span-5 flex flex-col gap-4">
-      <div class="glass-panel rounded-xl p-4 flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] uppercase tracking-wider font-bold text-emerald-400">Active Commercial Illustration:</span>
-              <span id="activeCategoryPill" class="text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                Category #4: Drinks
-              </span>
-              <span id="codeLinesBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-emerald-300">
-                Bold 3D Vector Object ✓
-              </span>
-            </div>
-            <h2 id="activeConceptName" class="text-sm font-bold text-white mt-0.5">Artisan Hot Espresso Coffee Cup on Saucer with Roasted Beans &amp; Steam</h2>
-          </div>
+    <!-- CENTER COLUMN: LIVE STAGE + POSE SCRUBBER + COMPACT POSITION/BG/PALETTE -->
+    <section class="col">
 
-          <button id="randomPaletteBtn" class="py-1.5 px-3 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-xs shadow flex items-center gap-1.5">
-            <span>🎨 Randomize Studio Colors</span>
+      <div class="card">
+        <!-- Stage Top Header -->
+        <div class="stage-head">
+          <div style="min-width:0; flex:1;">
+            <div class="stage-pills">
+              <span class="card-title" style="font-size:10px;">Active Illustration:</span>
+              <span id="catLabel" class="badge-sm cyan mono">Category #4 · Drinks</span>
+              <span id="specLine" class="badge-sm mono">icon · single</span>
+            </div>
+            <h2 id="conceptName" class="concept-title">Loading commercial studio…</h2>
+          </div>
+          <button id="remixBtn" type="button" class="btn sm purple" title="Remix colors, pose and layout">
+            Remix Style &amp; Colors
           </button>
         </div>
 
-        <!-- Live Preview Canvas Container -->
-        <div class="relative w-full aspect-video rounded-xl overflow-hidden border-2 border-slate-800 shadow-2xl bg-slate-950 flex items-center justify-center">
-          <canvas id="stageCanvas" width="1920" height="1080" class="max-w-full max-h-full object-contain block"></canvas>
+        <!-- Preview Canvas (Max-height constrained so controls stay above fold) -->
+        <div class="canvas-shell">
+          <canvas id="stage" width="1600" height="900"></canvas>
+        </div>
 
-          <!-- LIVE STEP-BY-STEP GENERATION OVERLAY HUD (Non-blocking) -->
-          <div id="liveDrawOverlay" class="hidden pointer-events-none absolute inset-0 flex flex-col justify-between p-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-emerald-500/40 backdrop-blur-sm shadow">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="liveOverlayStep" class="text-[11px] font-bold text-emerald-300">Live Drawing...</span>
-              </div>
-              <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-cyan-500/40 backdrop-blur-sm shadow font-mono text-[10px]">
-                <span id="liveOverlayModel" class="text-cyan-300">gemini-3.6-flash</span>
-                <span class="text-slate-600">•</span>
-                <span id="liveOverlayPct" class="text-emerald-300 font-bold">0%</span>
-              </div>
+        <!-- Pose / Composition Scrubber + Flip Controls -->
+        <div class="transport">
+          <span class="mono cy" style="font-size:10.5px; font-weight:700; white-space:nowrap;">Pose / Frame</span>
+          <input id="poseScrub" type="range" min="0" max="100" value="28" aria-label="Pose scrubber" />
+          <span id="poseLbl" class="time-lbl mono" style="min-width:64px;">Pose 28%</span>
+          <button id="flipXBtn" type="button" class="btn sm ghost" title="Flip horizontally">Flip X</button>
+          <button id="flipYBtn" type="button" class="btn sm ghost" title="Flip vertically">Flip Y</button>
+        </div>
+
+        <!-- Compact Object Position, Scale & Rotate Editor -->
+        <div class="subpanel">
+          <div class="subpanel-head">
+            <span class="subpanel-title">Position, Scale &amp; Rotation (ডানে-বামে ও ঘোরানোর কন্ট্রোল)</span>
+            <button id="resetPosBtn" type="button" class="btn sm ghost" style="padding:2px 8px; font-size:10px;">Reset Position</button>
+          </div>
+          <div class="sliders-grid">
+            <div class="slider-card">
+              <div class="fld-row"><span>Pos X</span><span id="xVal" class="mono cy">0</span></div>
+              <input id="xR" type="range" min="-40" max="40" value="0" />
             </div>
-
-            <div class="rounded-lg bg-slate-950/85 border border-slate-700/80 backdrop-blur-sm px-3 py-1.5 space-y-1 shadow-lg">
-              <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
-                <span id="liveOverlaySubject" class="text-white font-semibold truncate">AI Planning Adobe Stock Subject...</span>
-                <span id="liveOverlayPartsText" class="text-cyan-300 shrink-0">0 Parts Drawn</span>
-              </div>
-              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div id="liveOverlayBar" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-sky-400 transition-all duration-200" style="width: 5%"></div>
-              </div>
+            <div class="slider-card">
+              <div class="fld-row"><span>Pos Y</span><span id="yVal" class="mono cy">0</span></div>
+              <input id="yR" type="range" min="-40" max="40" value="0" />
+            </div>
+            <div class="slider-card">
+              <div class="fld-row"><span>Scale</span><span id="scaleVal" class="mono ok">100%</span></div>
+              <input id="scaleR" type="range" min="40" max="180" value="100" />
+            </div>
+            <div class="slider-card">
+              <div class="fld-row"><span>Rotate</span><span id="rotVal" class="mono am">0°</span></div>
+              <input id="rotR" type="range" min="-180" max="180" value="0" />
             </div>
           </div>
         </div>
 
-        <!-- AI COMMERCIAL SUBJECT DECISION & ANATOMY BLUEPRINT STRIP -->
-        <div id="aiPlanCard" class="hidden rounded-xl bg-slate-950/85 border border-emerald-500/30 px-3.5 py-2.5 text-[11px] space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-emerald-400">🎯 AI Commercial Selection:</span>
-            <span id="aiPlanPartsCount" class="font-mono text-[10px] text-cyan-300">0 Connected Parts</span>
-          </div>
-          <p id="aiPlanReasonText" class="text-slate-300 leading-relaxed"></p>
-        </div>
-
-        <!-- OBJECT TRANSFORM & FINE-TUNE EDITOR (Same as Video Tool!) -->
-        <div class="bg-slate-950/85 p-3.5 rounded-xl border border-cyan-500/30 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
-              🎛️ Object Position, Rotation &amp; Glass Plate Editor (ডানে-বামে ও ঘোরানোর কন্ট্রোল)
-            </span>
-            <button id="resetTransformBtn" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold">
-              ↺ Reset Position
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-            <!-- Move X -->
-            <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
-              <div class="flex justify-between text-[11px] text-slate-300 mb-1">
-                <span>↔ বামে / ডানে (Pos X)</span>
-                <span id="posXVal" class="font-mono text-cyan-400">0px</span>
-              </div>
-              <input id="posXSlider" type="range" min="-450" max="450" value="0" class="w-full accent-cyan-500 cursor-pointer" />
+        <!-- Background Mode + Palette & Style (Side-by-side compact) -->
+        <div class="bg-pal-grid">
+          <div class="mini-box">
+            <label class="fld">Commercial Stock Background Style</label>
+            <div id="bgBtns" class="bg-seg">
+              <button type="button" data-bg="white"><span class="sw" style="background:#ffffff;"></span>White</button>
+              <button type="button" data-bg="soft"><span class="sw" style="background:#e2e8f0;"></span>Soft</button>
+              <button type="button" data-bg="dark"><span class="sw" style="background:#0b1120;"></span>Dark</button>
+              <button type="button" data-bg="green"><span class="sw" style="background:#00ff00;"></span>Green</button>
+              <button type="button" data-bg="scene"><span class="sw" style="background:linear-gradient(135deg,#38bdf8,#f59e0b);"></span>Scene</button>
             </div>
-
-            <!-- Move Y -->
-            <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
-              <div class="flex justify-between text-[11px] text-slate-300 mb-1">
-                <span>↕ উপরে / নিচে (Pos Y)</span>
-                <span id="posYVal" class="font-mono text-cyan-400">0px</span>
-              </div>
-              <input id="posYSlider" type="range" min="-280" max="280" value="0" class="w-full accent-cyan-500 cursor-pointer" />
-            </div>
-
-            <!-- Rotate -->
-            <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
-              <div class="flex justify-between text-[11px] text-slate-300 mb-1">
-                <span>🔄 ঘোরানো (Rotate)</span>
-                <span id="rotVal" class="font-mono text-amber-400">0°</span>
-              </div>
-              <input id="rotSlider" type="range" min="-180" max="180" value="0" class="w-full accent-amber-500 cursor-pointer" />
-            </div>
-
-            <!-- Hero Scale -->
-            <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
-              <div class="flex justify-between text-[11px] text-slate-300 mb-1">
-                <span>🔍 ছোট / বড় (Scale)</span>
-                <span id="scaleVal" class="font-mono text-emerald-400">100%</span>
-              </div>
-              <input id="scaleSlider" type="range" min="60" max="155" value="100" class="w-full accent-emerald-500 cursor-pointer" />
-            </div>
-
-            <!-- Flip X / Y -->
-            <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800 flex flex-col justify-between">
-              <span class="text-[11px] text-slate-300">Flip / Mirror Object:</span>
-              <div class="grid grid-cols-2 gap-1.5 mt-1">
-                <button id="flipXBtn" class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold border border-slate-700">↔ Flip X</button>
-                <button id="flipYBtn" class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold border border-slate-700">↕ Flip Y</button>
-              </div>
-            </div>
-
-            <!-- Glass Plate Medallion Toggle -->
-            <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800 flex flex-col justify-between">
-              <span class="text-[11px] text-slate-300">3D Studio Pedestal Card:</span>
-              <button id="glassPlateBtn" class="mt-1 py-1 px-2 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[11px] font-semibold">
-                Studio Card: OFF
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Studio Background Selector & Custom Object Color Pickers -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="bg-slate-950/75 p-3 rounded-xl border border-slate-800">
-            <label class="text-[11px] font-bold uppercase text-slate-400 block mb-2">Commercial Stock Background Style</label>
-            <div class="grid grid-cols-2 gap-1.5">
-              <button data-bg="white" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-emerald-500 bg-emerald-500/20 text-emerald-300">Isolated White (#FFFFFF)</button>
-              <button data-bg="softLight" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300">Corporate Soft (#F8FAFC)</button>
-              <button data-bg="darkSlate" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300">Dark Studio (#0B1120)</button>
-              <button data-bg="green" class="bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300">Chroma Green (#00FF00)</button>
+            <div style="margin-top:6px;">
+              <select id="styleSel" aria-label="Vector style"></select>
             </div>
           </div>
 
-          <div class="bg-slate-950/75 p-3 rounded-xl border border-slate-800 flex flex-col justify-between">
-            <label class="text-[11px] font-bold uppercase text-slate-400 block mb-1">Object Color Palette (Auto-Syncs Keywords)</label>
-            <div class="grid grid-cols-3 gap-2 my-auto">
-              <div class="flex items-center gap-1.5 bg-slate-900 p-1.5 rounded-lg border border-slate-800">
-                <input type="color" id="colPrimary" value="#1e293b" class="w-7 h-6 rounded cursor-pointer bg-transparent" />
-                <span class="text-[10px] text-slate-300">Primary</span>
-              </div>
-              <div class="flex items-center gap-1.5 bg-slate-900 p-1.5 rounded-lg border border-slate-800">
-                <input type="color" id="colSecondary" value="#f59e0b" class="w-7 h-6 rounded cursor-pointer bg-transparent" />
-                <span class="text-[10px] text-slate-300">Secondary</span>
-              </div>
-              <div class="flex items-center gap-1.5 bg-slate-900 p-1.5 rounded-lg border border-slate-800">
-                <input type="color" id="colAccent" value="#ec4899" class="w-7 h-6 rounded cursor-pointer bg-transparent" />
-                <span class="text-[10px] text-slate-300">Accent</span>
-              </div>
+          <div class="mini-box">
+            <div class="fld-row">
+              <label class="fld" style="margin:0;">4-Color Vector Palette</label>
+              <button id="palBtn" type="button" class="btn sm cyan-outline" style="padding:2px 7px; font-size:10px;">Random Palette</button>
+            </div>
+            <div class="palette-row" style="margin-top:6px;">
+              <label class="color-chip"><input id="c0" type="color" value="#1e293b" /><span>1</span></label>
+              <label class="color-chip"><input id="c1" type="color" value="#f59e0b" /><span>2</span></label>
+              <label class="color-chip"><input id="c2" type="color" value="#ec4899" /><span>3</span></label>
+              <label class="color-chip"><input id="c3" type="color" value="#38bdf8" /><span>4</span></label>
             </div>
           </div>
         </div>
       </div>
+
     </section>
 
-    <!-- RIGHT SIDEBAR (COL 9-12): BOX 2 — 16MP JPEG & SVG XMP EXPORTER -->
-    <aside class="lg:col-span-4 flex flex-col gap-4">
-      <div class="glass-panel rounded-xl p-4 flex flex-col gap-3 border-amber-500/40">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">
-            3. Box 2: 16MP JPEG &amp; Binary XMP Exporter
-          </h2>
-          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">Anti-Banding 16MP ✓</span>
+    <!-- RIGHT COLUMN: 3. 16MP JPEG EXPORTER, SEO METADATA & APP1 XMP VERIFIER -->
+    <aside class="col">
+
+      <div class="card border-amber">
+        <div class="card-head">
+          <span class="card-title amber">3. 16MP JPEG &amp; Binary XMP Exporter</span>
+          <span class="badge-sm emerald">Anti-Banding 16MP ✓</span>
         </div>
 
-        <!-- Export Aspect Ratio & Ultra-High Resolution Selector -->
-        <div>
-          <label class="text-[10px] uppercase text-slate-400 font-semibold">Export Aspect Ratio &amp; Resolution (Exceeds 4MP Min)</label>
-          <select id="aspectSelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white font-bold">
+        <div class="field">
+          <label class="fld" for="aspectSel">Export Aspect Ratio &amp; Resolution (Exceeds 4MP Min)</label>
+          <select id="aspectSel">
             <option value="5120x2880">16:9 Widescreen Banner (5120 × 2880 px — 14.7 MP)</option>
-            <option value="4800x3200">3:2 Standard Commercial Stock (4800 × 3200 px — 15.3 MP)</option>
-            <option value="4000x4000">1:1 Square Icon / Illustration (4000 × 4000 px — 16.0 MP)</option>
+            <option value="4800x3200">3:2 Standard Stock (4800 × 3200 px — 15.3 MP)</option>
+            <option value="4000x4000">1:1 Square Vector (4000 × 4000 px — 16.0 MP)</option>
           </select>
         </div>
 
-        <!-- All 21 Official Adobe Stock Categories Selector -->
-        <div>
-          <div class="flex items-center justify-between">
-            <label class="text-[11px] text-slate-300 font-medium">Embedded Official Adobe Stock Category (1–21):</label>
-            <span class="text-[10px] text-amber-300 font-mono">APP1 XMP Synced</span>
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="catSel" style="margin:0;">Embedded Official Category (1–21)</label>
+            <span class="mono am" style="font-size:10px;">APP1 XMP Synced</span>
           </div>
-          <select id="categorySelect" class="w-full mt-1 rounded-lg bg-slate-950 border border-emerald-500/60 px-3 py-1.5 text-xs text-emerald-300 font-bold">
-            <option value="1|Animals">1 — Animals</option>
-            <option value="2|Buildings and Architecture">2 — Buildings and Architecture</option>
-            <option value="3|Business">3 — Business</option>
-            <option value="4|Drinks" selected>4 — Drinks</option>
-            <option value="5|The Environment">5 — The Environment</option>
-            <option value="6|States of Mind">6 — States of Mind</option>
-            <option value="7|Food">7 — Food</option>
-            <option value="8|Graphic Resources">8 — Graphic Resources</option>
-            <option value="9|Hobbies and Leisure">9 — Hobbies and Leisure</option>
-            <option value="10|Industry">10 — Industry</option>
-            <option value="11|Landscapes">11 — Landscapes</option>
-            <option value="12|Lifestyle">12 — Lifestyle</option>
-            <option value="13|People">13 — People</option>
-            <option value="14|Plants and Flowers">14 — Plants and Flowers</option>
-            <option value="15|Culture and Religion">15 — Culture and Religion</option>
-            <option value="16|Science">16 — Science</option>
-            <option value="17|Social Issues">17 — Social Issues</option>
-            <option value="18|Sports">18 — Sports</option>
-            <option value="19|Technology">19 — Technology</option>
-            <option value="20|Transport">20 — Transport</option>
-            <option value="21|Travel">21 — Travel</option>
-          </select>
-          <div id="downloadNamePreview" class="mt-1 text-[10px] font-mono text-cyan-300/90 truncate" title="Downloaded file name">
-            📁 File Name: Drinks - Commercial Vector Illustration.jpg
-          </div>
+          <select id="catSel" class="select-emerald"></select>
+          <div id="fileNamePreview" class="file-preview mono">File: Drinks - Commercial Vector Illustration.jpg</div>
         </div>
 
-        <!-- SEO Title -->
-        <div>
-          <div class="flex justify-between text-[11px]">
-            <label class="text-slate-300 font-medium">Adobe Stock Commercial Title (No "AI/SVG/8K"):</label>
-            <span id="titleCharBadge" class="font-mono text-emerald-400">0 / 70 chars</span>
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="seoTitle" style="margin:0;">Adobe Stock Commercial Title</label>
+            <span id="titleCount" class="mono ok" style="font-size:10.5px;">0/70</span>
           </div>
-          <input id="seoTitleInput" type="text"
-            class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+          <input id="seoTitle" type="text" />
         </div>
 
-        <!-- SEO Keywords -->
-        <div>
-          <div class="flex justify-between text-[11px]">
-            <label class="text-slate-300 font-medium">Embedded Keywords (45–49 comma-separated):</label>
-            <span id="kwCountBadge" class="font-mono text-emerald-400">0 / 49 words</span>
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="seoKw" style="margin:0;">Embedded Keywords (45–49 tags)</label>
+            <div class="row" style="gap:6px;">
+              <span id="kwCount" class="mono ok" style="font-size:10.5px;">0/49</span>
+              <button id="copyMeta" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:10px;">Copy</button>
+            </div>
           </div>
-          <textarea id="seoKeywordsInput" rows="4"
-            class="w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 p-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"></textarea>
+          <textarea id="seoKw" rows="5"></textarea>
         </div>
 
-        <!-- PRIMARY JPEG DOWNLOAD BUTTON -->
-        <button id="exportJpegBtn" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-slate-950 font-black text-xs uppercase tracking-wide shadow-xl transition flex items-center justify-center gap-2">
-          <span>🖼️ RENDER 16MP JPEG (DIRECT XMP INJECTED)</span>
+        <button id="exportJpegBtn" type="button" class="btn export-cta full">
+          Render 16MP JPEG (Direct XMP Injected)
         </button>
 
-        <!-- SECONDARY SVG DOWNLOAD BUTTON -->
-        <button id="exportSvgBtn" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-bold text-xs transition flex items-center justify-center gap-2">
-          <span>📐 DOWNLOAD METADATA-EMBEDDED VECTOR (.SVG)</span>
+        <button id="exportPngBtn" type="button" class="btn cyan-outline full" style="margin-top:6px;">
+          Download Ultra-HD PNG (16MP Lossless)
         </button>
 
         <!-- Export Progress HUD -->
-        <div id="exportHud" class="hidden rounded-lg bg-slate-950 border border-amber-500/40 p-3 space-y-2">
-          <div class="flex justify-between items-center text-xs">
-            <span id="exportStatusText" class="font-bold text-amber-400">Rendering 16MP Canvas...</span>
-            <span id="exportPctText" class="text-sm font-black font-mono text-emerald-400">0%</span>
+        <div id="hud" class="prog-box hidden">
+          <div class="fld-row" style="margin-bottom:2px;">
+            <span id="rStatus" class="mono am" style="font-size:10.5px;">Rendering 16MP…</span>
+            <span id="rPct" class="mono ok" style="font-size:11px; font-weight:800;">0%</span>
           </div>
-          <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-            <div id="exportProgressBar" class="bg-gradient-to-r from-amber-400 to-emerald-400 h-full w-0 transition-all"></div>
+          <div class="prog-track">
+            <div id="rBar" class="prog-fill"></div>
           </div>
         </div>
 
-        <!-- BINARY JPEG XMP VERIFIER BOX -->
-        <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold uppercase text-slate-400">Binary JPEG APP1 XMP Verifier</span>
-            <label class="text-[11px] text-cyan-400 hover:underline cursor-pointer">
+        <!-- Binary JPEG APP1 XMP Verifier -->
+        <div style="margin-top:9px; padding-top:8px; border-top:1px solid rgba(51,65,85,0.65);">
+          <div class="fld-row" style="margin-bottom:4px;">
+            <span class="card-title slate" style="font-size:10px;">Binary JPEG APP1 XMP Verifier</span>
+            <label class="cy" style="font-size:10.5px; cursor:pointer; font-weight:600;">
               Verify Any .JPG File
-              <input type="file" id="verifyJpegInput" accept="image/jpeg" class="hidden" />
+              <input id="verifyFileInput" type="file" accept="image/jpeg,.jpg,.jpeg" class="hidden" />
             </label>
           </div>
-          <div id="verifyReportBox" class="rounded-lg bg-slate-950 border border-slate-800 p-2.5 text-[11px] font-mono text-slate-400">
-            Click "RENDER 16MP JPEG" or choose any .jpg file to verify embedded APP1 (0xFFE1) Adobe Stock XMP Title, 48 Keywords &amp; Category ID.
+          <div id="verifyReportBox" class="verify-box">
+            Exports automatically verify embedded APP1 (0xFFE1) Adobe Stock XMP Title, Keywords &amp; Category ID.
           </div>
         </div>
       </div>
+
     </aside>
+
   </main>
 
-  <script>
-    /********************************************************************
-     * 1. ALL 21 OFFICIAL ADOBE STOCK CATEGORIES WITH 100% RECOGNIZABLE,
-     *    REAL-WORLD COMMERCIAL OBJECTS (ZERO MEANINGLESS BLOBS!)
-     ********************************************************************/
-    const OFFICIAL_21_CATEGORIES = [
-      { id: "1",  name: "Animals", concepts: ["Colorful Tropical Toucan Bird Perched on Green Branch", "Blue Kingfisher Bird Perched on Leafy Twig", "Cute Sitting Golden Retriever Puppy with Collar", "Sleeping Ginger Tabby Cat Curled on Soft Cushion", "Cute Sitting Red Fox with Fluffy Tail", "Golden Honeybee Flying Beside Honeycomb", "Cute Perched Barn Owl on Tree Branch", "Colorful Hummingbird Hovering Beside Pink Flower"] },
-      { id: "2",  name: "Buildings and Architecture", concepts: ["Cozy Modern Family House with Solar Roof and Chimney", "Charming Red and White Coastal Lighthouse", "Cozy Wooden A-Frame Mountain Cabin with Pine Trees", "Cute Boutique Bakery Storefront with Striped Awning", "Modern Glass City Skyscraper Building", "Classic Windmill House on Green Hill", "Minimalist Wooden Birdhouse Hanging on Branch", "Traditional Japanese Pagoda Temple"] },
-      { id: "3",  name: "Business", concepts: ["Executive Leather Briefcase with Brass Clasps", "Golden Piggy Bank with Falling Gold Coin", "Classic Rising Bar Chart with Upward Growth Arrow", "Glowing Yellow Idea Lightbulb with Gear Core", "Red Target Bullseye with Golden Arrow in Center", "Contactless POS Card Terminal with Paper Receipt", "Fountain Pen Signing Approved Contract Document", "Stacked Gold Coins with Sprouting Green Leaf"] },
-      { id: "4",  name: "Drinks", concepts: ["Reusable Insulated Stainless Steel Water Bottle with Water Drops", "Artisan Hot Espresso Coffee Cup on Porcelain Saucer", "Iced Matcha Green Tea Latte in Tall Glass with Straw", "Fresh Orange Juice Glass with Citrus Slice and Ice", "Japanese Ceramic Teapot with Leaf Emblem", "Craft Boba Bubble Milk Tea Cup with Tapioca Pearls", "Tropical Coconut Drink with Paper Umbrella and Straw", "Warm Ceramic Cocoa Mug with Marshmallows"] },
-      { id: "5",  name: "The Environment", concepts: ["Clean White Wind Turbine Spinning on Green Hill", "Green Earth Globe with Sprouting Leaf on Top", "Clear Blue Water Droplet with Green Leaf Inside", "Solar Photovoltaic Panel Tilted Toward Sun", "Electric Car Charging Station Pillar with Green Plug", "Cute Green Recycling Bin with Three Leaf Arrows", "Young Green Sapling Tree Growing from Soil Mound", "Reusable Eco Canvas Shopping Tote with Leaf Emblem"] },
-      { id: "6",  name: "States of Mind", concepts: ["Stacked Zen Spa River Stones with Pink Lotus Blossom", "Glowing Scented Aromatherapy Candle on Wooden Coaster", "Creative Lightbulb Filled with Blooming Flowers", "Peaceful Crescent Moon Resting on Fluffy Cloud with Stars", "Smiling Sun Character Radiating Warm Rays", "Essential Oil Glass Diffuser Bottle with Lavender Sprigs", "Open Gratitude Diary Notebook with Feather Quill", "Heart-Shaped Hot Air Balloon Floating Gently"] },
-      { id: "7",  name: "Food", concepts: ["Gourmet Layered Cheeseburger with Sesame Bun and Lettuce", "Fresh Slice of Pepperoni and Basil Pizza", "Fluffy Stack of Pancakes with Melting Butter and Berries", "Fresh Golden French Croissant Pastry", "Sliced Ripe Green Avocado Half with Pit", "Colorful Sprinkled Pink Frosted Donut", "Fresh Japanese Salmon Sushi Nigiri Piece", "Juicy Red Strawberry with Green Leaf Crown"] },
-      { id: "8",  name: "Graphic Resources", concepts: ["Golden First-Place Award Ribbon Rosette Seal", "3D Glossy Red Heart Badge with Soft Highlight", "Classic Brass Magnifying Glass with Gleaming Lens", "Vintage Red Megaphone Speaker with Sound Waves", "Golden Five-Pointed Star Trophy Emblem", "Shield Security Badge with White Checkmark", "Colorful Artist Paint Brush and Palette Emblem", "Shiny Gold Bell Notification Icon"] },
-      { id: "9",  name: "Hobbies and Leisure", concepts: ["Vintage Mirrorless Camera with Glass Lens", "Ergonomic Wireless Video Game Controller", "Classic Acoustic Wooden Guitar", "Wooden Artist Paint Palette with Brushes", "Cozy Stack of Colorful Hardcover Books with Bookmark", "Vintage Brass Camping Lantern Glowing Warmly", "White Porcelain Chess Knight Piece on Stand", "Classic Vinyl Record Spinning on Turntable"] },
-      { id: "10", name: "Industry", concepts: ["Friendly Yellow Industrial Robotic Assembly Arm", "Pair of Interlocking Metallic Steel Gear Cogwheels", "Yellow Safety Hard Hat Helmet for Engineering", "Classic Heavy Steel Monkey Wrench Tool", "Bright Yellow Construction Excavator Machine", "Industrial Pressure Gauge Meter with Red Needle", "Blue Shipping Cargo Container Box", "Modern 3D Printer Nozzle Printing Cube"] },
-      { id: "11", name: "Landscapes", concepts: ["Snow-Capped Mountain Peaks with Golden Rising Sun", "Cozy Orange Camping Tent Beside Pine Trees", "Tropical Sandy Island with Two Palm Trees", "Warm Desert Saguaro Cactus Under Sunset Sun", "Wooden Rowboat Floating on Calm Blue Lake", "Rolling Green Hills with Winding Country Path", "Red Barn Farmhouse Under Fluffy Clouds", "Snowy Pine Forest Under Glowing Crescent Moon"] },
-      { id: "12", name: "Lifestyle", concepts: ["Stylish Shopping Tote Bag with Ribbon Gift Box", "Modern Smart Fitness Watch with Heart Icon", "Minimalist Table Desk Lamp Glowing Warmly", "Glass Skincare Dropper Serum Bottle with Leaf", "Cute Retro Bicycle with Front Wicker Basket", "Stylish Pair of Classic Sunglasses", "Cozy Folded Knit Scarf and Ceramic Tea Mug", "Luxury Glass Perfume Bottle with Golden Cap"] },
-      { id: "13", name: "People", concepts: ["Stylized Person Meditating in Peaceful Lotus Yoga Pose", "Dynamic Minimalist Runner Sprinting Forward", "Stylized Person Working Comfortably at Laptop Desk", "Friendly Stylized Doctor Character with Stethoscope", "Cute Stylized Astronaut Floating in White Space Suit", "Stylized Cyclist Riding Modern City Bicycle", "Friendly Chef Character Wearing White Toque Hat", "Stylized Person Watering Potted Houseplant"] },
-      { id: "14", name: "Plants and Flowers", concepts: ["Lush Potted Monstera Plant in Terracotta Ceramic Pot", "Blooming Pink Lotus Flower on Green Lily Pad", "Tall Potted Snake Plant in Minimalist White Planter", "Bright Golden Sunflower Head with Green Leaves", "Cute Potted Desert Cactus with Pink Flower on Top", "Artisan Miniature Bonsai Tree in Glazed Ceramic Pot", "Full Leafy Green Oak Tree with Curved Trunk", "Bouquet of Colorful Tulips in Clear Glass Vase"] },
-      { id: "15", name: "Culture and Religion", concepts: ["Ornate Hanging Golden Festival Lantern with Crescent Moon", "Festive Red and Gold Paper Lantern with Tassel", "Glowing Clay Diya Oil Lamp on Lotus Petal Base", "Traditional Red Japanese Torii Gate Arch", "Wrapped Festive Celebration Gift Box with Golden Bow", "Decorative Golden Mandala Blossom Medallion", "Ceramic Tea Bowl with Bamboo Whisk", "Classic Wooden Acoustic Oud Instrument"] },
-      { id: "16", name: "Science", concepts: ["Classic Laboratory Optical Microscope", "Bubbling Green Erlenmeyer Chemistry Flask", "Glowing Double-Helix DNA Strand", "Ringed Planet Saturn with Orbiting Moon and Stars", "Brass Astronomical Telescope on Wooden Tripod", "Modern Atomic Nucleus with Three Electron Orbits", "Laboratory Test Tube Rack with Colorful Liquids", "Classic Horseshoe Magnet with Energy Sparks"] },
-      { id: "17", name: "Social Issues", concepts: ["Golden Balance Scales of Justice on Marble Base", "White Peace Dove Carrying Green Olive Branch", "Cardboard Charity Donation Box with Red Heart", "Stack of Textbooks Topped with Graduation Cap", "Hands Cradling Growing Green Plant Sprout", "Blue Security Padlock Shield for Privacy", "Medical Red Cross First Aid Kit Box", "Warm Wooden Judge Gavel on Sound Block"] },
-      { id: "18", name: "Sports", concepts: ["Shiny Golden Championship Trophy Cup on Base", "Pair of Modern Hexagonal Gym Dumbbells", "Classic Black and White Soccer Football", "Bright Orange Basketball with Clean Seams", "First-Place Gold Winner Medal on Striped Ribbon", "Professional Tennis Racket with Yellow Tennis Ball", "Sleek Red Road Racing Bicycle", "Red Boxing Glove Pair Hanging Together"] },
-      { id: "19", name: "Technology", concepts: ["Friendly Cute Modern White and Blue Standing Robot", "Sleek Open Silver Laptop with Colorful Chart Screen", "Over-Ear Wireless Studio Headphones", "Modern Smartphone with Verified Security Shield", "Autonomous Quadcopter Delivery Drone Carrying Box", "High-Tech Computer Microchip Processor with Pins", "Cute Retro Desktop Monitor with Smiling Screen", "Modern Cloud Server Icon with Glowing Lock"] },
-      { id: "20", name: "Transport", concepts: ["Cute Express Delivery Cargo Truck with Parcel", "Sleek Modern Electric Hatchback Car", "Red Vintage Space Rocket Launching with Bright Flame", "Colorful Striped Hot Air Balloon Floating", "Classic Yellow Retro Motor Scooter", "Commercial Jet Airplane Flying Through Clouds", "Colorful Cargo Container Ship on Ocean Waves", "Modern High-Speed Bullet Train Front Nose"] },
-      { id: "21", name: "Travel", concepts: ["Rolling Hardshell Travel Suitcase with Luggage Tag", "Classic Brass Navigation Compass with Red Needle", "Vintage World Globe on Wooden Stand", "Striped Beach Umbrella Over Sand with Sunglasses", "Adventure Hiking Backpack with Rolled Sleeping Mat", "Blue Passport Booklet with Airplane Boarding Ticket", "Retro Camper Van with Surfboard on Roof", "White Sailboat Gliding Across Turquoise Water"] }
-    ];
-
-    let categoryRotationIndex = parseInt(localStorage.getItem("as_img_cat_rot_v2") || "0", 10) % OFFICIAL_21_CATEGORIES.length;
-    let usedImageTopics = JSON.parse(localStorage.getItem("as_used_img_topics_v2") || "[]");
-    let currentKeyIndex = 0;
-
-    function renderUsedTopicsList() {
-      const container = document.getElementById("usedTopicsList");
-      if (usedImageTopics.length === 0) {
-        container.innerHTML = `<div class="text-slate-500">Click Generate to build unique recognizable vector objects.</div>`;
-        return;
-      }
-      container.innerHTML = usedImageTopics.map((t, i) =>
-        `<div class="flex items-center gap-1.5"><span class="text-emerald-400">✓</span><span class="truncate">${i + 1}. ${t}</span></div>`
-      ).join("");
-    }
-
-    function updateNextCategoryIndicator() {
-      const modeVal = document.getElementById("genCategoryModeSelect").value;
-      const badge = document.getElementById("nextCatIndicator");
-      if (modeVal === "AUTO_ROTATE_21") {
-        const nextCat = OFFICIAL_21_CATEGORIES[categoryRotationIndex % OFFICIAL_21_CATEGORIES.length];
-        badge.textContent = `Next: #${nextCat.id} ${nextCat.name}`;
-      } else {
-        const [id, name] = modeVal.split("|");
-        badge.textContent = `Locked: #${id} ${name}`;
-      }
-    }
-
-    document.getElementById("genCategoryModeSelect").addEventListener("change", (e) => {
-      updateNextCategoryIndicator();
-      if (e.target.value !== "AUTO_ROTATE_21") {
-        document.getElementById("categorySelect").value = e.target.value;
-        const [id, name] = e.target.value.split("|");
-        document.getElementById("activeCategoryPill").textContent = `Category #${id}: ${name}`;
-        syncSeoMetadata();
-      }
-    });
-
-    document.getElementById("categorySelect").addEventListener("change", (e) => {
-      const [id, name] = e.target.value.split("|");
-      document.getElementById("activeCategoryPill").textContent = `Category #${id}: ${name}`;
-      syncSeoMetadata();
-    });
-
-    const qualityModeSelect = document.getElementById("qualityModeSelect");
-    const savedQualityMode = localStorage.getItem("as_img_quality_mode_v2");
-    if (savedQualityMode && [...qualityModeSelect.options].some(o => o.value === savedQualityMode)) {
-      qualityModeSelect.value = savedQualityMode;
-    }
-    qualityModeSelect.addEventListener("change", () => {
-      localStorage.setItem("as_img_quality_mode_v2", qualityModeSelect.value);
-    });
-
-    /********************************************************************
-     * 2. ULTRA-FAST PARALLEL API KEY PING TEST (< 0.8 SECONDS!)
-     ********************************************************************/
-    const apiKeysInput = document.getElementById("apiKeysInput");
-    apiKeysInput.value = localStorage.getItem("as_gemini_api_keys_v1") || "";
-
-    const modelSelect = document.getElementById("geminiModelSelect");
-    const customModelInput = document.getElementById("customModelInput");
-    const savedModelPref = localStorage.getItem("as_img_preferred_model_v1");
-    if (savedModelPref && [...modelSelect.options].some(o => o.value === savedModelPref)) {
-      modelSelect.value = savedModelPref;
-      customModelInput.classList.toggle("hidden", savedModelPref !== "CUSTOM");
-    }
-    modelSelect.addEventListener("change", () => {
-      localStorage.setItem("as_img_preferred_model_v1", modelSelect.value);
-      customModelInput.classList.toggle("hidden", modelSelect.value !== "CUSTOM");
-    });
-
-    function getApiKeysArray() {
-      return apiKeysInput.value
-        .split(/[\n,]+/)
-        .map(k => k.trim())
-        .filter(k => k.length > 8);
-    }
-
-    function updateKeyBadges() {
-      const keys = getApiKeysArray();
-      document.getElementById("keyCountBadge").textContent = `${keys.length} Key${keys.length === 1 ? "" : "s"}`;
-      if (keys.length === 0) {
-        document.getElementById("activeKeyBadge").textContent = "None (Add Keys)";
-      } else {
-        if (currentKeyIndex >= keys.length) currentKeyIndex = 0;
-        const k = keys[currentKeyIndex];
-        document.getElementById("activeKeyBadge").textContent = `#${currentKeyIndex + 1} (${k.slice(0, 5)}...${k.slice(-4)})`;
-      }
-    }
-
-    document.getElementById("saveKeysBtn").addEventListener("click", () => {
-      localStorage.setItem("as_gemini_api_keys_v1", apiKeysInput.value);
-      currentKeyIndex = 0;
-      updateKeyBadges();
-    });
-    apiKeysInput.addEventListener("input", updateKeyBadges);
-    updateKeyBadges();
-    renderUsedTopicsList();
-    updateNextCategoryIndicator();
-
-    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
-      usedImageTopics = [];
-      localStorage.setItem("as_used_img_topics_v2", "[]");
-      renderUsedTopicsList();
-    });
-
-    const discoveredModelsCache = new Map();
-
-    async function discoverKeyModels(apiKey) {
-      if (discoveredModelsCache.has(apiKey)) return discoveredModelsCache.get(apiKey);
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=100`;
-        const resp = await fetch(url, {
-          method: "GET",
-          signal: controller.signal,
-          headers: { "x-goog-api-key": apiKey }
-        });
-        clearTimeout(timeoutId);
-        if (!resp.ok) return { textModels: [], imageModels: [] };
-        const data = await resp.json();
-        const rawList = Array.isArray(data?.models) ? data.models : [];
-        const names = rawList.map(m => String(m.name || "").replace(/^models\//, "")).filter(Boolean);
-        const imageModels = names.filter(n => /image|banana|imagen/i.test(n) && !/embedding|tts|live|transcribe|omni|veo/i.test(n));
-        const textModels = names.filter(n => /^gemini-/i.test(n) && !/image|banana|imagen|embedding|tts|live|transcribe|audio|robotics|aqa/i.test(n));
-        const result = { textModels, imageModels };
-        discoveredModelsCache.set(apiKey, result);
-        return result;
-      } catch (_) {
-        clearTimeout(timeoutId);
-        return { textModels: [], imageModels: [] };
-      }
-    }
-
-    async function pingSingleKeyFast(apiKey, keyIndex) {
-      const t0 = performance.now();
-      const shortK = `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}`;
-      const pingModels = ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
-
-      const [discovered, checks] = await Promise.all([
-        discoverKeyModels(apiKey),
-        Promise.all(pingModels.map(async (pingModel) => {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 8000);
-          try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${pingModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const resp = await fetch(url, {
-              method: "POST",
-              signal: controller.signal,
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": apiKey
-              },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: "OK" }] }],
-                generationConfig: {
-                  maxOutputTokens: 4,
-                  temperature: 0
-                }
-              })
-            });
-            clearTimeout(timeoutId);
-            return { model: pingModel, ok: resp.ok, status: resp.status };
-          } catch (_) {
-            clearTimeout(timeoutId);
-            return { model: pingModel, ok: false, status: 0 };
-          }
-        }))
-      ]);
-
-      const ms = Math.round(performance.now() - t0);
-      const working = checks.filter(c => c.ok).map(c => c.model);
-      const imgList = discovered.imageModels || [];
-      const imgBadgeHtml = imgList.length > 0
-        ? `<div class="text-cyan-300 text-[10px] pl-3">🎨 AI Image Models: [${imgList.slice(0, 4).join(", ")}]</div>`
-        : `<div class="text-amber-300/90 text-[10px] pl-3">ℹ Image models will be auto-probed on generate (Text-only keys auto-fallback to Vector SVG)</div>`;
-
-      if (working.length > 0) {
-        return {
-          ok: true,
-          idx: keyIndex,
-          html: `<div class="text-emerald-400">✓ Key #${keyIndex + 1} (${shortK}): Online [${working.join(", ")}] (${ms}ms)</div>${imgBadgeHtml}`
-        };
-      }
-      if (checks.some(c => c.status === 429)) {
-        return { ok: false, idx: keyIndex, html: `<div class="text-amber-400">⚠ Key #${keyIndex + 1} (${shortK}): Rate Limited (429) — try another key</div>` };
-      }
-      const firstErrStatus = checks.find(c => c.status > 0)?.status;
-      return {
-        ok: false,
-        idx: keyIndex,
-        html: `<div class="text-rose-400">✗ Key #${keyIndex + 1} (${shortK}): ${firstErrStatus ? "HTTP " + firstErrStatus : "Timeout/Network Error"}</div>`
-      };
-    }
-
-    document.getElementById("testKeysBtn").addEventListener("click", async () => {
-      const resultBox = document.getElementById("keyTestResultBox");
-      const keys = getApiKeysArray();
-      resultBox.classList.remove("hidden");
-      if (keys.length === 0) {
-        resultBox.innerHTML = `<span class="text-rose-400">Please paste at least 1 API key first.</span>`;
-        return;
-      }
-      const tStart = performance.now();
-      resultBox.innerHTML = `<span class="text-cyan-300">⚡ Pinging all ${keys.length} key(s) in parallel...</span>`;
-
-      const results = await Promise.all(keys.map((k, idx) => pingSingleKeyFast(k, idx)));
-      const firstWorking = results.find(r => r.ok);
-      if (firstWorking) {
-        currentKeyIndex = firstWorking.idx;
-        updateKeyBadges();
-      }
-      const totalMs = Math.round(performance.now() - tStart);
-      resultBox.innerHTML = `<div class="text-[10px] text-slate-400 mb-1">Completed in ${totalMs}ms:</div>` + results.map(r => r.html).join("");
-    });
-
-    /********************************************************************
-     * 3. MEANINGFUL 3D VECTOR ILLUSTRATION ENGINE (SAME BOLD VECTOR
-     *    QUALITY AS THE VIDEO TOOL! ZERO MEANINGLESS BLOBS!)
-     ********************************************************************/
-    const canvas = document.getElementById("stageCanvas");
-    const ctx = canvas.getContext("2d");
-
-    const DEFAULT_ADOBE_STOCK_SVG_INNER = `
-      <defs>
-        <radialGradient id="softShadowGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#0f172a" stop-opacity="0.22"/>
-          <stop offset="65%" stop-color="#0f172a" stop-opacity="0.08"/>
-          <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="saucerBody" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#ffffff"/>
-          <stop offset="55%" stop-color="#e2e8f0"/>
-          <stop offset="100%" stop-color="#cbd5e1"/>
-        </linearGradient>
-        <linearGradient id="cupShell" x1="0%" y1="0%" x2="100%" y2="85%">
-          <stop offset="0%" stop-color="#1e293b"/>
-          <stop offset="55%" stop-color="#1e293b"/>
-          <stop offset="100%" stop-color="#0f172a"/>
-        </linearGradient>
-        <linearGradient id="cupAccentBand" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#f59e0b"/>
-          <stop offset="55%" stop-color="#fbbf24"/>
-          <stop offset="100%" stop-color="#d97706"/>
-        </linearGradient>
-        <radialGradient id="cremaSurface" cx="42%" cy="42%" r="58%">
-          <stop offset="0%" stop-color="#d97706"/>
-          <stop offset="60%" stop-color="#92400e"/>
-          <stop offset="100%" stop-color="#451a03"/>
-        </radialGradient>
-        <linearGradient id="steamGrad" x1="0%" y1="100%" x2="0%" y2="0%">
-          <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.72"/>
-          <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.45"/>
-          <stop offset="100%" stop-color="#ec4899" stop-opacity="0.08"/>
-        </linearGradient>
-        <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#ec4899"/>
-          <stop offset="100%" stop-color="#be185d"/>
-        </linearGradient>
-        <linearGradient id="beanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#92400e"/>
-          <stop offset="100%" stop-color="#451a03"/>
-        </linearGradient>
-        <clipPath id="cupClip">
-          <path d="M448,275 L732,275 C728,430 676,490 590,490 C504,490 452,430 448,275 Z"/>
-        </clipPath>
-      </defs>
-      <!-- Ambient soft decorative background halo -->
-      <circle cx="590" cy="350" r="245" fill="#f59e0b" opacity="0.08"/>
-      <circle cx="770" cy="220" r="68" fill="#ec4899" opacity="0.09"/>
-      <circle cx="385" cy="415" r="54" fill="#1e293b" opacity="0.07"/>
-      <!-- Soft Studio Contact Shadow -->
-      <ellipse cx="595" cy="524" rx="260" ry="42" fill="url(#softShadowGrad)"/>
-      <!-- Porcelain Saucer -->
-      <ellipse cx="590" cy="496" rx="236" ry="50" fill="#cbd5e1"/>
-      <ellipse cx="590" cy="486" rx="232" ry="46" fill="url(#saucerBody)"/>
-      <ellipse cx="590" cy="488" rx="146" ry="26" fill="#cbd5e1" opacity="0.65"/>
-      <ellipse cx="590" cy="486" rx="132" ry="22" fill="#e2e8f0"/>
-      <!-- Cup Handle -->
-      <path d="M726,310 C802,310 806,416 716,422" fill="none" stroke="#1e293b" stroke-width="28" stroke-linecap="round"/>
-      <path d="M728,310 C790,310 794,404 718,414" fill="none" stroke="#f59e0b" stroke-width="11" stroke-linecap="round"/>
-      <!-- Main Ceramic Cup Body -->
-      <path d="M448,275 L732,275 C728,430 676,490 590,490 C504,490 452,430 448,275 Z" fill="url(#cupShell)"/>
-      <g clip-path="url(#cupClip)">
-        <rect x="440" y="340" width="305" height="44" fill="url(#cupAccentBand)"/>
-        <rect x="440" y="340" width="305" height="6" fill="#fef3c7" opacity="0.55"/>
-        <ellipse cx="496" cy="378" rx="26" ry="96" fill="#ffffff" opacity="0.14" transform="rotate(-8 496 378)"/>
-        <ellipse cx="695" cy="390" rx="34" ry="105" fill="#020617" opacity="0.22" transform="rotate(8 695 390)"/>
-      </g>
-      <!-- Cup Rim & Crema -->
-      <ellipse cx="590" cy="275" rx="142" ry="38" fill="#f8fafc"/>
-      <ellipse cx="590" cy="277" rx="126" ry="30" fill="url(#cremaSurface)"/>
-      <!-- Latte Foam Heart -->
-      <path d="M590,290 C566,277 564,264 579,264 C586,264 590,270 590,272 C590,270 594,264 601,264 C616,264 614,277 590,290 Z" fill="#fef3c7"/>
-      <ellipse cx="545" cy="272" rx="18" ry="4" fill="#fef3c7" opacity="0.45" transform="rotate(-12 545 272)"/>
-      <!-- Smooth Rising Aromatic Steam Ribbons -->
-      <path d="M532,226 C508,196 552,162 528,128" fill="none" stroke="url(#steamGrad)" stroke-width="11" stroke-linecap="round"/>
-      <path d="M590,218 C562,182 618,144 590,104" fill="none" stroke="url(#steamGrad)" stroke-width="13" stroke-linecap="round"/>
-      <path d="M648,226 C624,196 668,162 644,128" fill="none" stroke="url(#steamGrad)" stroke-width="11" stroke-linecap="round"/>
-      <!-- Roasted Coffee Beans on Saucer -->
-      <g transform="translate(432 486) rotate(-22)">
-        <ellipse cx="0" cy="0" rx="22" ry="14" fill="url(#beanGrad)"/>
-        <path d="M-17,1 Q0,-5 17,1" fill="none" stroke="#fef3c7" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
-      </g>
-      <g transform="translate(476 502) rotate(16)">
-        <ellipse cx="0" cy="0" rx="20" ry="13" fill="url(#beanGrad)"/>
-        <path d="M-15,0 Q0,-5 15,0" fill="none" stroke="#fef3c7" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
-      </g>
-      <!-- Subtle Floating Quality Seal & Minimal Sparkles -->
-      <g transform="translate(768 446)">
-        <circle cx="0" cy="6" r="42" fill="#0f172a" opacity="0.14"/>
-        <circle cx="0" cy="0" r="42" fill="url(#badgeGrad)"/>
-        <circle cx="0" cy="0" r="34" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.35"/>
-        <polygon points="0,-19 5,-6 19,-6 8,2 12,16 0,8 -12,16 -8,2 -19,-6 -5,-6" fill="#ffffff"/>
-      </g>
-      <path d="M405,212 L410,224 L422,229 L410,234 L405,246 L400,234 L388,229 L400,224 Z" fill="#f59e0b" opacity="0.85"/>
-      <path d="M785,205 L789,215 L799,219 L789,223 L785,233 L781,223 L771,219 L781,215 Z" fill="#ec4899" opacity="0.8"/>
-      <circle cx="378" cy="316" r="6" fill="#f59e0b" opacity="0.7"/>
-      <circle cx="818" cy="336" r="5" fill="#1e293b" opacity="0.35"/>
-    `;
-
-    const state = {
-      bgMode: "white", // 'white' | 'softLight' | 'darkSlate' | 'green'
-      primaryColor: "#1e293b",
-      secondaryColor: "#f59e0b",
-      accentColor: "#ec4899",
-      origPrimaryColor: "#1e293b",
-      origSecondaryColor: "#f59e0b",
-      origAccentColor: "#ec4899",
-      scale: 1.0,
-      posX: 0,
-      posY: 0,
-      rotationDeg: 0,
-      flipX: 1,
-      flipY: 1,
-      showStudioCard: false,
-      exportW: 5120,
-      exportH: 2880,
-      artworkType: "svg", // 'svg' | 'raster'
-      rasterDataUrl: "",
-      rasterImgObj: null,
-      rasterCutoutCanvas: null,
-      currentSvgInner: DEFAULT_ADOBE_STOCK_SVG_INNER,
-      svgViewBoxW: 1200,
-      svgViewBoxH: 675,
-      conceptTitleBase: "Artisan Hot Espresso Coffee Cup on Saucer with Roasted Beans",
-      baseKeywords: [
-        "coffee", "espresso", "coffee cup", "cafe", "drink", "beverage", "hot drink", "cappuccino",
-        "latte", "morning", "mug", "saucer", "coffee bean", "steam", "aroma", "roast", "barista",
-        "restaurant", "menu", "breakfast", "break", "energy", "fresh", "organic", "cup", "icon",
-        "emblem", "illustration", "isolated", "graphic", "design", "modern", "clean",
-        "commercial", "flat", "minimalist", "symbol", "shop", "bakery"
-      ]
-    };
-
-    let cachedSvgKey = "";
-    let cachedSvgImg = null;
-    let renderRequestCounter = 0;
-
-    function buildEdgeWhiteCutoutCanvas(img) {
-      const w = img.naturalWidth || img.width;
-      const h = img.naturalHeight || img.height;
-      const c = document.createElement("canvas");
-      c.width = w;
-      c.height = h;
-      const cctx = c.getContext("2d", { willReadFrequently: true });
-      cctx.drawImage(img, 0, 0, w, h);
-      try {
-        const imgData = cctx.getImageData(0, 0, w, h);
-        const d = imgData.data;
-        const visited = new Uint8Array(w * h);
-        const queue = new Int32Array(w * h);
-        let qHead = 0, qTail = 0;
-
-        const isNearWhite = (idx4) => d[idx4] >= 242 && d[idx4 + 1] >= 242 && d[idx4 + 2] >= 242;
-        const pushIfWhite = (x, y) => {
-          const p = y * w + x;
-          if (visited[p]) return;
-          if (isNearWhite(p * 4)) {
-            visited[p] = 1;
-            queue[qTail++] = p;
-          }
-        };
-
-        for (let x = 0; x < w; x++) { pushIfWhite(x, 0); pushIfWhite(x, h - 1); }
-        for (let y = 0; y < h; y++) { pushIfWhite(0, y); pushIfWhite(w - 1, y); }
-
-        while (qHead < qTail) {
-          const p = queue[qHead++];
-          d[p * 4 + 3] = 0;
-          const x = p % w;
-          const y = (p - x) / w;
-          if (x > 0) pushIfWhite(x - 1, y);
-          if (x < w - 1) pushIfWhite(x + 1, y);
-          if (y > 0) pushIfWhite(x, y - 1);
-          if (y < h - 1) pushIfWhite(x, y + 1);
-        }
-        cctx.putImageData(imgData, 0, 0);
-      } catch (_) {}
-      return c;
-    }
-
-    function applyPaletteReplacementToSvg(svgInner) {
-      let out = svgInner || "";
-      const pairs = [
-        [state.origPrimaryColor, state.primaryColor, "__KLX_P1__"],
-        [state.origSecondaryColor, state.secondaryColor, "__KLX_P2__"],
-        [state.origAccentColor, state.accentColor, "__KLX_P3__"]
-      ];
-      // Two-pass token swap avoids collision if user swaps two colors
-      for (const [origHex, targetHex, token] of pairs) {
-        if (!origHex || !targetHex || origHex.toLowerCase() === targetHex.toLowerCase()) continue;
-        const safeRegex = new RegExp(origHex.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
-        out = out.replace(safeRegex, token);
-      }
-      for (const [origHex, targetHex, token] of pairs) {
-        if (!origHex || !targetHex || origHex.toLowerCase() === targetHex.toLowerCase()) continue;
-        out = out.split(token).join(targetHex);
-      }
-      return out;
-    }
-
-    function buildThemedSvgMarkup(W, H, includeBackground, includeTransform, xmpPacket) {
-      const vbW = state.svgViewBoxW || 1200;
-      const vbH = state.svgViewBoxH || 675;
-      const themedInner = applyPaletteReplacementToSvg(state.currentSvgInner);
-
-      let bgSvg = "";
-      if (includeBackground) {
-        if (state.bgMode === "white") {
-          bgSvg = `<rect width="${W}" height="${H}" fill="#FFFFFF"/>`;
-        } else if (state.bgMode === "softLight") {
-          bgSvg = `<defs><linearGradient id="klxBgGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#e2e8f0"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#klxBgGrad)"/>`;
-        } else if (state.bgMode === "green") {
-          bgSvg = `<rect width="${W}" height="${H}" fill="#00FF00"/>`;
-        } else {
-          bgSvg = `<defs><radialGradient id="klxBgGrad" cx="50%" cy="45%" r="72%"><stop offset="0%" stop-color="#172554"/><stop offset="55%" stop-color="#0b1120"/><stop offset="100%" stop-color="#050811"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#klxBgGrad)"/>`;
-        }
-      }
-
-      const u = Math.min(W, H) / 1080;
-      const baseFitScale = Math.min((W * 0.92) / vbW, (H * 0.92) / vbH);
-      const sx = baseFitScale * state.scale * state.flipX;
-      const sy = baseFitScale * state.scale * state.flipY;
-      const tx = W * 0.5 + state.posX * u;
-      const ty = H * 0.5 + state.posY * u;
-
-      const artTransform = includeTransform
-        ? `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(${state.rotationDeg}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(${(-vbW / 2).toFixed(2)} ${(-vbH / 2).toFixed(2)})`
-        : `translate(${(W / 2).toFixed(2)} ${(H / 2).toFixed(2)}) scale(${baseFitScale.toFixed(4)}) translate(${(-vbW / 2).toFixed(2)} ${(-vbH / 2).toFixed(2)})`;
-
-      const metadataBlock = xmpPacket
-        ? `<metadata>\n${xmpPacket}\n</metadata>`
-        : "";
-
-      const titleTag = xmpPacket
-        ? `<title>${xmlEscape(document.getElementById("seoTitleInput").value.trim() || state.conceptTitleBase)}</title>`
-        : "";
-
-      if (state.artworkType === "raster" && state.rasterDataUrl) {
-        const imgW = state.rasterImgObj?.naturalWidth || 1024;
-        const imgH = state.rasterImgObj?.naturalHeight || 1024;
-        const rFit = Math.min((W * 0.94) / imgW, (H * 0.94) / imgH);
-        const rsx = rFit * state.scale * state.flipX;
-        const rsy = rFit * state.scale * state.flipY;
-        const rTransform = includeTransform
-          ? `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(${state.rotationDeg}) scale(${rsx.toFixed(4)} ${rsy.toFixed(4)}) translate(${(-imgW / 2).toFixed(2)} ${(-imgH / 2).toFixed(2)})`
-          : `translate(${(W / 2).toFixed(2)} ${(H / 2).toFixed(2)}) scale(${rFit.toFixed(4)}) translate(${(-imgW / 2).toFixed(2)} ${(-imgH / 2).toFixed(2)})`;
-        return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-  ${titleTag}
-  ${metadataBlock}
-  ${bgSvg}
-  <g transform="${rTransform}">
-    <image width="${imgW}" height="${imgH}" href="${state.rasterDataUrl}" preserveAspectRatio="xMidYMid meet"/>
-  </g>
-</svg>`;
-      }
-
-      return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-  ${titleTag}
-  ${metadataBlock}
-  ${bgSvg}
-  <g transform="${artTransform}">
-    ${themedInner}
-  </g>
-</svg>`;
-    }
-
-    function loadSvgArtworkImage(targetW, targetH) {
-      const vbW = state.svgViewBoxW || 1200;
-      const vbH = state.svgViewBoxH || 675;
-      const themedInner = applyPaletteReplacementToSvg(state.currentSvgInner);
-      const renderW = Math.max(1200, Math.min(targetW, 5333));
-      const renderH = Math.round(renderW * (vbH / vbW));
-      const cacheKey = `${renderW}x${renderH}|${state.primaryColor}|${state.secondaryColor}|${state.accentColor}|${themedInner.length}|${themedInner.slice(0, 80)}`;
-
-      if (cachedSvgImg && cachedSvgKey === cacheKey) {
-        return Promise.resolve(cachedSvgImg);
-      }
-
-      const standaloneSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="${renderW}" height="${renderH}">${themedInner}</svg>`;
-      return new Promise((resolve, reject) => {
-        const blob = new Blob([standaloneSvg], { type: "image/svg+xml;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
-          URL.revokeObjectURL(url);
-          cachedSvgKey = cacheKey;
-          cachedSvgImg = img;
-          resolve(img);
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error("SVG vector rasterization failed"));
-        };
-        img.src = url;
-      });
-    }
-
-    /********************************************************************
-     * 4. STUDIO PEDESTAL CARD & FULL SCENE RENDERER (NATIVE SVG TO 16MP)
-     ********************************************************************/
-    function drawStudioPedestalCard(targetCtx, u, palette) {
-      targetCtx.save();
-      const strokeDark = "#0f172a";
-      const plateW = 860 * u;
-      const plateH = 620 * u;
-      const px = -plateW / 2;
-      const py = -plateH / 2;
-
-      targetCtx.fillStyle = strokeDark;
-      targetCtx.beginPath();
-      targetCtx.roundRect(px - 6 * u, py - 6 * u, plateW + 12 * u, plateH + 18 * u, 56 * u);
-      targetCtx.fill();
-
-      const bgGrad = targetCtx.createLinearGradient(px, py, px + plateW, py + plateH);
-      bgGrad.addColorStop(0, "#131c31");
-      bgGrad.addColorStop(0.5, "#0f172a");
-      bgGrad.addColorStop(1, "#090d16");
-      targetCtx.fillStyle = bgGrad;
-      targetCtx.beginPath();
-      targetCtx.roundRect(px, py, plateW, plateH, 50 * u);
-      targetCtx.fill();
-
-      targetCtx.strokeStyle = palette.secondary;
-      targetCtx.lineWidth = 3.5 * u;
-      targetCtx.beginPath();
-      targetCtx.roundRect(px + 4 * u, py + 4 * u, plateW - 8 * u, plateH - 8 * u, 46 * u);
-      targetCtx.stroke();
-      targetCtx.restore();
-    }
-
-    async function renderFullVectorSceneAsync(targetCtx, W, H) {
-      const isRaster = state.artworkType === "raster" && state.rasterImgObj;
-      const svgImg = isRaster ? null : await loadSvgArtworkImage(W, H);
-      targetCtx.save();
-      targetCtx.imageSmoothingEnabled = true;
-      targetCtx.imageSmoothingQuality = "high";
-
-      const u = Math.min(W, H) / 1080;
-
-      // 1. Background Fill according to Selected Studio Mode
-      if (state.bgMode === "white") {
-        targetCtx.fillStyle = "#FFFFFF";
-        targetCtx.fillRect(0, 0, W, H);
-      } else if (state.bgMode === "softLight") {
-        const g = targetCtx.createLinearGradient(0, 0, W, H);
-        g.addColorStop(0, "#f8fafc");
-        g.addColorStop(1, "#e2e8f0");
-        targetCtx.fillStyle = g;
-        targetCtx.fillRect(0, 0, W, H);
-      } else if (state.bgMode === "green") {
-        targetCtx.fillStyle = "#00FF00";
-        targetCtx.fillRect(0, 0, W, H);
-      } else {
-        const g = targetCtx.createRadialGradient(W * 0.5, H * 0.45, W * 0.05, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-        g.addColorStop(0, "#172554");
-        g.addColorStop(0.55, "#0b1120");
-        g.addColorStop(1, "#050811");
-        targetCtx.fillStyle = g;
-        targetCtx.fillRect(0, 0, W, H);
-      }
-
-      // 2. Apply User Transform (Center + PosX/Y + Rotate + Scale + Flip)
-      targetCtx.save();
-      targetCtx.translate(W * 0.5 + state.posX * u, H * 0.5 + state.posY * u);
-      if (state.rotationDeg !== 0) {
-        targetCtx.rotate((state.rotationDeg * Math.PI) / 180);
-      }
-      targetCtx.scale(state.scale * state.flipX, state.scale * state.flipY);
-
-      const palette = {
-        primary: state.primaryColor,
-        secondary: state.secondaryColor,
-        accent: state.accentColor
-      };
-
-      if (state.showStudioCard) {
-        drawStudioPedestalCard(targetCtx, u, palette);
-      }
-
-      if (isRaster) {
-        const srcDrawable = (state.bgMode !== "white" && state.rasterCutoutCanvas)
-          ? state.rasterCutoutCanvas
-          : state.rasterImgObj;
-        const imgW = srcDrawable.naturalWidth || srcDrawable.width || 1024;
-        const imgH = srcDrawable.naturalHeight || srcDrawable.height || 1024;
-        const fitScale = Math.min((W * 0.94) / imgW, (H * 0.94) / imgH);
-        const drawW = imgW * fitScale;
-        const drawH = imgH * fitScale;
-        targetCtx.drawImage(srcDrawable, -drawW / 2, -drawH / 2, drawW, drawH);
-      } else {
-        const vbW = state.svgViewBoxW || 1200;
-        const vbH = state.svgViewBoxH || 675;
-        const fitScale = Math.min((W * 0.92) / vbW, (H * 0.92) / vbH);
-        const drawW = vbW * fitScale;
-        const drawH = vbH * fitScale;
-        targetCtx.drawImage(svgImg, -drawW / 2, -drawH / 2, drawW, drawH);
-      }
-
-      targetCtx.restore();
-      targetCtx.restore();
-    }
-
-    function refreshPreviewCanvas() {
-      const ratio = state.exportW / state.exportH;
-      if (Math.abs(ratio - 1.0) < 0.05) {
-        canvas.width = 1400;
-        canvas.height = 1400;
-      } else if (Math.abs(ratio - 1.5) < 0.05) {
-        canvas.width = 1620;
-        canvas.height = 1080;
-      } else {
-        canvas.width = 1920;
-        canvas.height = 1080;
-      }
-      const reqId = ++renderRequestCounter;
-      renderFullVectorSceneAsync(ctx, canvas.width, canvas.height).catch(err => {
-        if (reqId === renderRequestCounter) {
-          console.error("Preview Render Error:", err);
-        }
-      });
-    }
-
-    /********************************************************************
-     * 5. DYNAMIC SEO METADATA SYNC (NO BANNED WORDS LIKE "AI/SVG/8K")
-     ********************************************************************/
-    function syncSeoMetadata() {
-      const bgTitleSuffix = {
-        darkSlate: "Illustration",
-        white: "Isolated on White Background",
-        softLight: "Commercial Illustration",
-        green: "on Green Screen"
-      };
-
-      let base = state.conceptTitleBase
-        .replace(/\b(AI|SVG|8K|4K|Generated|Vector|Illustration|on White Background|on Green Screen)\b/gi, "")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      const suffix = bgTitleSuffix[state.bgMode];
-      const maxBaseLen = 70 - suffix.length - 1;
-      if (base.length > maxBaseLen) {
-        base = base.slice(0, maxBaseLen).replace(/\s+\S*$/, "").trim();
-      }
-      // Strip dangling prepositions/conjunctions at the end so title always reads naturally
-      base = base.replace(/\s+\b(with|on|in|for|of|and|to|a|an|the|by|at|from)$/i, "").trim();
-
-      const fullTitle = `${base} ${suffix}`.replace(/\s+/g, " ").trim();
-
-      document.getElementById("seoTitleInput").value = fullTitle;
-
-      const [, activeCatName] = document.getElementById("categorySelect").value.split("|");
-      const catKws = activeCatName ? activeCatName.toLowerCase().split(/\s+and\s+|\s+/).filter(w => w.length > 2) : [];
-      const bgKws = state.bgMode === "white"
-        ? ["isolated", "white background", "cutout", "clean background"]
-        : (state.bgMode === "green" ? ["green screen", "chroma key", "isolated"] : ["illustration", "graphic", "badge", "icon"]);
-
-      const combined = [...bgKws, ...catKws, ...state.baseKeywords, "commercial", "design", "modern", "3d", "glossy", "symbol", "element"];
-      const uniqueKws = [];
-      const seen = new Set();
-      const forbidden = new Set(["ai", "generated", "svg", "8k", "mastercard", "visa", "apple", "google", "the"]);
-
-      for (const raw of combined) {
-        const w = raw.toLowerCase().trim();
-        if (w && !seen.has(w) && !forbidden.has(w)) {
-          seen.add(w);
-          uniqueKws.push(w);
-        }
-        if (uniqueKws.length >= 48) break;
-      }
-
-      document.getElementById("seoKeywordsInput").value = uniqueKws.join(", ");
-      updateSeoCounters();
-    }
-
-    function buildCategoryFileName(categoryName, title, ext) {
-      const safeCat = (categoryName || "Graphic Resources")
-        .replace(/[<>:"/\\|?*]+/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      const rawTitle = (title || "Illustration")
-        .replace(/[<>:"/\\|?*]+/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      const shortTitle = rawTitle.length > 42
-        ? rawTitle.slice(0, 42).replace(/\s+\S*$/, "").trim()
-        : rawTitle;
-      return shortTitle ? `${safeCat} - ${shortTitle}.${ext}` : `${safeCat}.${ext}`;
-    }
-
-    function updateSeoCounters() {
-      const titleVal = document.getElementById("seoTitleInput").value.trim();
-      const titleLen = titleVal.length;
-      const kws = document.getElementById("seoKeywordsInput").value.split(",").map(s => s.trim()).filter(Boolean);
-      document.getElementById("titleCharBadge").textContent = `${titleLen} / 70 chars`;
-      document.getElementById("kwCountBadge").textContent = `${kws.length} / 49 words`;
-      const previewEl = document.getElementById("downloadNamePreview");
-      if (previewEl) {
-        const [, activeCatName] = document.getElementById("categorySelect").value.split("|");
-        const previewName = buildCategoryFileName(activeCatName, titleVal || "Commercial Vector Illustration", "jpg");
-        previewEl.textContent = `📁 File Name: ${previewName}`;
-        previewEl.title = previewName;
-      }
-    }
-
-    document.getElementById("seoTitleInput").addEventListener("input", updateSeoCounters);
-    document.getElementById("seoKeywordsInput").addEventListener("input", updateSeoCounters);
-
-    /********************************************************************
-     * 6. UI CONTROLS BINDING
-     ********************************************************************/
-    document.getElementById("posXSlider").addEventListener("input", e => {
-      state.posX = Number(e.target.value);
-      document.getElementById("posXVal").textContent = `${state.posX}px`;
-      refreshPreviewCanvas();
-    });
-    document.getElementById("posYSlider").addEventListener("input", e => {
-      state.posY = Number(e.target.value);
-      document.getElementById("posYVal").textContent = `${state.posY}px`;
-      refreshPreviewCanvas();
-    });
-    document.getElementById("rotSlider").addEventListener("input", e => {
-      state.rotationDeg = Number(e.target.value);
-      document.getElementById("rotVal").textContent = `${state.rotationDeg}°`;
-      refreshPreviewCanvas();
-    });
-    document.getElementById("scaleSlider").addEventListener("input", e => {
-      state.scale = Number(e.target.value) / 100;
-      document.getElementById("scaleVal").textContent = `${e.target.value}%`;
-      refreshPreviewCanvas();
-    });
-
-    document.getElementById("flipXBtn").addEventListener("click", e => {
-      state.flipX *= -1;
-      e.currentTarget.classList.toggle("border-cyan-400", state.flipX === -1);
-      refreshPreviewCanvas();
-    });
-    document.getElementById("flipYBtn").addEventListener("click", e => {
-      state.flipY *= -1;
-      e.currentTarget.classList.toggle("border-cyan-400", state.flipY === -1);
-      refreshPreviewCanvas();
-    });
-    document.getElementById("glassPlateBtn").addEventListener("click", e => {
-      state.showStudioCard = !state.showStudioCard;
-      e.currentTarget.textContent = state.showStudioCard ? "✨ Studio Card: ON" : "Studio Card: OFF";
-      e.currentTarget.className = state.showStudioCard
-        ? "mt-1 py-1 px-2 rounded bg-emerald-600/30 border border-emerald-500/60 text-emerald-300 text-[11px] font-bold"
-        : "mt-1 py-1 px-2 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[11px] font-semibold";
-      refreshPreviewCanvas();
-    });
-
-    document.getElementById("resetTransformBtn").addEventListener("click", () => {
-      state.posX = 0;
-      state.posY = 0;
-      state.rotationDeg = 0;
-      state.scale = 1.0;
-      state.flipX = 1;
-      state.flipY = 1;
-      document.getElementById("posXSlider").value = 0;
-      document.getElementById("posYSlider").value = 0;
-      document.getElementById("rotSlider").value = 0;
-      document.getElementById("scaleSlider").value = 100;
-      document.getElementById("posXVal").textContent = "0px";
-      document.getElementById("posYVal").textContent = "0px";
-      document.getElementById("rotVal").textContent = "0°";
-      document.getElementById("scaleVal").textContent = "100%";
-      refreshPreviewCanvas();
-    });
-
-    document.querySelectorAll(".bg-mode-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const mode = btn.getAttribute("data-bg");
-        state.bgMode = mode;
-        document.querySelectorAll(".bg-mode-btn").forEach(b => {
-          b.className = "bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300";
-        });
-        btn.className = "bg-mode-btn py-1.5 px-2 rounded text-xs font-semibold border border-emerald-500 bg-emerald-500/20 text-emerald-300";
-        syncSeoMetadata();
-        refreshPreviewCanvas();
-      });
-    });
-
-    let paletteCycleIdx = 0;
-    document.getElementById("randomPaletteBtn").addEventListener("click", () => {
-      const palettes = [
-        ["#1e293b", "#f59e0b", "#ec4899"],
-        ["#312e81", "#f97316", "#38bdf8"],
-        ["#0f172a", "#eab308", "#a855f7"],
-        ["#1e3a8a", "#fb7185", "#facc15"],
-        ["#065f46", "#fbbf24", "#38bdf8"],
-        ["#0f766e", "#f43f5e", "#facc15"]
-      ];
-      paletteCycleIdx = (paletteCycleIdx + 1) % palettes.length;
-      const pick = palettes[paletteCycleIdx];
-      state.primaryColor = pick[0];
-      state.secondaryColor = pick[1];
-      state.accentColor = pick[2];
-      document.getElementById("colPrimary").value = pick[0];
-      document.getElementById("colSecondary").value = pick[1];
-      document.getElementById("colAccent").value = pick[2];
-      refreshPreviewCanvas();
-    });
-
-    document.getElementById("colPrimary").addEventListener("input", e => { state.primaryColor = e.target.value; refreshPreviewCanvas(); });
-    document.getElementById("colSecondary").addEventListener("input", e => { state.secondaryColor = e.target.value; refreshPreviewCanvas(); });
-    document.getElementById("colAccent").addEventListener("input", e => { state.accentColor = e.target.value; refreshPreviewCanvas(); });
-
-    document.getElementById("aspectSelect").addEventListener("change", e => {
-      const [w, h] = e.target.value.split("x").map(Number);
-      state.exportW = w;
-      state.exportH = h;
-      const mp = ((w * h) / 1_000_000).toFixed(1);
-      document.getElementById("resBadgeTop").textContent = `${w} × ${h} px (${mp} MP)`;
-      refreshPreviewCanvas();
-    });
-
-    /********************************************************************
-     * 7. BOX 1: 2-PHASE AI PLANNER + ANATOMICAL VECTOR SVG ENGINE
-     ********************************************************************/
-    const ART_STYLES = [
-      "Modern Adobe Stock Flat-2.5D Vector (crisp connected silhouette, smooth multi-stop gradients, light/shadow half-planes, glossy highlights, subtle contact shadow)",
-      "Clean Editorial Commercial Vector (Adobe Illustrator bestseller editorial style, expressive smooth cubic Bezier curves, harmonious 3-color palette, zero jagged shapes)",
-      "Playful Premium 3D-Shaded Flat Vector (friendly commercial icon/character polish, layered highlights and rim lighting, rounded organic geometry)",
-      "Minimalist Luxury Commercial Vector (sleek studio-lit proportions, velvety soft shading, refined contour accents, generous clean whitespace)"
-    ];
-    let styleRotationIndex = 0;
-
-    // Bind quick topic chips
-    document.querySelectorAll(".quick-topic-btn").forEach(chip => {
-      chip.addEventListener("click", () => {
-        document.getElementById("manualTopicInput").value = chip.getAttribute("data-quick-topic") || "";
-        document.getElementById("manualTopicInput").focus();
-      });
-    });
-
-    function unescapeJsonSvgFragment(str) {
-      if (!str) return "";
-      return str
-        .replace(/\\"/g, '"')
-        .replace(/\\'/g, "'")
-        .replace(/\\n/g, "\n")
-        .replace(/\\r/g, "")
-        .replace(/\\t/g, " ")
-        .replace(/\\\//g, "/")
-        .replace(/\\\\/g, "\\");
-    }
-
-    function extractJsonFromText(rawText) {
-      if (!rawText || !rawText.trim()) throw new Error("Empty model output");
-      const cleaned = rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
-      const firstBrace = cleaned.indexOf("{");
-      const lastBrace = cleaned.lastIndexOf("}");
-      const jsonSlice = (firstBrace !== -1 && lastBrace > firstBrace)
-        ? cleaned.slice(firstBrace, lastBrace + 1)
-        : cleaned;
-
-      // Pass 1: Strict standard JSON parse
-      try {
-        return JSON.parse(jsonSlice);
-      } catch (_) {}
-
-      // Pass 2: Repair trailing commas & raw control chars
-      try {
-        const repaired = jsonSlice
-          .replace(/,\s*([}\]])/g, "$1")
-          .replace(/\r?\n/g, "\\n");
-        return JSON.parse(repaired);
-      } catch (_) {}
-
-      // Pass 3: Resilient field + raw SVG extractor (immune to unescaped quotes in svgMarkup on 3.5/3.6)
-      const svgMatch = cleaned.match(/<svg[\s\S]*?<\/svg>/i);
-      const rawSvgExtracted = svgMatch ? unescapeJsonSvgFragment(svgMatch[0]) : "";
-      if (!rawSvgExtracted) {
-        throw new Error("Model response did not contain valid JSON or SVG markup");
-      }
-
-      const grabString = (key) => {
-        const m = cleaned.match(new RegExp(`"${key}"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"`, "i"));
-        return m ? unescapeJsonSvgFragment(m[1]).trim() : "";
-      };
-      const grabArray = (key) => {
-        const m = cleaned.match(new RegExp(`"${key}"\\s*:\\s*\\[([\\s\\S]*?)\\]`, "i"));
-        if (!m) return [];
-        return [...m[1].matchAll(/"((?:\\.|[^"\\])*)"/g)].map(x => unescapeJsonSvgFragment(x[1]).trim()).filter(Boolean);
-      };
-
-      return {
-        topicName: grabString("topicName") || "Commercial Vector Illustration",
-        whyItSells: grabString("whyItSells"),
-        anatomyParts: grabArray("anatomyParts"),
-        primaryColor: grabString("primaryColor"),
-        secondaryColor: grabString("secondaryColor"),
-        accentColor: grabString("accentColor"),
-        categoryValue: grabString("categoryValue"),
-        titleBase: grabString("titleBase"),
-        keywords: grabArray("keywords"),
-        svgMarkup: rawSvgExtracted
-      };
-    }
-
-    function sanitizeAndValidateVectorSvg(rawSvg) {
-      if (!rawSvg || typeof rawSvg !== "string") {
-        throw new Error("Model returned empty SVG markup");
-      }
-      let cleaned = unescapeJsonSvgFragment(rawSvg)
-        .replace(/```svg|```xml|```/gi, "")
-        .replace(/<script[\s\S]*?<\/script>/gi, "")
-        .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
-        .replace(/<text[\s\S]*?<\/text>/gi, "")
-        .replace(/<tspan[\s\S]*?<\/tspan>/gi, "")
-        .replace(/<image[^>]*\/?>(?:<\/image>)?/gi, "")
-        .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, "")
-        .replace(/javascript:/gi, "")
-        .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;")
-        .trim();
-
-      let vbW = 1000;
-      let vbH = 1000;
-      let inner = cleaned;
-
-      const svgOpenMatch = cleaned.match(/<svg[^>]*>/i);
-      if (svgOpenMatch) {
-        const vbMatch = svgOpenMatch[0].match(/viewBox\s*=\s*["']([^"']+)["']/i);
-        if (vbMatch) {
-          const nums = vbMatch[1].trim().split(/[\s,]+/).map(Number);
-          if (nums.length === 4 && nums[2] > 0 && nums[3] > 0) {
-            vbW = nums[2];
-            vbH = nums[3];
-          }
-        }
-        inner = cleaned
-          .replace(/^[\s\S]*?<svg[^>]*>/i, "")
-          .replace(/<\/svg>[\s\S]*$/i, "")
-          .trim();
-      }
-
-      // Remove any accidental full-bleed background rect so studio background modes work cleanly
-      inner = inner.replace(
-        /<rect\b[^>]*width\s*=\s*["'](100%|1000|1200|1920)["'][^>]*height\s*=\s*["'](100%|1000|675|1080)["'][^>]*\/?>(?:<\/rect>)?/gi,
-        ""
-      );
-
-      // Auto-balance trailing unclosed <g> tags if output clipped slightly
-      const openGCount = (inner.match(/<g\b[^>]*>/gi) || []).length - (inner.match(/<g\b[^>]*\/>/gi) || []).length;
-      const closeGCount = (inner.match(/<\/g>/gi) || []).length;
-      if (openGCount > closeGCount) {
-        inner += "</g>".repeat(openGCount - closeGCount);
-      }
-
-      const testSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}">${inner}</svg>`;
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(testSvg, "image/svg+xml");
-      if (doc.querySelector("parsererror")) {
-        throw new Error("Invalid SVG XML syntax — retrying cleanly");
-      }
-
-      const shapeCount = doc.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, line").length;
-      if (shapeCount < 12) {
-        throw new Error(`Too simple (${shapeCount} shapes) — retrying for richer Adobe Stock artwork`);
-      }
-
-      return { inner, vbW, vbH, shapeCount };
-    }
-
-    /********************************************************************
-     * LIVE STEP-BY-STEP PROGRESSIVE SVG PREVIEW ENGINE ON STAGE CANVAS
-     ********************************************************************/
-    let livePreviewSeq = 0;
-    let lastLiveRenderTs = 0;
-    let lastLiveShapeCount = -1;
-
-    function drawLiveStudioBackground(targetCtx, W, H, showGrid) {
-      targetCtx.save();
-      if (state.bgMode === "white") {
-        targetCtx.fillStyle = "#FFFFFF";
-        targetCtx.fillRect(0, 0, W, H);
-      } else if (state.bgMode === "softLight") {
-        const g = targetCtx.createLinearGradient(0, 0, W, H);
-        g.addColorStop(0, "#f8fafc");
-        g.addColorStop(1, "#e2e8f0");
-        targetCtx.fillStyle = g;
-        targetCtx.fillRect(0, 0, W, H);
-      } else if (state.bgMode === "green") {
-        targetCtx.fillStyle = "#00FF00";
-        targetCtx.fillRect(0, 0, W, H);
-      } else {
-        const g = targetCtx.createRadialGradient(W * 0.5, H * 0.45, W * 0.05, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-        g.addColorStop(0, "#172554");
-        g.addColorStop(0.55, "#0b1120");
-        g.addColorStop(1, "#050811");
-        targetCtx.fillStyle = g;
-        targetCtx.fillRect(0, 0, W, H);
-      }
-
-      if (showGrid) {
-        const gridColor = state.bgMode === "darkSlate" ? "rgba(56, 189, 248, 0.12)" : "rgba(15, 23, 42, 0.07)";
-        targetCtx.strokeStyle = gridColor;
-        targetCtx.lineWidth = 2;
-        const step = 120;
-        targetCtx.beginPath();
-        for (let x = step; x < W; x += step) {
-          targetCtx.moveTo(x, 0);
-          targetCtx.lineTo(x, H);
-        }
-        for (let y = step; y < H; y += step) {
-          targetCtx.moveTo(0, y);
-          targetCtx.lineTo(W, y);
-        }
-        targetCtx.stroke();
-
-        // Subtle center guide crosshair
-        targetCtx.strokeStyle = state.bgMode === "darkSlate" ? "rgba(16, 185, 129, 0.28)" : "rgba(16, 185, 129, 0.24)";
-        targetCtx.setLineDash([12, 10]);
-        targetCtx.beginPath();
-        targetCtx.moveTo(W * 0.5, 60);
-        targetCtx.lineTo(W * 0.5, H - 60);
-        targetCtx.moveTo(60, H * 0.5);
-        targetCtx.lineTo(W - 60, H * 0.5);
-        targetCtx.stroke();
-        targetCtx.setLineDash([]);
-      }
-      targetCtx.restore();
-    }
-
-    function extractLivePartialSvg(accumulatedText) {
-      const svgIdx = accumulatedText.search(/<svg\b/i);
-      if (svgIdx === -1) return null;
-
-      let rawSlice = unescapeJsonSvgFragment(accumulatedText.slice(svgIdx));
-      const openMatch = rawSlice.match(/^<svg[^>]*>/i);
-      if (!openMatch) return null;
-
-      let vbW = 1000;
-      let vbH = 1000;
-      const vbMatch = openMatch[0].match(/viewBox\s*=\s*["']([^"']+)["']/i);
-      if (vbMatch) {
-        const nums = vbMatch[1].trim().split(/[\s,]+/).map(Number);
-        if (nums.length === 4 && nums[2] > 0 && nums[3] > 0) {
-          vbW = nums[2];
-          vbH = nums[3];
-        }
-      }
-
-      let body = rawSlice.slice(openMatch[0].length);
-      const closeSvgIdx = body.search(/<\/svg>/i);
-      if (closeSvgIdx !== -1) body = body.slice(0, closeSvgIdx);
-
-      // Cut at the last completed '>' so no half-streamed tag breaks XML parsing
-      const lastGt = body.lastIndexOf(">");
-      if (lastGt === -1) return null;
-      body = body.slice(0, lastGt + 1);
-
-      // Clean bare '&'
-      body = body.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, "&amp;");
-
-      // If <defs> is still streaming, wait until </defs> closes
-      const hasOpenDefs = /<defs\b/i.test(body);
-      const hasCloseDefs = /<\/defs>/i.test(body);
-      if (hasOpenDefs && !hasCloseDefs) return null;
-
-      // Strip accidental full-bleed background rect
-      body = body.replace(
-        /<rect\b[^>]*width\s*=\s*["'](100%|1000|1200|1920)["'][^>]*height\s*=\s*["'](100%|1000|675|1080)["'][^>]*\/?>(?:<\/rect>)?/gi,
-        ""
-      );
-
-      // Balance any currently open <g> tags while streaming
-      const openG = (body.match(/<g\b[^>]*>/gi) || []).length - (body.match(/<g\b[^>]*\/>/gi) || []).length;
-      const closeG = (body.match(/<\/g>/gi) || []).length;
-      if (openG > closeG) body += "</g>".repeat(openG - closeG);
-
-      const shapeCount = (body.match(/<(?:path|rect|circle|ellipse|polygon|polyline|line)\b/gi) || []).length;
-      if (shapeCount === 0) return null;
-
-      return { inner: body, vbW, vbH, shapeCount };
-    }
-
-    function renderLivePartialSvgOnStage(partialInner, vbW, vbH, showGrid = true) {
-      const seq = ++livePreviewSeq;
-      const W = canvas.width;
-      const H = canvas.height;
-      const testSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="1200" height="${Math.round(1200 * (vbH / vbW))}">${partialInner}</svg>`;
-
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(testSvg, "image/svg+xml");
-      if (doc.querySelector("parsererror")) return;
-
-      const blob = new Blob([testSvg], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        if (seq !== livePreviewSeq) return;
-        drawLiveStudioBackground(ctx, W, H, showGrid);
-        const u = Math.min(W, H) / 1080;
-        const baseFitScale = Math.min((W * 0.92) / vbW, (H * 0.92) / vbH);
-        const drawW = vbW * baseFitScale * state.scale;
-        const drawH = vbH * baseFitScale * state.scale;
-        ctx.save();
-        ctx.translate(W * 0.5 + state.posX * u, H * 0.5 + state.posY * u);
-        ctx.rotate((state.rotationDeg * Math.PI) / 180);
-        ctx.scale(state.flipX, state.flipY);
-        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-        ctx.restore();
-      };
-      img.onerror = () => URL.revokeObjectURL(url);
-      img.src = url;
-    }
-
-    async function animateProgressiveSvgReveal(fullInner, vbW, vbH, onPartStep) {
-      const wrapSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}">${fullInner}</svg>`;
-      const doc = new DOMParser().parseFromString(wrapSvg, "image/svg+xml");
-      if (doc.querySelector("parsererror")) return;
-
-      const svgRoot = doc.documentElement;
-      const serializer = new XMLSerializer();
-      const defsParts = [];
-      const drawNodes = [];
-      for (const child of Array.from(svgRoot.children)) {
-        const tag = child.tagName.toLowerCase();
-        if (tag === "defs" || tag === "style") {
-          defsParts.push(serializer.serializeToString(child));
-        } else {
-          drawNodes.push(serializer.serializeToString(child));
-        }
-      }
-      if (drawNodes.length <= 2) return;
-
-      const total = drawNodes.length;
-      const stepSize = Math.max(1, Math.ceil(total / 16));
-      for (let i = stepSize; i <= total; i = Math.min(total, i + stepSize)) {
-        const partial = defsParts.join("") + drawNodes.slice(0, i).join("");
-        renderLivePartialSvgOnStage(partial, vbW, vbH, i < total);
-        if (onPartStep) onPartStep(i, total);
-        await new Promise(r => setTimeout(r, 85));
-        if (i === total) break;
-      }
-    }
-
-    function pickFreshConceptCandidates(catObj, count = 4) {
-      const list = Array.isArray(catObj.concepts) && catObj.concepts.length > 0 ? catObj.concepts : [catObj.name];
-      const usedLower = usedImageTopics.map(t => t.toLowerCase());
-      const freshPool = list.filter(idea => {
-        const keyWords = idea.toLowerCase().split(/\s+/).filter(w => w.length > 4).slice(0, 3);
-        return !usedLower.some(u => keyWords.every(kw => u.includes(kw)));
-      });
-      const pool = freshPool.length > 0 ? [...freshPool] : [...list];
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-      return pool.slice(0, Math.min(count, pool.length));
-    }
-
-    async function fetchNonStreamingFallback(modelName, apiKey, promptText, genConfig, onProgress) {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(new Error("Non-stream timeout (65s)")), 65000);
-      try {
-        onProgress(32, `Direct Sync Mode on ${modelName} (Guaranteed Response)...`, 0);
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const resp = await fetch(url, {
-          method: "POST",
-          signal: controller.signal,
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey
-          },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: promptText }] }],
-            generationConfig: genConfig
-          })
-        });
-        clearTimeout(timeoutId);
-        if (!resp.ok) {
-          const errText = await resp.text();
-          if (resp.status === 401 || resp.status === 403) {
-            throw new Error(`AUTH_ERROR_${resp.status}: Invalid or restricted API key`);
-          }
-          throw new Error(`HTTP_${resp.status} on ${modelName}: ${errText.slice(0, 80)}`);
-        }
-        const data = await resp.json();
-        const parts = data?.candidates?.[0]?.content?.parts || [];
-        const text = parts.filter(p => !p.thought).map(p => p.text || "").join("\n").trim();
-        if (!text) throw new Error(`Empty direct output from ${modelName}`);
-        return text;
-      } catch (e) {
-        clearTimeout(timeoutId);
-        throw e;
-      }
-    }
-
-    async function callGeminiStreamingWithPct(promptText, onProgress, onLivePartial) {
-      const keys = getApiKeysArray();
-      if (keys.length === 0) {
-        throw new Error("বাম পাশের ১ নম্বর বক্সে আপনার Gemini API Key (AQ. বা AIza...) পেস্ট করে Save Keys করুন!");
-      }
-
-      const selectedVal = modelSelect.value;
-      let modelCandidates = [];
-      if (selectedVal === "AUTO_36_35") {
-        modelCandidates = [
-          "gemini-3.6-flash",
-          "gemini-3.5-flash-lite",
-          "gemini-flash-latest",
-          "gemini-2.5-flash",
-          "gemini-2.5-flash-lite",
-          "gemini-flash-lite-latest"
-        ];
-      } else if (selectedVal === "CUSTOM") {
-        modelCandidates = [customModelInput.value.trim() || "gemini-3.6-flash"];
-      } else {
-        modelCandidates = [...new Set([
-          selectedVal,
-          "gemini-3.6-flash",
-          "gemini-3.5-flash-lite",
-          "gemini-flash-latest",
-          "gemini-2.5-flash"
-        ])];
-      }
-
-      let lastError = null;
-
-      for (let kAttempt = 0; kAttempt < keys.length; kAttempt++) {
-        const keyIdx = (currentKeyIndex + kAttempt) % keys.length;
-        const apiKey = keys[keyIdx];
-        currentKeyIndex = keyIdx;
-        updateKeyBadges();
-
-        for (const modelName of modelCandidates) {
-          const isPro36 = modelName.includes("3.6");
-          const hardLimitMs = isPro36 ? 85000 : 60000;
-          const idleLimitMs = isPro36 ? 40000 : 28000;
-          const controller = new AbortController();
-          const hardTimeoutId = setTimeout(() => controller.abort(new Error(`Request timeout (${hardLimitMs / 1000}s)`)), hardLimitMs);
-          let idleTimer = setTimeout(() => controller.abort(new Error(`Model stall timeout (${idleLimitMs / 1000}s)`)), idleLimitMs);
-
-          const resetIdleTimer = () => {
-            if (idleTimer) clearTimeout(idleTimer);
-            idleTimer = setTimeout(() => controller.abort(new Error("Stream idle timeout")), idleLimitMs);
-          };
-
-          const genConfig = {
-            temperature: 0.65,
-            maxOutputTokens: 16384
-          };
-          if (modelName === "gemini-2.5-flash") {
-            genConfig.responseMimeType = "application/json";
-            genConfig.thinkingConfig = { thinkingBudget: 1024 };
-          } else if (modelName === "gemini-2.5-flash-lite") {
-            genConfig.responseMimeType = "application/json";
-            genConfig.thinkingConfig = { thinkingBudget: 512 };
-          }
-
-          let liveDrawnCount = 0;
-          try {
-            onProgress(10, `Step 1/2: AI Choosing Subject & Planning Anatomy (${modelName})...`, 0, modelName);
-
-            const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
-            const resp = await fetch(streamUrl, {
-              method: "POST",
-              signal: controller.signal,
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": apiKey
-              },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: promptText }] }],
-                generationConfig: genConfig
-              })
-            });
-
-            resetIdleTimer();
-
-            if (!resp.ok) {
-              const errText = await resp.text();
-              if (resp.status === 401 || resp.status === 403) {
-                throw new Error(`AUTH_ERROR_${resp.status}: Invalid or restricted API key`);
-              }
-              if (resp.status === 429 || resp.status === 503) {
-                await new Promise(r => setTimeout(r, 900));
-              }
-              // On 3.5 / 3.6 if SSE endpoint fails with 400/500/503, try direct generateContent once before switching model
-              if ((modelName.includes("3.6") || modelName.includes("3.5")) && (resp.status === 400 || resp.status === 500 || resp.status === 503)) {
-                clearTimeout(hardTimeoutId);
-                clearTimeout(idleTimer);
-                const directText = await fetchNonStreamingFallback(modelName, apiKey, promptText, genConfig, (p, m, s) => onProgress(p, m, s, modelName));
-                const parsedDirect = extractJsonFromText(directText);
-                const validatedDirect = sanitizeAndValidateVectorSvg(parsedDirect.svgMarkup);
-                return { parsed: parsedDirect, validatedSvg: validatedDirect, modelName, apiKey, streamedLiveCount: 0 };
-              }
-              throw new Error(`HTTP_${resp.status} on ${modelName}: ${errText.slice(0, 80)}`);
-            }
-
-            const reader = resp.body.getReader();
-            const decoder = new TextDecoder();
-            let accumulatedText = "";
-            let thoughtChars = 0;
-            let sseBuffer = "";
-
-            const processSseLine = (rawLine) => {
-              const trimmed = rawLine.trim();
-              if (!trimmed.startsWith("data:")) return;
-              const jsonStr = trimmed.slice(5).trim();
-              if (!jsonStr || jsonStr === "[DONE]") return;
-              try {
-                const chunkObj = JSON.parse(jsonStr);
-                const parts = chunkObj?.candidates?.[0]?.content?.parts || [];
-                let chunkOut = "";
-                for (const p of parts) {
-                  if (p.thought) {
-                    thoughtChars += (p.text || "").length;
-                  } else if (p.text) {
-                    chunkOut += p.text;
-                  }
-                }
-                if (chunkOut) {
-                  accumulatedText += chunkOut;
-                  const approxShapes = (accumulatedText.match(/<(path|rect|circle|ellipse|polygon|polyline|line)\b/gi) || []).length;
-                  const inSvgPhase = accumulatedText.includes('"svgMarkup"') || accumulatedText.includes("<svg");
-                  const pct = Math.min(95, Math.round(18 + (accumulatedText.length / 5400) * 77));
-                  const phaseMsg = inSvgPhase
-                    ? `Step 2/2: Drawing Vector Parts Live (${approxShapes} shapes · ${modelName})...`
-                    : `Step 1/2: Planning Commercial Subject & Anatomy (${modelName})...`;
-                  onProgress(pct, phaseMsg, approxShapes, modelName);
-                  if (onLivePartial) {
-                    const renderedShapes = onLivePartial(accumulatedText, modelName, pct);
-                    if (renderedShapes > liveDrawnCount) liveDrawnCount = renderedShapes;
-                  }
-                } else if (thoughtChars > 0) {
-                  const thinkPct = Math.min(22, 10 + Math.round(thoughtChars / 300));
-                  onProgress(thinkPct, `Step 1/2: AI Reasoning & Designing Connected Anatomy (${modelName})...`, 0, modelName);
-                }
-              } catch (_) {}
-            };
-
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              resetIdleTimer();
-              sseBuffer += decoder.decode(value, { stream: true });
-              const lines = sseBuffer.split("\n");
-              sseBuffer = lines.pop() || "";
-              for (const line of lines) processSseLine(line);
-            }
-            // Flush any trailing SSE buffer chunk after stream ends!
-            if (sseBuffer.trim()) {
-              for (const line of sseBuffer.split("\n")) processSseLine(line);
-            }
-
-            clearTimeout(hardTimeoutId);
-            clearTimeout(idleTimer);
-
-            if (!accumulatedText.trim()) {
-              // Auto-fallback to direct :generateContent on same 3.5/3.6 model if stream returned empty
-              if (modelName.includes("3.6") || modelName.includes("3.5")) {
-                const directText = await fetchNonStreamingFallback(modelName, apiKey, promptText, genConfig, (p, m, s) => onProgress(p, m, s, modelName));
-                const parsedDirect = extractJsonFromText(directText);
-                const validatedDirect = sanitizeAndValidateVectorSvg(parsedDirect.svgMarkup);
-                return { parsed: parsedDirect, validatedSvg: validatedDirect, modelName, apiKey, streamedLiveCount: 0 };
-              }
-              throw new Error(`Empty output from ${modelName}, switching model...`);
-            }
-
-            onProgress(97, `Validating Connected SVG Anatomy (${modelName})...`, liveDrawnCount, modelName);
-            const parsed = extractJsonFromText(accumulatedText);
-            const validatedSvg = sanitizeAndValidateVectorSvg(parsed.svgMarkup);
-            return { parsed, validatedSvg, modelName, apiKey, streamedLiveCount: liveDrawnCount };
-          } catch (err) {
-            clearTimeout(hardTimeoutId);
-            if (idleTimer) clearTimeout(idleTimer);
-            console.warn(`[Key #${keyIdx + 1} | ${modelName}] failed:`, err.message);
-            lastError = err;
-            if (String(err.message).startsWith("AUTH_ERROR_")) break;
-          }
-        }
-      }
-      throw lastError || new Error("সবগুলো API Key এবং মডেলে চেষ্টা ব্যর্থ হয়েছে। নতুন ফ্রি API Key দিয়ে চেষ্টা করুন।");
-    }
-
-    /********************************************************************
-     * PASS 2: MULTIMODAL VISUAL SELF-CRITIQUE & ADOBE STOCK MASTER POLISH
-     * Renders Pass 1 to a 512x512 audit PNG with coordinate guides, sends
-     * BOTH the rendered image + Pass 1 SVG back to the active Gemini model
-     * so AI visually spots crooked joints/overflows and rebuilds a crisp
-     * 50–95 layer Adobe Stock bestseller vector live on screen!
-     ********************************************************************/
-    async function renderSvgToAuditBase64Png(svgInner, vbW, vbH, size = 512) {
-      const standaloneSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="${size}" height="${size}">${svgInner}</svg>`;
-      const blob = new Blob([standaloneSvg], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      try {
-        const img = await new Promise((resolve, reject) => {
-          const el = new Image();
-          el.onload = () => resolve(el);
-          el.onerror = () => reject(new Error("Audit PNG render failed"));
-          el.src = url;
-        });
-        const c = document.createElement("canvas");
-        c.width = size;
-        c.height = size;
-        const cctx = c.getContext("2d");
-        cctx.fillStyle = "#FFFFFF";
-        cctx.fillRect(0, 0, size, size);
-
-        // Faint coordinate grid so AI Vision can visually measure alignment & symmetry
-        cctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
-        cctx.lineWidth = 1;
-        for (const frac of [0.2, 0.5, 0.8]) {
-          const p = Math.round(size * frac);
-          cctx.beginPath();
-          cctx.moveTo(p, 0); cctx.lineTo(p, size);
-          cctx.moveTo(0, p); cctx.lineTo(size, p);
-          cctx.stroke();
-        }
-        cctx.drawImage(img, 0, 0, size, size);
-        const dataUrl = c.toDataURL("image/png");
-        return dataUrl.split(",")[1] || "";
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    }
-
-    async function runVisualArtDirectorPolishPass({
-      apiKey,
-      modelName,
-      topicName,
-      categoryName,
-      artStyle,
-      pass1SvgInner,
-      vbW,
-      vbH,
-      primaryColor,
-      secondaryColor,
-      accentColor,
-      onProgress,
-      onLivePartial
-    }) {
-      const fullPass1Svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${vbW} ${vbH}'>${pass1SvgInner}</svg>`;
-      let auditPngBase64 = "";
-      try {
-        auditPngBase64 = await renderSvgToAuditBase64Png(pass1SvgInner, vbW, vbH, 512);
-      } catch (_) {
-        auditPngBase64 = "";
-      }
-
-      const polishPrompt = `You are a Senior Adobe Stock & Freepik Vector Art Director performing a VISUAL QUALITY UPGRADE on a draft vector illustration.
-Subject: "${topicName}" (Adobe Stock Category: "${categoryName}")
-Art Style: ${artStyle}
-Palette Anchors: primary=${primaryColor}, secondary=${secondaryColor}, accent=${accentColor}
-
-INSPECT THE ATTACHED DRAFT RENDERING (the faint vertical/horizontal lines mark x=200, x=500 center, x=800 and y=200, y=500 center, y=800) AND ITS DRAFT SVG CODE BELOW:
-${fullPass1Svg}
-
-YOUR MISSION — TRANSFORM THIS DRAFT INTO A BESTSELLING ADOBE STOCK COMMERCIAL VECTOR ILLUSTRATION:
-1. VISUALLY AUDIT & FIX EVERY GEOMETRIC DEFECT:
-   - Fix any crooked, bent, misaligned, floating, or asymmetrical parts! (e.g., centered straps, caps, legs, bodies, wheels, or handles MUST align cleanly with x=500 symmetry or exact shared joint pivot circles!).
-   - Fix any elements poking/overflowing outside a badge, card, screen, window, or frame by using a proper <clipPath id='...'>!
-   - Fix any awkward jagged curves by using smooth, clean cubic Bezier curves and clean rounded geometry.
-   - Ensure the hero fills x=180..820, y=150..845 cleanly centered around (500, 500) with a soft contact shadow ellipse at y=835..865.
-
-2. UPGRADE TO COMMERCIAL ADOBE STOCK / FREEPIK BESTSELLER DETAIL (50 to 90 crisp SVG elements):
-   - Add layered 3D-flat shading: base multi-stop <linearGradient>/<radialGradient> + light-side plane + shadow-side plane + cast occlusion shadow where parts overlap!
-   - Add glossy specular highlight strips (white fill at opacity 0.22–0.50) and crisp rim-light edges.
-   - Add authentic, unmistakable real-world craft micro-details buyers love (e.g., buttons, rivets, seams, buckle pin & notches, glass reflections, leaf veins, feather layers, mechanical pistons, subtle clouds/leaves/sparkles that frame the hero cleanly).
-   - Keep palette harmonious, vibrant, and commercial (Adobe Illustrator editorial look — NEVER muddy, NEVER chunky 8px black cartoon outlines).
-   - Transparent background ONLY (NO full-canvas background <rect>). ZERO <text>, ZERO letters/numbers, ZERO <image>.
-   - JSON SAFETY: Use SINGLE QUOTES (') for ALL XML attributes inside "svgMarkup" and put "svgMarkup" on ONE single line.
-
-Return ONLY raw valid JSON:
-{
-  "visualCritique": "Short 1-sentence summary of the exact defects you spotted and fixed + details added",
-  "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs>...</defs>...</svg>"
-}`;
-
-      const attemptPolish = async (withImage) => {
-        const partsPayload = withImage && auditPngBase64
-          ? [
-              { inlineData: { mimeType: "image/png", data: auditPngBase64 } },
-              { text: polishPrompt }
-            ]
-          : [{ text: polishPrompt }];
-
-        const controller = new AbortController();
-        const hardTimeoutId = setTimeout(() => controller.abort(new Error("Polish timeout (60s)")), 60000);
-        let idleTimer = setTimeout(() => controller.abort(new Error("Polish stall (28s)")), 28000);
-        const resetIdle = () => {
-          if (idleTimer) clearTimeout(idleTimer);
-          idleTimer = setTimeout(() => controller.abort(new Error("Polish idle timeout")), 28000);
-        };
-
-        try {
-          const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
-          const genConfig = {
-            temperature: 0.52,
-            maxOutputTokens: 16384
-          };
-          if (modelName === "gemini-2.5-flash") {
-            genConfig.thinkingConfig = { thinkingBudget: 1024 };
-          } else if (modelName === "gemini-2.5-flash-lite") {
-            genConfig.thinkingConfig = { thinkingBudget: 512 };
-          }
-
-          const resp = await fetch(streamUrl, {
-            method: "POST",
-            signal: controller.signal,
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey
-            },
-            body: JSON.stringify({
-              contents: [{ parts: partsPayload }],
-              generationConfig: genConfig
-            })
-          });
-          resetIdle();
-
-          if (!resp.ok) {
-            throw new Error(`POLISH_HTTP_${resp.status}`);
-          }
-
-          const reader = resp.body.getReader();
-          const decoder = new TextDecoder();
-          let accumulatedText = "";
-          let sseBuffer = "";
-          let polishLiveDrawn = 0;
-
-          const processLine = (rawLine) => {
-            const trimmed = rawLine.trim();
-            if (!trimmed.startsWith("data:")) return;
-            const jsonStr = trimmed.slice(5).trim();
-            if (!jsonStr || jsonStr === "[DONE]") return;
-            try {
-              const chunkObj = JSON.parse(jsonStr);
-              const parts = chunkObj?.candidates?.[0]?.content?.parts || [];
-              const chunkOut = parts.filter(p => !p.thought).map(p => p.text || "").join("");
-              if (!chunkOut) return;
-              accumulatedText += chunkOut;
-              const approxShapes = (accumulatedText.match(/<(path|rect|circle|ellipse|polygon|polyline|line)\b/gi) || []).length;
-              const pct = Math.min(97, Math.round(58 + (accumulatedText.length / 7200) * 39));
-              const msg = approxShapes > 0
-                ? `Pass 2/2: Art Director Polishing Details Live (${approxShapes} shapes · ${modelName})...`
-                : `Pass 2/2: AI Visually Auditing Draft & Fixing Alignment (${modelName})...`;
-              onProgress(pct, msg, approxShapes, modelName);
-              if (onLivePartial) {
-                const drawn = onLivePartial(accumulatedText, modelName, pct);
-                if (drawn > polishLiveDrawn) polishLiveDrawn = drawn;
-              }
-            } catch (_) {}
-          };
-
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            resetIdle();
-            sseBuffer += decoder.decode(value, { stream: true });
-            const lines = sseBuffer.split("\n");
-            sseBuffer = lines.pop() || "";
-            for (const line of lines) processLine(line);
-          }
-          if (sseBuffer.trim()) {
-            for (const line of sseBuffer.split("\n")) processLine(line);
-          }
-
-          clearTimeout(hardTimeoutId);
-          clearTimeout(idleTimer);
-
-          if (!accumulatedText.trim()) throw new Error("Empty polish output");
-          const parsedPolish = extractJsonFromText(accumulatedText);
-          const validatedPolish = sanitizeAndValidateVectorSvg(parsedPolish.svgMarkup);
-          return {
-            critique: parsedPolish.visualCritique || "",
-            validatedSvg: validatedPolish,
-            streamedLiveCount: polishLiveDrawn
-          };
-        } catch (err) {
-          clearTimeout(hardTimeoutId);
-          if (idleTimer) clearTimeout(idleTimer);
-          throw err;
-        }
-      };
-
-      try {
-        return await attemptPolish(true);
-      } catch (visionErr) {
-        console.warn("Visual polish with image failed, retrying SVG-code polish:", visionErr.message);
-        if (auditPngBase64) {
-          try {
-            return await attemptPolish(false);
-          } catch (codeErr) {
-            console.warn("Code-only polish also skipped, keeping Pass 1:", codeErr.message);
-          }
-        }
-        return null;
-      }
-    }
-
-    /********************************************************************
-     * ENGINE 1: REAL AI STUDIO IMAGE GENERATOR (NANO BANANA / GEMINI IMAGE / IMAGEN)
-     * Uses user's connected API key to generate true commercial Adobe Stock
-     * studio illustrations (birds, robots, bonsai, lanterns, people, etc.)
-     ********************************************************************/
-    function getSelectedImageAspectRatio() {
-      const ratio = state.exportW / state.exportH;
-      if (Math.abs(ratio - 1.0) < 0.05) return "1:1";
-      if (Math.abs(ratio - 1.5) < 0.08) return "4:3";
-      return "16:9";
-    }
-
-    async function animateRasterScanReveal(imgEl, onStep) {
-      const W = canvas.width;
-      const H = canvas.height;
-      const u = Math.min(W, H) / 1080;
-      const imgW = imgEl.naturalWidth || imgEl.width || 1024;
-      const imgH = imgEl.naturalHeight || imgEl.height || 1024;
-      const fitScale = Math.min((W * 0.94) / imgW, (H * 0.94) / imgH);
-      const drawW = imgW * fitScale;
-      const drawH = imgH * fitScale;
-      const steps = 16;
-      for (let i = 1; i <= steps; i++) {
-        const frac = i / steps;
-        drawLiveStudioBackground(ctx, W, H, i < steps);
-        ctx.save();
-        ctx.translate(W * 0.5 + state.posX * u, H * 0.5 + state.posY * u);
-        if (state.rotationDeg !== 0) ctx.rotate((state.rotationDeg * Math.PI) / 180);
-        ctx.scale(state.scale * state.flipX, state.scale * state.flipY);
-        const clipH = drawH * frac;
-        ctx.beginPath();
-        ctx.rect(-drawW / 2, -drawH / 2, drawW, clipH);
-        ctx.clip();
-        ctx.drawImage(imgEl, -drawW / 2, -drawH / 2, drawW, drawH);
-        ctx.restore();
-        if (onStep) onStep(i, steps);
-        await new Promise(r => setTimeout(r, 45));
-      }
-    }
-
-    async function planStudioImageBrief(briefPrompt, onProgress) {
-      const keys = getApiKeysArray();
-      if (keys.length === 0) {
-        throw new Error("বাম পাশের ১ নম্বর বক্সে আপনার Gemini API Key (AQ. বা AIza...) পেস্ট করে Save Keys করুন!");
-      }
-      const selectedVal = modelSelect.value;
-      const textModels = selectedVal === "AUTO_36_35"
-        ? ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
-        : (selectedVal === "CUSTOM"
-          ? [customModelInput.value.trim() || "gemini-3.5-flash-lite"]
-          : [...new Set([selectedVal, "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash"])]);
-
-      let lastErr = null;
-      for (let k = 0; k < keys.length; k++) {
-        const keyIdx = (currentKeyIndex + k) % keys.length;
-        const apiKey = keys[keyIdx];
-        for (const m of textModels) {
-          const ac = new AbortController();
-          const to = setTimeout(() => ac.abort(), 25000);
-          try {
-            onProgress(16, `Step 1/2: AI Choosing Bestseller Subject & Prompt (${m})...`, 0, m);
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const resp = await fetch(url, {
-              method: "POST",
-              signal: ac.signal,
-              headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: briefPrompt }] }],
-                generationConfig: { temperature: 0.72, maxOutputTokens: 2048 }
-              })
-            });
-            clearTimeout(to);
-            if (!resp.ok) {
-              if (resp.status === 401 || resp.status === 403) throw new Error(`AUTH_ERROR_${resp.status}`);
-              throw new Error(`HTTP_${resp.status}`);
-            }
-            const data = await resp.json();
-            const parts = data?.candidates?.[0]?.content?.parts || [];
-            const rawText = parts.filter(p => !p.thought).map(p => p.text || "").join("\n").trim();
-            const cleaned = rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
-            const fb = cleaned.indexOf("{");
-            const lb = cleaned.lastIndexOf("}");
-            if (fb === -1 || lb === -1) throw new Error("No brief JSON");
-            const parsed = JSON.parse(cleaned.slice(fb, lb + 1));
-            if (!parsed.imagePrompt) throw new Error("Missing imagePrompt");
-            return { brief: parsed, textModel: m, apiKey, keyIdx };
-          } catch (e) {
-            clearTimeout(to);
-            lastErr = e;
-            if (String(e.message).startsWith("AUTH_ERROR_")) break;
-          }
-        }
-      }
-      throw lastErr || new Error("Brief planning failed");
-    }
-
-    async function callSingleImageGenerationModel(apiKey, imgModel, imagePrompt, aspectRatio) {
-      const ac = new AbortController();
-      const to = setTimeout(() => ac.abort(new Error("Image generation timeout (45s)")), 45000);
-      try {
-        // Imagen models use :predict endpoint
-        if (/^imagen-/i.test(imgModel)) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imgModel)}:predict?key=${encodeURIComponent(apiKey)}`;
-          const resp = await fetch(url, {
-            method: "POST",
-            signal: ac.signal,
-            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              instances: [{ prompt: imagePrompt }],
-              parameters: { sampleCount: 1, aspectRatio }
-            })
-          });
-          clearTimeout(to);
-          if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
-          const data = await resp.json();
-          const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
-          const mime = data?.predictions?.[0]?.mimeType || "image/png";
-          if (!b64) throw new Error("No image bytes in Imagen response");
-          return { dataUrl: `data:${mime};base64,${b64}`, modelName: imgModel };
-        }
-
-        // Gemini / Nano Banana native image models use :generateContent
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imgModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const isNanoBanana = /3\.1-flash-lite-image|nano-banana|3-pro-image/i.test(imgModel);
-        const primaryGenConfig = isNanoBanana
-          ? { imageConfig: { aspectRatio } }
-          : { responseModalities: ["IMAGE", "TEXT"] };
-
-        let resp = await fetch(url, {
-          method: "POST",
-          signal: ac.signal,
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: imagePrompt }] }],
-            generationConfig: primaryGenConfig
-          })
-        });
-
-        // If 400 due to imageConfig vs responseModalities schema difference, retry alternate config once
-        if (resp.status === 400) {
-          const altConfig = isNanoBanana
-            ? { responseModalities: ["IMAGE", "TEXT"] }
-            : { imageConfig: { aspectRatio } };
-          resp = await fetch(url, {
-            method: "POST",
-            signal: ac.signal,
-            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: imagePrompt }] }],
-              generationConfig: altConfig
-            })
-          });
-        }
-
-        clearTimeout(to);
-        if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
-        const data = await resp.json();
-        const parts = data?.candidates?.[0]?.content?.parts || [];
-        for (const p of parts) {
-          if (p.inlineData?.data) {
-            const mime = p.inlineData.mimeType || "image/png";
-            return { dataUrl: `data:${mime};base64,${p.inlineData.data}`, modelName: imgModel };
-          }
-        }
-        throw new Error("No inlineData image returned");
-      } catch (e) {
-        clearTimeout(to);
-        throw e;
-      }
-    }
-
-    async function generateRealAiImageWithRotation(imagePrompt, aspectRatio, onProgress) {
-      const keys = getApiKeysArray();
-      const curatedImageModels = [
-        "gemini-3.1-flash-lite-image",
-        "gemini-2.5-flash-image",
-        "gemini-2.5-flash-image-preview",
-        "gemini-nano-banana-2.1",
-        "gemini-3-pro-image",
-        "gemini-2.0-flash-preview-image-generation",
-        "imagen-4.0-fast-generate-001",
-        "imagen-4.0-generate-001",
-        "imagen-3.0-generate-002"
-      ];
-      const triedErrors = [];
-
-      for (let k = 0; k < keys.length; k++) {
-        const keyIdx = (currentKeyIndex + k) % keys.length;
-        const apiKey = keys[keyIdx];
-        const discovered = await discoverKeyModels(apiKey);
-        const candidates = [...new Set([...(discovered.imageModels || []), ...curatedImageModels])];
-
-        for (let i = 0; i < candidates.length; i++) {
-          const imgModel = candidates[i];
-          const pct = Math.min(82, 36 + Math.round((i / candidates.length) * 40));
-          onProgress(pct, `Step 2/2: Rendering Commercial Artwork via ${imgModel}...`, 0, imgModel);
-          try {
-            const res = await callSingleImageGenerationModel(apiKey, imgModel, imagePrompt, aspectRatio);
-            currentKeyIndex = keyIdx;
-            updateKeyBadges();
-            return res;
-          } catch (e) {
-            triedErrors.push(`${imgModel}: ${e.message}`);
-            console.warn(`[Image Engine | Key #${keyIdx + 1} | ${imgModel}] skipped:`, e.message);
-            if (String(e.message).includes("HTTP_401") || String(e.message).includes("HTTP_403")) {
-              // 403 on an individual paid image model shouldn't abort other free image models; continue
-            }
-          }
-        }
-      }
-      return { error: triedErrors.slice(0, 3).join(" | ") || "No AI image model enabled on API key" };
-    }
-
-    document.getElementById("autoGenerateBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("autoGenerateBtn");
-      const progBox = document.getElementById("aiProgressBox");
-      const errorBox = document.getElementById("aiErrorBox");
-      const stepText = document.getElementById("aiStepText");
-      const pctBadge = document.getElementById("aiPctBadge");
-      const progBar = document.getElementById("aiProgressBar");
-      const codeSizeText = document.getElementById("aiCodeSizeText");
-      const statusBadge = document.getElementById("genStatusBadge");
-
-      errorBox.classList.add("hidden");
-      errorBox.textContent = "";
-
-      const manualTopic = document.getElementById("manualTopicInput").value.trim();
-      const modeVal = document.getElementById("genCategoryModeSelect").value;
-      const artStyleChoice = document.getElementById("artStyleSelect").value;
-      const bannedList = usedImageTopics.slice(-40).join("; ");
-
-      let targetCatObj;
-      if (modeVal === "AUTO_ROTATE_21") {
-        targetCatObj = OFFICIAL_21_CATEGORIES[categoryRotationIndex % OFFICIAL_21_CATEGORIES.length];
-        categoryRotationIndex = (categoryRotationIndex + 1) % OFFICIAL_21_CATEGORIES.length;
-        localStorage.setItem("as_img_cat_rot_v2", String(categoryRotationIndex));
-        updateNextCategoryIndicator();
-      } else {
-        const [cid] = modeVal.split("|");
-        targetCatObj = OFFICIAL_21_CATEGORIES.find(c => c.id === cid) || OFFICIAL_21_CATEGORIES[3];
-      }
-
-      const freshCandidates = pickFreshConceptCandidates(targetCatObj, 4);
-      const chosenArtStyle = artStyleChoice === "AUTO_STYLE"
-        ? ART_STYLES[(styleRotationIndex++) % ART_STYLES.length]
-        : artStyleChoice;
-
-      const exactCategoryValue = `${targetCatObj.id}|${targetCatObj.name}`;
-
-      const liveOverlay = document.getElementById("liveDrawOverlay");
-      const liveOverlayStep = document.getElementById("liveOverlayStep");
-      const liveOverlayModel = document.getElementById("liveOverlayModel");
-      const liveOverlayPct = document.getElementById("liveOverlayPct");
-      const liveOverlaySubject = document.getElementById("liveOverlaySubject");
-      const liveOverlayPartsText = document.getElementById("liveOverlayPartsText");
-      const liveOverlayBar = document.getElementById("liveOverlayBar");
-      const planCard = document.getElementById("aiPlanCard");
-
-      btn.disabled = true;
-      progBox.classList.remove("hidden");
-      liveOverlay.classList.remove("hidden");
-      statusBadge.textContent = "0%";
-      lastLiveRenderTs = 0;
-      lastLiveShapeCount = -1;
-      liveOverlaySubject.textContent = manualTopic ? `Target: ${manualTopic}` : `AI Choosing Best Subject for #${targetCatObj.id} ${targetCatObj.name}...`;
-      liveOverlayPartsText.textContent = "Preparing Canvas...";
-      liveOverlayBar.style.width = "6%";
-      drawLiveStudioBackground(ctx, canvas.width, canvas.height, true);
-
-      const tStart = performance.now();
-      const timerId = setInterval(() => {
-        const elapsed = ((performance.now() - tStart) / 1000).toFixed(1);
-        document.getElementById("aiTimerText").textContent = `Elapsed: ${elapsed}s`;
-      }, 200);
-
-      function updateGenUI(pct, msg, shapeCount, activeModel) {
-        pctBadge.textContent = `${pct}%`;
-        statusBadge.textContent = `${pct}%`;
-        progBar.style.width = `${pct}%`;
-        stepText.textContent = msg;
-        liveOverlayStep.textContent = msg;
-        liveOverlayPct.textContent = `${pct}%`;
-        liveOverlayBar.style.width = `${pct}%`;
-        if (activeModel) liveOverlayModel.textContent = activeModel;
-        if (shapeCount > 0) {
-          codeSizeText.textContent = `Vector Shapes: ${shapeCount}`;
-          liveOverlayPartsText.textContent = `Drawing Part #${shapeCount} live...`;
-        }
-      }
-
-      function handleLiveStreamChunk(accumulatedText, activeModel, pct) {
-        // 1. Live-update Subject Name & Anatomy Blueprint as soon as Step 1 streams in
-        const topicMatch = accumulatedText.match(/"topicName"\s*:\s*"([^"]+)"/);
-        if (topicMatch && topicMatch[1]) {
-          const liveTopic = unescapeJsonSvgFragment(topicMatch[1]);
-          liveOverlaySubject.textContent = `🎨 ${liveTopic}`;
-          document.getElementById("activeConceptName").textContent = liveTopic;
-        }
-        const whyMatch = accumulatedText.match(/"whyItSells"\s*:\s*"([^"]+)"/);
-        const livePartsMatches = [...accumulatedText.matchAll(/"(\d+\.\s+[^"]{6,120})"/g)].map(m => m[1]);
-        if (whyMatch || livePartsMatches.length > 0) {
-          planCard.classList.remove("hidden");
-          document.getElementById("aiPlanPartsCount").textContent = livePartsMatches.length > 0
-            ? `${livePartsMatches.length} Parts Planned (Live)`
-            : "Planning Anatomy...";
-          document.getElementById("aiPlanReasonText").textContent =
-            (whyMatch ? unescapeJsonSvgFragment(whyMatch[1]) : "Planning commercial Adobe Stock composition...") +
-            (livePartsMatches.length > 0 ? ` — ${livePartsMatches.slice(0, 4).join(" · ")}` : "");
-        }
-
-        // 2. Live-draw completed SVG vector shapes onto #stageCanvas as they stream in!
-        const partial = extractLivePartialSvg(accumulatedText);
-        if (partial && partial.shapeCount > lastLiveShapeCount) {
-          const now = performance.now();
-          if (now - lastLiveRenderTs >= 140 || partial.shapeCount <= 3) {
-            lastLiveRenderTs = now;
-            lastLiveShapeCount = partial.shapeCount;
-            liveOverlayPartsText.textContent = `${partial.shapeCount} Shapes Drawn Live ✓`;
-            renderLivePartialSvgOnStage(partial.inner, partial.vbW, partial.vbH, true);
-          }
-          return partial.shapeCount;
-        }
-        return lastLiveShapeCount > 0 ? lastLiveShapeCount : 0;
-      }
-
-      updateGenUI(6, `Step 1/2: AI Choosing Commercial Subject for #${targetCatObj.id} ${targetCatObj.name}...`, 0, modelSelect.value);
-
-      const autoMatchManualCat = Boolean(manualTopic && modeVal === "AUTO_ROTATE_21");
-      const allCategoriesPromptList = OFFICIAL_21_CATEGORIES.map(c => `${c.id}|${c.name}`).join(", ");
-      const categoryPromptLine = autoMatchManualCat
-        ? `OFFICIAL ADOBE STOCK CATEGORY: Pick the SINGLE MOST ACCURATE official Adobe Stock category for "${manualTopic}" from these exact 21 options: [${allCategoriesPromptList}] and output it verbatim in "categoryValue".`
-        : `OFFICIAL ADOBE STOCK CATEGORY: #${targetCatObj.id} "${targetCatObj.name}"`;
-
-      const subjectInstruction = manualTopic
-        ? `USER REQUESTED SUBJECT (illustrate this exact recognizable single object): "${manualTopic}"`
-        : `DECIDE FIRST: Pick the SINGLE MOST DOWNLOADABLE, MOST RECOGNIZABLE physical real-world object for Adobe Stock buyers in category "${targetCatObj.name}". You may pick one of these fresh high-sellers [${freshCandidates.join(" | ")}] OR invent an even better concrete single real-world object (like a colorful bird, cute standing robot, sleek water bottle, lush potted houseplant, person in yoga pose, cute cat, rocket, vintage camera, coffee cup, etc.) that is NOT in the banned list.`;
-
-      const systemPrompt = `You are a Principal Adobe Stock Vector Illustrator (Freepik / Adobe Stock Top Contributor).
-Your #1 job is to draw a 100% UNMISTAKABLE, RECOGNIZABLE, ANATOMICALLY ACCURATE, BEAUTIFUL SINGLE HERO VECTOR ILLUSTRATION that commercial buyers will immediately recognize in 0.5 seconds and download.
-
-${categoryPromptLine}
-${subjectInstruction}
-VISUAL ART STYLE: ${chosenArtStyle}
-
-BANNED / ALREADY USED TOPICS (DO NOT REPEAT):
-[${bannedList}]
-
-STRICT WORKFLOW — PLAN ANATOMY FIRST, THEN DRAW WITH EXACT COORDINATES:
-Step 1 (Inside JSON BEFORE svgMarkup):
-- Decide the exact concrete single subject ("topicName") and briefly state why buyers download it ("whyItSells").
-- Write "anatomyParts": 6 to 9 ordered back-to-front structural parts with EXACT (x, y) coordinates on a square viewBox='0 0 1000 1000' grid (center is 500,500; hero fills x=200..800, y=160..840). Every part MUST state exactly where it touches/connects to its parent part!
-
-Step 2 (Draw "svgMarkup" following your exact "anatomyParts" coordinates):
-- CRITICAL RULE — ZERO MEANINGLESS ABSTRACT SHAPES!
-  Every shape MUST belong to the real physical anatomy of the chosen object (e.g., for a bird: branch -> gripping claws -> tail feathers -> curved body -> belly highlight -> layered wing with feather tips -> head overlapping neck -> pointed two-tone beak attached to head -> glossy eye with white catchlight -> green leaves attached to branch; for a robot: shadow -> legs/feet -> rounded torso with glowing chest panel -> shoulder joints -> articulated arms/hands -> neck -> rounded head with visor screen, glowing eyes & antenna; for a water bottle: shadow -> cylindrical body with top/bottom ellipses -> insulated gloss stripe -> shoulder taper -> threaded neck -> cap with carry loop -> water droplets & fresh leaf).
-- STRICT SYMMETRY, CLIPPING & CONNECTED GEOMETRY:
-  * For centered vertical objects (watches, bottles, cups, rockets, robots, shields, trophies, lamps, cameras, houses), enforce exact bilateral symmetry around x=500 (left=500-dx, right=500+dx) so straps/legs/handles NEVER bend crooked!
-  * Whenever drawing inside a badge, rounded card, watch screen, window, or circle, ALWAYS wrap inner scenery/reflections inside a matching <clipPath id='...'> so NOTHING overflows outside the frame!
-  * For articulated arms/booms/branches/wings, connect segments at exact shared (x, y) pivot coordinates covered by neat joint circles so NO part floats or twists awkwardly!
-  * Overlap connected joints cleanly by 10–25px.
-- PROFESSIONAL ADOBE ILLUSTRATOR BESTSELLER SHADING (38 to 72 clean SVG elements):
-  * Define 5–8 rich <linearGradient> / <radialGradient> fills inside <defs> using your chosen "primaryColor", "secondaryColor", and "accentColor" plus crisp highlights (#ffffff at 0.25–0.5 opacity) and soft dark shadow tones.
-  * Add light-side / shadow-side volume planes, cast contact shadows where parts overlap, and glossy specular strips.
-  * Use clean refined strokes ONLY where helpful (stroke-width='2' to '3.5', stroke-linecap='round', stroke-linejoin='round'), NEVER clunky 8px black cartoon outlines.
-  * Ground the hero with a soft translucent elliptical contact shadow around y=825..860 (fill='#0f172a' opacity='0.14').
-  * Transparent background ONLY (NO full-canvas background <rect>).
-  * ZERO <text>, ZERO letters/numbers, ZERO brand logos, ZERO <image>.
-  * IMPORTANT JSON SAFETY: Use SINGLE QUOTES (') for ALL XML attributes inside "svgMarkup" (never unescaped double quotes) and put svgMarkup on ONE single line!
-
-GOLDEN REFERENCE EXAMPLE OF CONNECTED 1000x1000 ANATOMY (Cute Bluebird on Branch — follow this level of connected structure & clarity for YOUR chosen subject!):
-<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs><linearGradient id='bBody' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#38bdf8'/><stop offset='100%' stop-color='#1d4ed8'/></linearGradient><linearGradient id='bBelly' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#fef3c7'/><stop offset='100%' stop-color='#f59e0b'/></linearGradient><linearGradient id='bLeaf' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#4ade80'/><stop offset='100%' stop-color='#15803d'/></linearGradient></defs><ellipse cx='500' cy='835' rx='220' ry='26' fill='#0f172a' opacity='0.13'/><path d='M180,720 Q480,660 820,635' fill='none' stroke='#78350f' stroke-width='26' stroke-linecap='round'/><path d='M240,705 C210,645 265,610 315,655 C285,685 260,700 240,705 Z' fill='url(#bLeaf)'/><path d='M745,642 C780,585 845,595 835,648 C800,660 765,655 745,642 Z' fill='url(#bLeaf)'/><path d='M365,560 L215,680 L255,710 L395,600 Z' fill='#1e3a8a'/><path d='M475,615 L465,682 M530,612 L538,672' stroke='#d97706' stroke-width='12' stroke-linecap='round'/><ellipse cx='485' cy='515' rx='145' ry='118' fill='url(#bBody)'/><path d='M435,595 C525,628 625,585 628,490 C570,488 490,520 435,595 Z' fill='url(#bBelly)'/><path d='M375,475 C425,435 530,455 545,525 C490,565 395,555 360,515 Z' fill='#0284c7'/><path d='M405,495 C445,472 505,485 520,520' fill='none' stroke='#bae6fd' stroke-width='8' stroke-linecap='round' opacity='0.65'/><circle cx='600' cy='365' r='88' fill='url(#bBody)'/><path d='M675,345 L778,376 L672,398 Z' fill='#f59e0b'/><path d='M675,374 L775,376 L672,398 Z' fill='#d97706'/><circle cx='622' cy='352' r='16' fill='#0f172a'/><circle cx='627' cy='346' r='5' fill='#ffffff'/></svg>
-
-Return ONLY raw valid JSON matching this EXACT key order (Plan BEFORE SVG!):
-{
-  "topicName": "Clear concrete recognizable subject name",
-  "whyItSells": "1 short sentence why Adobe Stock buyers will download this",
-  "anatomyParts": [
-    "1. Soft ground shadow ellipse at (500, 840)",
-    "2. Back part with exact (x,y) bounds and connection point",
-    "3. Main body with exact (x,y) center and dimensions",
-    "4. Secondary connected part overlapping parent",
-    "5. Head/Top/Cap connected seamlessly",
-    "6. Fine recognizable features (eyes/leaves/highlights/details)"
-  ],
-  "primaryColor": "#1d4ed8",
-  "secondaryColor": "#f59e0b",
-  "accentColor": "#10b981",
-  "categoryValue": "${exactCategoryValue}",
-  "titleBase": "Clean buyer-focused English title (42 to 58 chars, NO words: AI, SVG, 8K, 4K, Generated, Vector)",
-  "keywords": ["46", "relevant", "lowercase", "english", "adobe", "stock", "keywords"],
-  "svgMarkup": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'><defs>...</defs>...</svg>"
-}`;
-
-      const selectedEngineMode = document.getElementById("qualityModeSelect")?.value || "AI_STUDIO_IMAGE";
-      const useRealAiImageEngine = selectedEngineMode === "AI_STUDIO_IMAGE";
-      const usePro2Pass = selectedEngineMode === "PRO_2PASS" || useRealAiImageEngine;
-      let imageFallbackBanner = "";
-
-      try {
-        // =====================================================================
-        // ENGINE 1: REAL AI STUDIO IMAGE GENERATION (Nano Banana / Imagen)
-        // =====================================================================
-        if (useRealAiImageEngine) {
-          const briefPrompt = `You are a Principal Adobe Stock Creative Director & Top Contributor.
-${categoryPromptLine}
-${subjectInstruction}
-VISUAL ART STYLE: ${chosenArtStyle}
-BANNED / ALREADY USED TOPICS (DO NOT REPEAT): [${bannedList}]
-
-Return ONLY valid JSON:
-{
-  "topicName": "Concrete unmistakable commercial subject name",
-  "whyItSells": "1 short sentence why Adobe Stock buyers will download this",
-  "categoryValue": "${exactCategoryValue}",
-  "titleBase": "Clean buyer-focused English title (40 to 56 chars, NO words: AI, SVG, 8K, 4K, Generated, Vector)",
-  "keywords": ["46", "relevant", "lowercase", "english", "adobe", "stock", "keywords"],
-  "imagePrompt": "Detailed commercial art prompt for a professional Adobe Stock bestseller illustration: specify exact clean ${chosenArtStyle}, single centered iconic hero object with generous clean white margins, ultra crisp smooth shading, vibrant modern commercial color harmony, soft natural studio contact shadow directly under base, isolated on pure solid #FFFFFF white background, ZERO text, ZERO letters, ZERO numbers, ZERO watermarks, ZERO borders, Freepik and Adobe Stock top-selling commercial quality"
-}`;
-
-          try {
-            const { brief, textModel } = await planStudioImageBrief(briefPrompt, updateGenUI);
-            const liveSubject = brief.topicName || brief.titleBase || manualTopic || targetCatObj.name;
-            liveOverlaySubject.textContent = `🎨 ${liveSubject}`;
-            document.getElementById("activeConceptName").textContent = liveSubject;
-            liveOverlayPartsText.textContent = "Generating Studio Illustration...";
-
-            const aspectRatio = getSelectedImageAspectRatio();
-            const imgResult = await generateRealAiImageWithRotation(brief.imagePrompt, aspectRatio, updateGenUI);
-
-            if (imgResult && imgResult.dataUrl) {
-              updateGenUI(86, `Rendering Studio Artwork Live (${imgResult.modelName})...`, 0, imgResult.modelName);
-              const loadedImg = await new Promise((resolve, reject) => {
-                const el = new Image();
-                el.onload = () => resolve(el);
-                el.onerror = () => reject(new Error("Failed to decode generated image"));
-                el.src = imgResult.dataUrl;
-              });
-
-              await animateRasterScanReveal(loadedImg, (step, total) => {
-                const animPct = Math.min(99, Math.round(86 + (step / total) * 13));
-                updateGenUI(animPct, `Painting Studio Illustration Live (${Math.round((step / total) * 100)}%)...`, 0, imgResult.modelName);
-                liveOverlayPartsText.textContent = `Studio Render ${Math.round((step / total) * 100)}%`;
-              });
-
-              state.artworkType = "raster";
-              state.rasterDataUrl = imgResult.dataUrl;
-              state.rasterImgObj = loadedImg;
-              state.rasterCutoutCanvas = buildEdgeWhiteCutoutCanvas(loadedImg);
-
-              let finalCatObj = targetCatObj;
-              if (autoMatchManualCat && typeof brief.categoryValue === "string") {
-                const rawCat = brief.categoryValue.trim();
-                const [parsedId, parsedName] = rawCat.split("|").map(s => (s || "").trim());
-                const matched = OFFICIAL_21_CATEGORIES.find(
-                  c => c.id === parsedId || c.name.toLowerCase() === (parsedName || rawCat).toLowerCase()
-                );
-                if (matched) finalCatObj = matched;
-              }
-              const finalCategoryValue = `${finalCatObj.id}|${finalCatObj.name}`;
-
-              state.conceptTitleBase = (brief.titleBase || brief.topicName || "Commercial Illustration").trim();
-              state.baseKeywords = Array.isArray(brief.keywords) && brief.keywords.length >= 10 ? brief.keywords : state.baseKeywords;
-
-              document.getElementById("codeLinesBadge").textContent = `Studio AI Artwork · ${imgResult.modelName} ✓`;
-              document.getElementById("categorySelect").value = finalCategoryValue;
-              document.getElementById("activeCategoryPill").textContent = `Category #${finalCatObj.id}: ${finalCatObj.name}`;
-              document.getElementById("activeConceptName").textContent = liveSubject;
-
-              document.getElementById("aiPlanPartsCount").textContent = `Real AI Studio (${imgResult.modelName} ✓)`;
-              document.getElementById("aiPlanReasonText").textContent =
-                (brief.whyItSells ? `${brief.whyItSells} ` : `Adobe Stock #${finalCatObj.id} ${finalCatObj.name}. `) +
-                `Planned by ${textModel} · Rendered by ${imgResult.modelName}.`;
-              planCard.classList.remove("hidden");
-
-              const recordedTopic = liveSubject.trim();
-              if (recordedTopic && !usedImageTopics.includes(recordedTopic)) {
-                usedImageTopics.push(recordedTopic);
-                localStorage.setItem("as_used_img_topics_v2", JSON.stringify(usedImageTopics));
-                renderUsedTopicsList();
-              }
-
-              document.getElementById("manualTopicInput").value = "";
-              syncSeoMetadata();
-              refreshPreviewCanvas();
-              updateGenUI(100, `100% Complete — Adobe Stock Studio Artwork Ready (${imgResult.modelName})!`, 0, imgResult.modelName);
-              liveOverlayPartsText.textContent = "Studio Illustration Ready ✓";
-              statusBadge.textContent = "100% Ready ✓";
-              return;
-            } else {
-              imageFallbackBanner = "⚠ আপনার বর্তমান ফ্রি API Key-তে কোনো AI Image মডেল (Nano Banana / Gemini Image / Imagen) চালু নেই, তাই অটোমেটিক Vector SVG মোডে জেনারেট করা হয়েছে। প্রফেশনাল Adobe Stock ইলাস্ট্রেশন পেতে Google AI Studio থেকে Image-enabled API Key ব্যবহার করুন।";
-              errorBox.textContent = imageFallbackBanner;
-              errorBox.classList.remove("hidden");
-              updateGenUI(15, "Image model not active on this key — switching to Vector SVG 2-Pass...", 0, modelSelect.value);
-            }
-          } catch (imgPipeErr) {
-            console.warn("Real AI Image Engine unavailable on this key, falling back to Vector SVG:", imgPipeErr.message);
-            imageFallbackBanner = "⚠ এই API Key-তে AI Image মডেল পাওয়া যায়নি, তাই Vector SVG মোডে জেনারেট করা হয়েছে।";
-          }
-        }
-
-        // =====================================================================
-        // ENGINE 2: VECTOR SVG 2-PASS / 1-PASS FALLBACK ENGINE
-        // =====================================================================
-        const pass1Progress = (pct, msg, shapes, activeModel) => {
-          const scaledPct = usePro2Pass ? Math.min(54, Math.round(pct * 0.54)) : pct;
-          const labeledMsg = usePro2Pass ? msg.replace("Step 1/2:", "Pass 1/2:").replace("Step 2/2:", "Pass 1/2:") : msg;
-          updateGenUI(scaledPct, labeledMsg, shapes, activeModel);
-        };
-
-        const { parsed, validatedSvg: pass1Svg, modelName, apiKey: workingApiKey, streamedLiveCount } = await callGeminiStreamingWithPct(
-          systemPrompt,
-          pass1Progress,
-          handleLiveStreamChunk
-        );
-
-        let finalSvg = pass1Svg;
-        let finalStreamedLiveCount = streamedLiveCount;
-        let visualCritiqueNote = "";
-
-        // Show Pass 1 completed on canvas immediately before Pass 2 starts
-        renderLivePartialSvgOnStage(pass1Svg.inner, pass1Svg.vbW, pass1Svg.vbH, usePro2Pass);
-
-        // PASS 2: Visual Art Director Audit & Master Detail Upgrade (AI inspects its own Pass 1 render!)
-        if (usePro2Pass && workingApiKey) {
-          lastLiveRenderTs = 0;
-          lastLiveShapeCount = -1;
-          updateGenUI(56, `Pass 2/2: AI Inspecting Draft Visually & Fixing Defects (${modelName})...`, pass1Svg.shapeCount, modelName);
-          liveOverlayPartsText.textContent = `Auditing ${pass1Svg.shapeCount} Draft Shapes...`;
-
-          let finalCatNameForPolish = targetCatObj.name;
-          if (autoMatchManualCat && typeof parsed.categoryValue === "string") {
-            const rawCat = parsed.categoryValue.trim();
-            const [parsedId, parsedName] = rawCat.split("|").map(s => (s || "").trim());
-            const matched = OFFICIAL_21_CATEGORIES.find(
-              c => c.id === parsedId || c.name.toLowerCase() === (parsedName || rawCat).toLowerCase()
-            );
-            if (matched) finalCatNameForPolish = matched.name;
-          }
-
-          const polishResult = await runVisualArtDirectorPolishPass({
-            apiKey: workingApiKey,
-            modelName,
-            topicName: parsed.topicName || parsed.titleBase || manualTopic || targetCatObj.name,
-            categoryName: finalCatNameForPolish,
-            artStyle: chosenArtStyle,
-            pass1SvgInner: pass1Svg.inner,
-            vbW: pass1Svg.vbW,
-            vbH: pass1Svg.vbH,
-            primaryColor: parsed.primaryColor || state.primaryColor,
-            secondaryColor: parsed.secondaryColor || state.secondaryColor,
-            accentColor: parsed.accentColor || state.accentColor,
-            onProgress: updateGenUI,
-            onLivePartial: (accText, mName, pct) => {
-              const critMatch = accText.match(/"visualCritique"\s*:\s*"([^"]+)"/);
-              if (critMatch && critMatch[1]) {
-                planCard.classList.remove("hidden");
-                document.getElementById("aiPlanPartsCount").textContent = "Art Director Polish (Live)";
-                document.getElementById("aiPlanReasonText").textContent = `✨ Visual Audit: ${unescapeJsonSvgFragment(critMatch[1])}`;
-              }
-              const partial = extractLivePartialSvg(accText);
-              if (partial && partial.shapeCount > lastLiveShapeCount) {
-                const now = performance.now();
-                if (now - lastLiveRenderTs >= 140 || partial.shapeCount <= 4) {
-                  lastLiveRenderTs = now;
-                  lastLiveShapeCount = partial.shapeCount;
-                  liveOverlayPartsText.textContent = `Polishing Layer #${partial.shapeCount} Live ✓`;
-                  renderLivePartialSvgOnStage(partial.inner, partial.vbW, partial.vbH, true);
-                }
-                return partial.shapeCount;
-              }
-              return lastLiveShapeCount > 0 ? lastLiveShapeCount : 0;
-            }
-          });
-
-          if (polishResult && polishResult.validatedSvg && polishResult.validatedSvg.shapeCount >= Math.max(14, Math.floor(pass1Svg.shapeCount * 0.85))) {
-            finalSvg = polishResult.validatedSvg;
-            finalStreamedLiveCount = polishResult.streamedLiveCount;
-            visualCritiqueNote = polishResult.critique || "";
-          }
-        }
-
-        // If response arrived all at once (e.g., direct fallback or burst chunk), still play live part-by-part drawing animation!
-        if (finalStreamedLiveCount < 4) {
-          liveOverlaySubject.textContent = `🎨 ${parsed.topicName || parsed.titleBase || "Adobe Stock Vector"}`;
-          await animateProgressiveSvgReveal(finalSvg.inner, finalSvg.vbW, finalSvg.vbH, (doneParts, totalParts) => {
-            const animPct = Math.min(99, Math.round(78 + (doneParts / totalParts) * 21));
-            updateGenUI(animPct, `Drawing Vector Layer ${doneParts} / ${totalParts} (${modelName})...`, doneParts, modelName);
-            liveOverlayPartsText.textContent = `Layer ${doneParts} / ${totalParts} Drawn`;
-          });
-        }
-
-        state.artworkType = "svg";
-        state.rasterDataUrl = "";
-        state.rasterImgObj = null;
-        state.rasterCutoutCanvas = null;
-        state.currentSvgInner = finalSvg.inner;
-        state.svgViewBoxW = finalSvg.vbW;
-        state.svgViewBoxH = finalSvg.vbH;
-        cachedSvgKey = "";
-        cachedSvgImg = null;
-
-        document.getElementById("codeLinesBadge").textContent = `${finalSvg.shapeCount} Shapes · ${modelName}${visualCritiqueNote ? " (2-Pass Pro ✓)" : " ✓"}`;
-
-        state.conceptTitleBase = (parsed.titleBase || parsed.topicName || "Commercial Vector Illustration").trim();
-        state.baseKeywords = Array.isArray(parsed.keywords) && parsed.keywords.length >= 10 ? parsed.keywords : state.baseKeywords;
-
-        if (parsed.primaryColor && /^#[0-9a-f]{6}$/i.test(parsed.primaryColor)) {
-          state.primaryColor = parsed.primaryColor;
-          state.origPrimaryColor = parsed.primaryColor;
-          document.getElementById("colPrimary").value = parsed.primaryColor;
-        }
-        if (parsed.secondaryColor && /^#[0-9a-f]{6}$/i.test(parsed.secondaryColor)) {
-          state.secondaryColor = parsed.secondaryColor;
-          state.origSecondaryColor = parsed.secondaryColor;
-          document.getElementById("colSecondary").value = parsed.secondaryColor;
-        }
-        if (parsed.accentColor && /^#[0-9a-f]{6}$/i.test(parsed.accentColor)) {
-          state.accentColor = parsed.accentColor;
-          state.origAccentColor = parsed.accentColor;
-          document.getElementById("colAccent").value = parsed.accentColor;
-        }
-
-        let finalCatObj = targetCatObj;
-        if (autoMatchManualCat && typeof parsed.categoryValue === "string") {
-          const rawCat = parsed.categoryValue.trim();
-          const [parsedId, parsedName] = rawCat.split("|").map(s => (s || "").trim());
-          const matched = OFFICIAL_21_CATEGORIES.find(
-            c => c.id === parsedId ||
-                 c.name.toLowerCase() === (parsedName || rawCat).toLowerCase()
-          );
-          if (matched) finalCatObj = matched;
-        }
-        const finalCategoryValue = `${finalCatObj.id}|${finalCatObj.name}`;
-
-        document.getElementById("categorySelect").value = finalCategoryValue;
-        document.getElementById("activeCategoryPill").textContent = `Category #${finalCatObj.id}: ${finalCatObj.name}`;
-        document.getElementById("activeConceptName").textContent = parsed.topicName || state.conceptTitleBase;
-
-        // Show AI Commercial Choice, Visual Audit Fixes & Anatomy Plan card
-        const partsArr = Array.isArray(parsed.anatomyParts) ? parsed.anatomyParts : [];
-        document.getElementById("aiPlanPartsCount").textContent = visualCritiqueNote
-          ? `2-Pass Visual Polish (${finalSvg.shapeCount} Shapes ✓)`
-          : `${partsArr.length || finalSvg.shapeCount} Planned Parts ✓`;
-        document.getElementById("aiPlanReasonText").textContent =
-          (visualCritiqueNote ? `✨ Visual Polish: ${visualCritiqueNote} ` : "") +
-          (parsed.whyItSells ? `${parsed.whyItSells}` : `Designed for Adobe Stock #${finalCatObj.id} ${finalCatObj.name}.`) +
-          (!visualCritiqueNote && partsArr.length > 0 ? ` — Blueprint: ${partsArr.slice(0, 4).join(" · ")}` : "");
-        planCard.classList.remove("hidden");
-
-        const recordedTopic = (parsed.topicName || state.conceptTitleBase).trim();
-        if (recordedTopic && !usedImageTopics.includes(recordedTopic)) {
-          usedImageTopics.push(recordedTopic);
-          localStorage.setItem("as_used_img_topics_v2", JSON.stringify(usedImageTopics));
-          renderUsedTopicsList();
-        }
-
-        document.getElementById("manualTopicInput").value = "";
-        syncSeoMetadata();
-        refreshPreviewCanvas();
-        updateGenUI(100, `100% Complete — ${finalSvg.shapeCount} Shapes Ready (${modelName})!`, finalSvg.shapeCount, modelName);
-        liveOverlayPartsText.textContent = `${finalSvg.shapeCount} Shapes Complete ✓`;
-        statusBadge.textContent = "100% Ready ✓";
-      } catch (err) {
-        errorBox.textContent = `Generation Error: ${err.message}`;
-        errorBox.classList.remove("hidden");
-        statusBadge.textContent = "Retry";
-        refreshPreviewCanvas();
-      } finally {
-        clearInterval(timerId);
-        btn.disabled = false;
-        setTimeout(() => {
-          progBox.classList.add("hidden");
-          liveOverlay.classList.add("hidden");
-        }, 1200);
-      }
-    });
-
-    /********************************************************************
-     * 8. ZERO-DEPENDENCY BINARY JPEG APP1 (0xFFE1) XMP INJECTOR
-     ********************************************************************/
-    const textEncoder = new TextEncoder();
-    const textDecoder = new TextDecoder();
-
-    function xmlEscape(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&apos;");
-    }
-
-    function buildAdobeXmpPacket(title, keywordsArray, categoryName, categoryId) {
-      const escTitle = xmlEscape(title);
-      const escCat = xmlEscape(categoryName);
-      const escCatId = xmlEscape(categoryId);
-      const kwItems = keywordsArray.map(k => `            <rdf:li>${xmlEscape(k)}</rdf:li>`).join("\n");
-
-      return `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
-<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Stock Image Studio Pro">
-  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-    <rdf:Description rdf:about=""
-        xmlns:dc="http://purl.org/dc/elements/1.1/"
-        xmlns:xmp="http://ns.adobe.com/xap/1.0/"
-        xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
-        xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/">
-      <xmp:CreatorTool>Stock Image Studio Pro</xmp:CreatorTool>
-      <photoshop:Headline>${escTitle}</photoshop:Headline>
-      <photoshop:Category>${escCat}</photoshop:Category>
-      <photoshop:SupplementalCategories>
-        <rdf:Bag>
-          <rdf:li>${escCat}</rdf:li>
-          <rdf:li>ADOBE_STOCK_CATEGORY_ID:${escCatId}</rdf:li>
-        </rdf:Bag>
-      </photoshop:SupplementalCategories>
-      <Iptc4xmpCore:SubjectCode>
-        <rdf:Bag>
-          <rdf:li>${escCatId}</rdf:li>
-        </rdf:Bag>
-      </Iptc4xmpCore:SubjectCode>
-      <dc:title>
-        <rdf:Alt>
-          <rdf:li xml:lang="x-default">${escTitle}</rdf:li>
-        </rdf:Alt>
-      </dc:title>
-      <dc:description>
-        <rdf:Alt>
-          <rdf:li xml:lang="x-default">${escTitle}</rdf:li>
-        </rdf:Alt>
-      </dc:description>
-      <dc:subject>
-        <rdf:Bag>
-${kwItems}
-        </rdf:Bag>
-      </dc:subject>
-    </rdf:Description>
-  </rdf:RDF>
-</x:xmpmeta>
-<?xpacket end="w"?>`;
-    }
-
-    function injectJpegXmpMetadata(jpegArrayBuffer, title, keywordsArray, categoryName, categoryId) {
-      const src = new Uint8Array(jpegArrayBuffer);
-      if (src.byteLength < 4 || src[0] !== 0xFF || src[1] !== 0xD8) {
-        throw new Error("Invalid JPEG binary: Missing 0xFFD8 SOI marker.");
-      }
-
-      const xmpXml = buildAdobeXmpPacket(title, keywordsArray, categoryName, categoryId);
-      const xmpUtf8 = textEncoder.encode(xmpXml);
-      const nsStr = "http://ns.adobe.com/xap/1.0/\x00";
-      const nsBytes = textEncoder.encode(nsStr);
-
-      const segmentDataLength = 2 + nsBytes.byteLength + xmpUtf8.byteLength;
-      if (segmentDataLength > 65533) {
-        throw new Error("XMP APP1 payload exceeds 64KB JPEG segment limit.");
-      }
-
-      const app1Segment = new Uint8Array(2 + segmentDataLength);
-      app1Segment[0] = 0xFF;
-      app1Segment[1] = 0xE1;
-      app1Segment[2] = (segmentDataLength >> 8) & 0xFF;
-      app1Segment[3] = segmentDataLength & 0xFF;
-      app1Segment.set(nsBytes, 4);
-      app1Segment.set(xmpUtf8, 4 + nsBytes.byteLength);
-
-      let insertPos = 2;
-      if (src[2] === 0xFF && src[3] === 0xE0) {
-        const app0Len = (src[4] << 8) | src[5];
-        insertPos = 2 + 2 + app0Len;
-      }
-
-      const out = new Uint8Array(src.byteLength + app1Segment.byteLength);
-      out.set(src.subarray(0, insertPos), 0);
-      out.set(app1Segment, insertPos);
-      out.set(src.subarray(insertPos), insertPos + app1Segment.byteLength);
-      return out.buffer;
-    }
-
-    function verifyJpegXmp(arrayBuffer) {
-      const bytes = new Uint8Array(arrayBuffer);
-      const reportEl = document.getElementById("verifyReportBox");
-      if (bytes.byteLength < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) {
-        reportEl.innerHTML = `<div class="text-rose-400 font-bold">✗ Not a valid JPEG file.</div>`;
-        return;
-      }
-
-      let offset = 2;
-      let foundXmp = false;
-      let extractedTitle = "";
-      let extractedKws = [];
-      let extractedCat = "";
-      let extractedCatId = "";
-
-      while (offset + 4 < bytes.byteLength && bytes[offset] === 0xFF) {
-        const marker = bytes[offset + 1];
-        if (marker === 0xDA || marker === 0xD9) break;
-        const segLen = (bytes[offset + 2] << 8) | bytes[offset + 3];
-        if (marker === 0xE1 && segLen > 32) {
-          const payloadStr = textDecoder.decode(bytes.subarray(offset + 4, offset + 2 + segLen));
-          if (payloadStr.includes("http://ns.adobe.com/xap/1.0/")) {
-            foundXmp = true;
-            const tMatch = payloadStr.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([\s\S]*?)<\/rdf:li>/);
-            if (tMatch) extractedTitle = tMatch[1];
-            const cMatch = payloadStr.match(/<photoshop:Category>([\s\S]*?)<\/photoshop:Category>/);
-            if (cMatch) extractedCat = cMatch[1];
-            const idMatch = payloadStr.match(/ADOBE_STOCK_CATEGORY_ID:(\d+)/);
-            if (idMatch) extractedCatId = idMatch[1];
-            const sMatch = payloadStr.match(/<dc:subject>[\s\S]*?<rdf:Bag>([\s\S]*?)<\/rdf:Bag>/);
-            if (sMatch) {
-              const liMatches = [...sMatch[1].matchAll(/<rdf:li>([\s\S]*?)<\/rdf:li>/g)];
-              extractedKws = liMatches.map(m => m[1]);
-            }
-            break;
-          }
-        }
-        offset += 2 + segLen;
-      }
-
-      const sizeMB = (bytes.byteLength / (1024 * 1024)).toFixed(2);
-      if (foundXmp) {
-        reportEl.innerHTML = `
-          <div class="text-emerald-400 font-bold">✓ VERIFIED 16MP JPEG APP1 (0xFFE1) XMP (${sizeMB} MB)</div>
-          <div>• Embedded Category: <span class="text-emerald-300 font-bold">#${extractedCatId} — ${extractedCat}</span></div>
-          <div>• XMP Title: <span class="text-cyan-300">${extractedTitle}</span></div>
-          <div>• XMP Keywords: <span class="text-amber-300">${extractedKws.length} tags in dc:subject</span></div>
-        `;
-      } else {
-        reportEl.innerHTML = `<div class="text-rose-400 font-bold">✗ No Adobe APP1 XMP segment found in JPEG (${sizeMB} MB).</div>`;
-      }
-    }
-
-    document.getElementById("verifyJpegInput").addEventListener("change", async e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const buf = await file.arrayBuffer();
-      verifyJpegXmp(buf);
-    });
-
-    function applyAntiBandingDither(targetCtx, W, H) {
-      const imgData = targetCtx.getImageData(0, 0, W, H);
-      const data = imgData.data;
-      const len = data.length;
-      let dSeed = 1337;
-      for (let i = 0; i < len; i += 16) {
-        dSeed = (dSeed * 1664525 + 1013904223) | 0;
-        const delta = (dSeed & 1) ? 1 : -1;
-        const r = data[i] + delta;
-        const g = data[i + 1] + delta;
-        const b = data[i + 2] + delta;
-        data[i]     = r < 0 ? 0 : (r > 255 ? 255 : r);
-        data[i + 1] = g < 0 ? 0 : (g > 255 ? 255 : g);
-        data[i + 2] = b < 0 ? 0 : (b > 255 ? 255 : b);
-      }
-      targetCtx.putImageData(imgData, 0, 0);
-    }
-
-    /********************************************************************
-     * 9. BOX 2: 16MP JPEG & METADATA-EMBEDDED SVG EXPORT HANDLERS
-     ********************************************************************/
-    document.getElementById("exportJpegBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("exportJpegBtn");
-      const hud = document.getElementById("exportHud");
-      const statusText = document.getElementById("exportStatusText");
-      const pctText = document.getElementById("exportPctText");
-      const progBar = document.getElementById("exportProgressBar");
-
-      const W = state.exportW;
-      const H = state.exportH;
-      const title = document.getElementById("seoTitleInput").value.trim() || "Commercial Vector Illustration";
-      const keywordsArray = document.getElementById("seoKeywordsInput").value
-        .split(",")
-        .map(k => k.trim())
-        .filter(Boolean);
-      const [categoryId, categoryName] = document.getElementById("categorySelect").value.split("|");
-
-      btn.disabled = true;
-      hud.classList.remove("hidden");
-
-      const setProg = (p, msg) => {
-        pctText.textContent = `${p}%`;
-        progBar.style.width = `${p}%`;
-        statusText.textContent = msg;
-      };
-
-      try {
-        setProg(15, `Allocating ${W}×${H} (16MP) Offscreen Studio Canvas...`);
-        await new Promise(r => setTimeout(r, 30));
-
-        const offCanvas = document.createElement("canvas");
-        offCanvas.width = W;
-        offCanvas.height = H;
-        const offCtx = offCanvas.getContext("2d", { alpha: false });
-
-        setProg(45, `Rasterizing Native Vector Artwork at ${W}×${H}...`);
-        await new Promise(r => setTimeout(r, 30));
-        await renderFullVectorSceneAsync(offCtx, W, H);
-
-        setProg(70, "Applying Anti-Banding Micro-Dither Pass...");
-        await new Promise(r => setTimeout(r, 30));
-        applyAntiBandingDither(offCtx, W, H);
-
-        setProg(85, "Encoding 0.98 Quality JPEG & Splicing APP1 XMP...");
-        const rawBlob = await new Promise((resolve, reject) => {
-          offCanvas.toBlob(b => b ? resolve(b) : reject(new Error("JPEG Blob encoding failed")), "image/jpeg", 0.98);
-        });
-
-        const rawBuf = await rawBlob.arrayBuffer();
-        const enrichedBuf = injectJpegXmpMetadata(rawBuf, title, keywordsArray, categoryName, categoryId);
-
-        verifyJpegXmp(enrichedBuf);
-        const fileName = buildCategoryFileName(categoryName, title, "jpg");
-        setProg(100, `✓ 100% Complete! Downloaded ${fileName}`);
-
-        const finalBlob = new Blob([enrichedBuf], { type: "image/jpeg" });
-        const url = URL.createObjectURL(finalBlob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 15000);
-      } catch (err) {
-        setProg(0, `Export Error: ${err.message}`);
-      } finally {
-        btn.disabled = false;
-        setTimeout(() => hud.classList.add("hidden"), 2200);
-      }
-    });
-
-    document.getElementById("exportSvgBtn").addEventListener("click", () => {
-      const W = state.exportW;
-      const H = state.exportH;
-      const title = document.getElementById("seoTitleInput").value.trim() || "Commercial Vector Illustration";
-      const keywordsArray = document.getElementById("seoKeywordsInput").value
-        .split(",")
-        .map(k => k.trim())
-        .filter(Boolean);
-      const [categoryId, categoryName] = document.getElementById("categorySelect").value.split("|");
-
-      const xmpPacket = buildAdobeXmpPacket(title, keywordsArray, categoryName, categoryId);
-      // 100% TRUE SCALABLE NATIVE VECTOR SVG (ZERO embedded raster PNG!)
-      const svgContent = buildThemedSvgMarkup(W, H, true, true, xmpPacket);
-
-      const svgFileName = buildCategoryFileName(categoryName, title, "svg");
-      const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = svgFileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 15000);
-    });
-
-    // Initialize Studio
-    syncSeoMetadata();
-    refreshPreviewCanvas();
-  </script>
+  <div id="studioToast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- SHARED COMMERCIAL VECTOR ENGINE + IMAGE STUDIO CONTROLLER -->
+  <script src="./motion/characters.js"></script>
+  <script src="./motion/icons.js"></script>
+  <script src="./motion/families.js"></script>
+  <script src="./motion/image-studio.js"></script>
 </body>
 </html>

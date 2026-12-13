@@ -36,666 +36,104 @@
       } catch (_) {}
     })();
   </script>
-  <title>Klorix Stock — Commercial Vector Motion Studio</title>
+  <title>Klorix Stock — Commercial Vector Video Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./motion/studio-theme.css" />
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
-  <style>
-    :root {
-      --bg: #0b0c0f;
-      --panel: #121418;
-      --panel-2: #161920;
-      --well: #090a0d;
-      --border: #22262f;
-      --border-hi: #323846;
-      --text: #e6e9ef;
-      --muted: #8b93a5;
-      --muted-2: #5d6474;
-      --accent: #10b981;
-      --accent-2: #059669;
-      --cyan: #38bdf8;
-      --amber: #f59e0b;
-      --danger: #f43f5e;
-      --indigo: #6366f1;
-    }
-
-    * { box-sizing: border-box; }
-    html, body { height: 100%; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 13px;
-      line-height: 1.45;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .mono {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-variant-numeric: tabular-nums;
-    }
-
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: var(--well); }
-    ::-webkit-scrollbar-thumb { background: #292f3b; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #3b4252; }
-
-    /* Semantic text helpers (used dynamically by studio.js) */
-    .ok { color: #34d399; }
-    .bad { color: #fb7185; }
-    .cy { color: #38bdf8; }
-    .am { color: #fbbf24; }
-    .wht { color: #f8fafc; }
-    .muted-txt { color: var(--muted); }
-    .hidden { display: none !important; }
-
-    /* Top utility bar */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 25;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 16px;
-      background: rgba(11, 12, 15, 0.94);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-    .brand-mark {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      background: linear-gradient(135deg, #10b981, #0ea5e9);
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 12px;
-      color: #061015;
-      flex-shrink: 0;
-    }
-    .brand-title {
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      color: #f3f5f8;
-      white-space: nowrap;
-    }
-    .brand-sub {
-      font-size: 11px;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .top-status {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      font-size: 11.5px;
-    }
-    .stat-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 9px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    /* Main 3-column studio grid */
-    .studio-grid {
-      display: grid;
-      grid-template-columns: 310px minmax(0, 1fr) 330px;
-      gap: 12px;
-      padding: 12px 14px 18px;
-      max-width: 1920px;
-      margin: 0 auto;
-      align-items: start;
-    }
-    @media (max-width: 1280px) {
-      .studio-grid { grid-template-columns: 290px minmax(0, 1fr) 300px; }
-    }
-    @media (max-width: 1040px) {
-      .studio-grid { grid-template-columns: 1fr; }
-    }
-
-    .col {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    /* Cards / Panels */
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-    }
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .card-title {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #c7cedb;
-    }
-    .card-meta {
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    /* Form Controls */
-    label.fld {
-      display: block;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-    .fld-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-    .field { margin-bottom: 9px; }
-    .field:last-child { margin-bottom: 0; }
-
-    input[type="text"],
-    input[type="number"],
-    select,
-    textarea {
-      width: 100%;
-      background: var(--well);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 7px 9px;
-      font-family: inherit;
-      font-size: 12px;
-      outline: none;
-      transition: border-color 0.14s ease;
-    }
-    input[type="text"]:focus,
-    input[type="number"]:focus,
-    select:focus,
-    textarea:focus {
-      border-color: var(--cyan);
-    }
-    textarea { resize: vertical; line-height: 1.45; }
-    select { cursor: pointer; }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 7px 11px;
-      border-radius: 6px;
-      border: 1px solid var(--border-hi);
-      background: var(--panel-2);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
-    }
-    .btn:hover:not(:disabled) {
-      background: #1e232e;
-      border-color: #464f63;
-    }
-    .btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    .btn.sm { padding: 5px 8px; font-size: 11px; }
-    .btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #05140e;
-      font-weight: 700;
-    }
-    .btn.primary:hover:not(:disabled) {
-      background: #34d399;
-      border-color: #34d399;
-    }
-    .btn.indigo {
-      background: #4f46e5;
-      border-color: #6366f1;
-      color: #f8fafc;
-    }
-    .btn.indigo:hover:not(:disabled) {
-      background: #6366f1;
-    }
-    .btn.ghost {
-      background: transparent;
-      border-color: var(--border);
-      color: var(--muted);
-    }
-    .btn.ghost:hover:not(:disabled) {
-      color: var(--text);
-      background: var(--panel-2);
-    }
-    .btn.full { width: 100%; }
-
-    .row { display: flex; gap: 7px; align-items: center; }
-    .row > * { min-width: 0; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-
-    /* Segmented Tabs (Source Mode & Background Selector) */
-    .seg {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
-      background: var(--well);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 3px;
-      margin-bottom: 10px;
-    }
-    .seg button {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 5px 6px;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: background 0.14s ease, color 0.14s ease;
-    }
-    .seg button:hover:not(:disabled) { color: var(--text); }
-    .seg button.on {
-      background: #232836;
-      color: #f8fafc;
-    }
-
-    .bg-seg {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 4px;
-      background: var(--well);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 3px;
-    }
-    .bg-seg button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 5px 4px;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .bg-seg button:hover:not(:disabled) { color: var(--text); background: #161a22; }
-    .bg-seg button.on {
-      background: #232836;
-      border-color: #3f485d;
-      color: #f8fafc;
-    }
-    .bg-seg button:disabled { opacity: 0.32; cursor: not-allowed; }
-    .sw {
-      width: 9px;
-      height: 9px;
-      border-radius: 2px;
-      display: inline-block;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      flex-shrink: 0;
-    }
-
-    /* Reference Dropzone */
-    .dropzone {
-      border: 1px dashed var(--border-hi);
-      background: var(--well);
-      border-radius: 6px;
-      padding: 12px 10px;
-      text-align: center;
-      color: var(--muted);
-      cursor: pointer;
-      transition: border-color 0.14s ease, background 0.14s ease;
-    }
-    .dropzone:hover, .dropzone.drag {
-      border-color: var(--cyan);
-      background: #0d131d;
-      color: var(--text);
-    }
-    .ref-thumbs {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px;
-      margin-top: 7px;
-    }
-    .ref-thumbs img {
-      width: 44px;
-      height: 28px;
-      object-fit: cover;
-      border-radius: 4px;
-      border: 1px solid var(--border-hi);
-    }
-
-    /* Progress Bar */
-    .prog-box {
-      margin-top: 8px;
-      padding: 8px 9px;
-      background: var(--well);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-    }
-    .prog-track {
-      height: 5px;
-      background: #1d212b;
-      border-radius: 3px;
-      overflow: hidden;
-      margin-top: 5px;
-    }
-    .prog-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #10b981, #38bdf8);
-      transition: width 0.2s ease;
-    }
-
-    /* Key test output & history list */
-    .log-box {
-      margin-top: 8px;
-      padding: 8px 9px;
-      background: var(--well);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      line-height: 1.5;
-      max-height: 110px;
-      overflow-y: auto;
-    }
-    .used-list {
-      max-height: 148px;
-      overflow-y: auto;
-      background: var(--well);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 11px;
-    }
-    .used-row {
-      padding: 3px 0;
-      border-bottom: 1px solid rgba(34, 38, 47, 0.55);
-      color: #cbd3e1;
-      display: flex;
-      gap: 6px;
-    }
-    .used-row:last-child { border-bottom: 0; }
-
-    /* Center Stage */
-    .stage-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-    .concept-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #f8fafc;
-      letter-spacing: -0.01em;
-      margin: 2px 0;
-    }
-    .spec-line {
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-    .clash-banner {
-      padding: 5px 9px;
-      background: rgba(244, 63, 94, 0.14);
-      border: 1px solid rgba(244, 63, 94, 0.4);
-      border-radius: 6px;
-      color: #fda4af;
-      font-size: 11px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .canvas-shell {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #050608;
-      border: 1px solid var(--border-hi);
-      border-radius: 7px;
-      overflow: hidden;
-    }
-    #stage {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    /* Transport Bar */
-    .transport {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      margin-top: 10px;
-      padding: 7px 9px;
-      background: var(--well);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-    }
-    .transport input[type="range"] {
-      flex: 1;
-      min-width: 90px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-    .time-lbl {
-      font-size: 11px;
-      color: #cbd5e1;
-      min-width: 92px;
-      text-align: right;
-    }
-
-    /* Color swatches & Transform sliders */
-    .palette-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .color-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      background: var(--well);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 3px 6px 3px 4px;
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .color-chip input[type="color"] {
-      width: 24px;
-      height: 22px;
-      border: 0;
-      background: transparent;
-      padding: 0;
-      cursor: pointer;
-    }
-
-    .sliders-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-    @media (max-width: 680px) {
-      .sliders-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    .slider-item input[type="range"] {
-      width: 100%;
-      accent-color: var(--cyan);
-      cursor: pointer;
-      margin-top: 2px;
-    }
-
-    /* Verifier box */
-    .verify-box {
-      margin-top: 8px;
-      padding: 8px 9px;
-      background: var(--well);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      line-height: 1.55;
-      color: var(--muted);
-      word-break: break-word;
-    }
-
-    /* Batch row */
-    .batch-box {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-    .batch-box input[type="number"] {
-      width: 64px;
-      text-align: center;
-      flex-shrink: 0;
-    }
-
-    /* Non-blocking Toast */
-    .toast {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      z-index: 60;
-      max-width: 380px;
-      padding: 10px 14px;
-      border-radius: 7px;
-      background: #171b24;
-      border: 1px solid var(--border-hi);
-      color: #f8fafc;
-      font-size: 12px;
-      font-weight: 500;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
-      transition: opacity 0.18s ease, transform 0.18s ease;
-    }
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
-      pointer-events: auto;
-    }
-    .toast.ok { border-color: rgba(16, 185, 129, 0.55); background: #0d1f1a; color: #a7f3d0; }
-    .toast.bad { border-color: rgba(244, 63, 94, 0.55); background: #231017; color: #fecdd3; }
-    .toast.info { border-color: rgba(56, 189, 248, 0.5); background: #0f1b26; color: #bae6fd; }
-  </style>
 </head>
 <body>
 
-  <!-- TOP UTILITY BAR -->
+  <!-- SLIM TOP STATUS BAR -->
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark">VM</div>
-      <div>
-        <div class="brand-title">Commercial Vector Motion Studio</div>
-        <div class="brand-sub">8 Vector Families · 49+ Icons · Rigged Characters · 4K 60Mbps H.264 &amp; XMP</div>
+      <div style="min-width:0;">
+        <div class="brand-title">Commercial Vector Video Studio</div>
+        <div class="brand-sub">8 Vector Families · 67+ Icons · Rigged Characters · 4K 60Mbps H.264 &amp; XMP</div>
       </div>
     </div>
     <div class="top-status">
-      <div class="stat-item">Encoder: <span id="encChip" class="mono cy">Checking…</span></div>
-      <div class="stat-item">Active Key: <span id="activeKeyBadge" class="mono am">None</span></div>
+      <div class="stat-chip">Encoder: <span id="encChip" class="mono cy">Checking…</span></div>
+      <div class="stat-chip">Active Key: <span id="activeKeyBadge" class="mono am">None</span></div>
     </div>
   </header>
 
-  <!-- 3-COLUMN STUDIO WORKSPACE -->
+  <!-- UNIFIED 3-COLUMN STUDIO WORKSPACE (MATCHES IMAGE STUDIO EXACTLY) -->
   <main class="studio-grid">
 
-    <!-- LEFT COLUMN: GENERATOR & KEYS -->
-    <section class="col">
+    <!-- LEFT COLUMN: 1. API KEYS (ON TOP!) + 2. COMMERCIAL VIDEO GENERATOR + HISTORY -->
+    <aside class="col">
 
-      <!-- GENERATOR CARD -->
+      <!-- 1. AI STUDIO API KEYS (TOP POSITION) -->
       <div class="card">
         <div class="card-head">
-          <span class="card-title">1. Concept &amp; Motion Generator</span>
-          <span id="genStatus" class="card-meta mono ok">Ready</span>
+          <span class="card-title">1. AI Studio API Keys</span>
+          <span id="keyCountBadge" class="badge-sm mono">0 keys</span>
         </div>
 
-        <!-- Source Mode Tabs -->
+        <div class="field">
+          <textarea id="apiKeysInput" rows="2" class="mono ok" placeholder="Paste Gemini API keys (one per line) — shared across all Klorix tools"></textarea>
+        </div>
+
+        <div class="field">
+          <label class="fld" for="modelSelect">Preferred AI Model</label>
+          <select id="modelSelect" class="mono ok">
+            <option value="AUTO">Auto (try available Flash models)</option>
+            <option value="CUSTOM">Custom model name...</option>
+          </select>
+          <input id="customModelInput" type="text" class="hidden mono" style="margin-top:5px;" placeholder="e.g. gemini-2.5-flash" />
+        </div>
+
+        <div class="grid-2">
+          <button id="saveKeysBtn" type="button" class="btn emerald">Save Keys</button>
+          <button id="testKeysBtn" type="button" class="btn cyan-outline">Instant Ping Test</button>
+        </div>
+
+        <div id="keyTestBox" class="log-box hidden"></div>
+      </div>
+
+      <!-- 2. COMMERCIAL VECTOR VIDEO GENERATOR -->
+      <div class="card border-cyan">
+        <div class="card-head">
+          <span class="card-title cyan">2. Commercial Video Generator</span>
+          <span id="genStatus" class="badge-sm emerald mono">Ready</span>
+        </div>
+
+        <!-- Source Mode Tabs: Auto Rotate | Topic | Reference -->
         <div id="srcTabs" class="seg" role="tablist">
           <button type="button" class="on" data-src="auto">Auto Rotate</button>
-          <button type="button" data-src="topic">Topic</button>
+          <button type="button" data-src="topic">Manual Topic</button>
           <button type="button" data-src="ref">Reference</button>
         </div>
 
         <!-- Manual Topic Input -->
         <div id="topicBox" class="field hidden">
-          <label class="fld" for="manualTopic">Custom Concept / Topic</label>
-          <input id="manualTopic" type="text" placeholder="e.g. contactless payment, remote team call, delivery truck" />
+          <label class="fld" for="manualTopic">Custom Topic (ইচ্ছেমতো টপিক লিখুন)</label>
+          <input id="manualTopic" type="text" placeholder="e.g. contactless payment, delivery truck, yoga..." />
         </div>
 
         <!-- Reference Image/Video Dropzone -->
         <div id="refBox" class="field hidden">
-          <label class="fld">Reference Image or Video (extracts up to 6 frames)</label>
+          <label class="fld">Upload Reference Image or Video (রেফারেন্স দেখে নতুন ডিজাইন বানাবে)</label>
           <div id="refDrop" class="dropzone">
-            <div>Drop PNG/JPG/MP4 here or click to browse</div>
-            <div style="font-size:10.5px; color:var(--muted-2); margin-top:2px;">AI creates an original commercial asset for the same buyer need</div>
+            <div>Drop PNG/JPG/MP4 here or click to upload</div>
           </div>
           <input id="refFile" type="file" accept="image/*,video/*" multiple class="hidden" />
           <div id="refThumbs" class="ref-thumbs"></div>
         </div>
 
-        <!-- Adobe Stock Category -->
+        <!-- Target Adobe Stock Category -->
         <div class="field">
           <div class="fld-row">
-            <label class="fld" for="catMode" style="margin:0;">Adobe Stock Category</label>
-            <span id="nextCat" class="mono" style="font-size:10.5px; color:var(--cyan);">Next: #1</span>
+            <label class="fld" for="catMode" style="margin:0;">Target Adobe Stock Category</label>
+            <span id="nextCat" class="mono ok" style="font-size:10px;">Next: #1</span>
           </div>
-          <select id="catMode"></select>
+          <select id="catMode" class="select-emerald"></select>
         </div>
 
-        <!-- Vector Family Selector -->
+        <!-- Commercial Asset Family + Engine (Compact 2-Row) -->
         <div class="field">
           <label class="fld" for="famMode">Commercial Asset Family</label>
           <select id="famMode">
@@ -712,7 +150,6 @@
           </select>
         </div>
 
-        <!-- Engine Selector -->
         <div class="field">
           <label class="fld" for="engineMode">Planner Engine</label>
           <select id="engineMode">
@@ -721,186 +158,144 @@
           </select>
         </div>
 
-        <!-- Generate CTA -->
-        <button id="genBtn" type="button" class="btn primary full" style="padding:9px 12px;">
+        <!-- Main Generate CTA -->
+        <button id="genBtn" type="button" class="btn gen-cta full">
           Generate Commercial Video
         </button>
 
         <!-- AI Planning Progress -->
         <div id="aiBox" class="prog-box hidden">
-          <div id="aiStep" class="mono" style="font-size:11px; color:var(--cyan);">Planning…</div>
+          <div id="aiStep" class="mono cy" style="font-size:10.5px;">Planning…</div>
           <div class="prog-track">
             <div id="aiBar" class="prog-fill"></div>
           </div>
         </div>
 
-        <!-- Batch Generate & Render -->
+        <!-- Clear Auto-Batch Section -->
         <div class="batch-box">
-          <label class="fld">Batch Auto-Generate &amp; 4K Render</label>
           <div class="row">
-            <input id="batchN" type="number" min="1" max="50" value="5" class="mono" title="Number of videos to batch generate and render" />
-            <button id="batchBtn" type="button" class="btn indigo" style="flex:1;">Batch Generate + Render</button>
+            <div class="qty-wrap" title="কতগুলো ইউনিক ভিডিও একসাথে অটোমেটিক তৈরি ও ডাউনলোড করবেন">
+              <span>Qty:</span>
+              <input id="batchN" type="number" min="1" max="50" value="3" class="mono" />
+            </div>
+            <button id="batchBtn" type="button" class="btn purple" style="flex:1;">Batch Generate + Render</button>
           </div>
+          <div class="batch-hint">Qty-তে সংখ্যা (যেমন 3 বা 5) দিলে একের পর এক ততগুলো ইউনিক ভিডিও অটো জেনারেট ও ডাউনলোড হবে।</div>
         </div>
       </div>
 
-      <!-- GEMINI API KEYS CARD -->
+      <!-- USED TOPICS HISTORY -->
       <div class="card">
-        <div class="card-head">
-          <span class="card-title">2. Gemini API Keys</span>
-          <span id="keyCountBadge" class="card-meta mono">0 keys</span>
-        </div>
-
-        <div class="field">
-          <textarea id="apiKeysInput" rows="2" class="mono" placeholder="Paste Gemini API keys (one per line or comma-separated) — shared across all Klorix tools"></textarea>
-        </div>
-
-        <div class="field">
-          <label class="fld" for="modelSelect">Gemini Model</label>
-          <select id="modelSelect">
-            <option value="AUTO">Auto (try available Flash models)</option>
-            <option value="CUSTOM">Custom model name...</option>
-          </select>
-          <input id="customModelInput" type="text" class="hidden mono" style="margin-top:6px;" placeholder="e.g. gemini-2.5-flash" />
-        </div>
-
-        <div class="grid-2">
-          <button id="saveKeysBtn" type="button" class="btn">Save Keys</button>
-          <button id="testKeysBtn" type="button" class="btn ghost">Test Keys</button>
-        </div>
-
-        <div id="keyTestBox" class="log-box hidden"></div>
-      </div>
-
-      <!-- GENERATED HISTORY -->
-      <div class="card">
-        <div class="card-head">
-          <span class="card-title">Used Concepts (<span id="usedCount" class="mono">0</span>)</span>
-          <button id="clearHist" type="button" class="btn sm ghost">Clear</button>
+        <div class="card-head" style="margin-bottom:5px;">
+          <span class="card-title slate">Used Video Topics (<span id="usedCount" class="mono">0</span>)</span>
+          <button id="clearHist" type="button" class="btn sm ghost" style="padding:2px 7px; font-size:10px; color:#fb7185;">Reset</button>
         </div>
         <div id="usedList" class="used-list"></div>
       </div>
 
-    </section>
+    </aside>
 
-    <!-- CENTER COLUMN: LIVE STAGE & STUDIO CONTROLS -->
+    <!-- CENTER COLUMN: LIVE STAGE + TRANSPORT + COMPACT POSITION/BG/PALETTE (NO SCROLL!) -->
     <section class="col">
 
-      <!-- STAGE PANEL -->
       <div class="card">
+        <!-- Stage Top Header -->
         <div class="stage-head">
-          <div style="min-width:0;">
-            <div id="catLabel" class="mono" style="font-size:11px; color:var(--accent);">Category #19 · Technology</div>
-            <div id="conceptName" class="concept-title">Loading studio…</div>
-            <div id="specLine" class="spec-line mono">icon · single</div>
+          <div style="min-width:0; flex:1;">
+            <div class="stage-pills">
+              <span class="card-title" style="font-size:10px;">Active Video:</span>
+              <span id="catLabel" class="badge-sm cyan mono">Category #19 · Technology</span>
+              <span id="specLine" class="badge-sm mono">icon · single</span>
+              <span id="clashWarn" class="clash-banner hidden">Chroma Clash — Click Safe Palette</span>
+            </div>
+            <h2 id="conceptName" class="concept-title">Loading commercial studio…</h2>
           </div>
-          <div id="clashWarn" class="clash-banner hidden">
-            Chroma Clash — Click Safe Palette
-          </div>
+          <button id="remixBtn" type="button" class="btn sm purple" title="Remix colors, motion and layout">
+            Remix Style &amp; Colors
+          </button>
         </div>
 
+        <!-- Preview Canvas (Max-height constrained so controls stay above fold) -->
         <div class="canvas-shell">
           <canvas id="stage" width="1920" height="1080"></canvas>
         </div>
 
-        <!-- Transport Bar -->
+        <!-- Playback Transport -->
         <div class="transport">
-          <button id="playBtn" type="button" class="btn sm" style="min-width:58px;">Pause</button>
+          <button id="playBtn" type="button" class="btn sm" style="min-width:54px;">Pause</button>
           <button id="stepBackBtn" type="button" class="btn sm ghost mono" title="Previous frame">-1f</button>
           <button id="stepFwdBtn" type="button" class="btn sm ghost mono" title="Next frame">+1f</button>
           <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline scrubber" />
           <span id="timeLbl" class="time-lbl mono">0.00s / 8.00s</span>
-          <button id="remixBtn" type="button" class="btn sm indigo" title="Remix colors, motion and layout">Remix</button>
-        </div>
-      </div>
-
-      <!-- STAGE CUSTOMIZATION PANEL -->
-      <div class="card">
-        <div class="card-head">
-          <span class="card-title">Stage Background, Palette &amp; Framing</span>
-          <button id="resetPosBtn" type="button" class="btn sm ghost">Reset Framing</button>
         </div>
 
-        <!-- Background Selector -->
-        <div class="field">
-          <label class="fld">Background / Compositing Mode</label>
-          <div id="bgBtns" class="bg-seg">
-            <button type="button" data-bg="green"><span class="sw" style="background:#00ff00;"></span>Green</button>
-            <button type="button" data-bg="blue"><span class="sw" style="background:#0047ff;"></span>Blue</button>
-            <button type="button" data-bg="black"><span class="sw" style="background:#000000;"></span>Black</button>
-            <button type="button" data-bg="white"><span class="sw" style="background:#ffffff;"></span>White</button>
-            <button type="button" data-bg="scene"><span class="sw" style="background:linear-gradient(135deg,#38bdf8,#f59e0b);"></span>Scene</button>
+        <!-- Compact Object Position, Scale & Rotate Editor -->
+        <div class="subpanel">
+          <div class="subpanel-head">
+            <span class="subpanel-title">Position, Scale &amp; Rotation (ডানে-বামে ও ঘোরানোর কন্ট্রোল)</span>
+            <button id="resetPosBtn" type="button" class="btn sm ghost" style="padding:2px 8px; font-size:10px;">Reset Position</button>
+          </div>
+          <div class="sliders-grid">
+            <div class="slider-card">
+              <div class="fld-row"><span>Pos X</span><span id="xVal" class="mono cy">0</span></div>
+              <input id="xR" type="range" min="-40" max="40" value="0" />
+            </div>
+            <div class="slider-card">
+              <div class="fld-row"><span>Pos Y</span><span id="yVal" class="mono cy">0</span></div>
+              <input id="yR" type="range" min="-40" max="40" value="0" />
+            </div>
+            <div class="slider-card">
+              <div class="fld-row"><span>Scale</span><span id="scaleVal" class="mono ok">100%</span></div>
+              <input id="scaleR" type="range" min="40" max="180" value="100" />
+            </div>
+            <div class="slider-card">
+              <div class="fld-row"><span>Rotate</span><span id="rotVal" class="mono am">0°</span></div>
+              <input id="rotR" type="range" min="-180" max="180" value="0" />
+            </div>
           </div>
         </div>
 
-        <!-- Palette + Style + Animation -->
-        <div class="grid-2" style="margin-top:10px; align-items:end;">
-          <div>
-            <label class="fld">4-Color Vector Palette</label>
-            <div class="palette-row">
+        <!-- Background Mode + Palette & Style (Side-by-side compact) -->
+        <div class="bg-pal-grid">
+          <div class="mini-box">
+            <label class="fld">Background / Chroma Key Mode</label>
+            <div id="bgBtns" class="bg-seg">
+              <button type="button" data-bg="green"><span class="sw" style="background:#00ff00;"></span>Green</button>
+              <button type="button" data-bg="blue"><span class="sw" style="background:#0047ff;"></span>Blue</button>
+              <button type="button" data-bg="black"><span class="sw" style="background:#000000;"></span>Black</button>
+              <button type="button" data-bg="white"><span class="sw" style="background:#ffffff;"></span>White</button>
+              <button type="button" data-bg="scene"><span class="sw" style="background:linear-gradient(135deg,#38bdf8,#f59e0b);"></span>Scene</button>
+            </div>
+            <div class="grid-2" style="margin-top:6px;">
+              <select id="styleSel" aria-label="Icon style"></select>
+              <select id="animSel" aria-label="Motion preset"></select>
+            </div>
+          </div>
+
+          <div class="mini-box">
+            <div class="fld-row">
+              <label class="fld" style="margin:0;">4-Color Vector Palette</label>
+              <button id="palBtn" type="button" class="btn sm cyan-outline" style="padding:2px 7px; font-size:10px;">Safe Palette</button>
+            </div>
+            <div class="palette-row" style="margin-top:6px;">
               <label class="color-chip"><input id="c0" type="color" value="#1e293b" /><span>1</span></label>
               <label class="color-chip"><input id="c1" type="color" value="#f59e0b" /><span>2</span></label>
               <label class="color-chip"><input id="c2" type="color" value="#ec4899" /><span>3</span></label>
               <label class="color-chip"><input id="c3" type="color" value="#38bdf8" /><span>4</span></label>
-              <button id="palBtn" type="button" class="btn sm">Safe Palette</button>
             </div>
-          </div>
-
-          <div class="grid-2">
-            <div>
-              <label class="fld" for="styleSel">Icon Style</label>
-              <select id="styleSel"></select>
-            </div>
-            <div>
-              <label class="fld" for="animSel">Motion</label>
-              <select id="animSel"></select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Framing Sliders -->
-        <div class="sliders-grid">
-          <div class="slider-item">
-            <div class="fld-row">
-              <label class="fld" for="scaleR" style="margin:0;">Scale</label>
-              <span id="scaleVal" class="mono" style="font-size:11px;">100%</span>
-            </div>
-            <input id="scaleR" type="range" min="40" max="180" value="100" />
-          </div>
-          <div class="slider-item">
-            <div class="fld-row">
-              <label class="fld" for="xR" style="margin:0;">Offset X</label>
-              <span id="xVal" class="mono" style="font-size:11px;">0</span>
-            </div>
-            <input id="xR" type="range" min="-40" max="40" value="0" />
-          </div>
-          <div class="slider-item">
-            <div class="fld-row">
-              <label class="fld" for="yR" style="margin:0;">Offset Y</label>
-              <span id="yVal" class="mono" style="font-size:11px;">0</span>
-            </div>
-            <input id="yR" type="range" min="-40" max="40" value="0" />
-          </div>
-          <div class="slider-item">
-            <div class="fld-row">
-              <label class="fld" for="rotR" style="margin:0;">Rotate</label>
-              <span id="rotVal" class="mono" style="font-size:11px;">0°</span>
-            </div>
-            <input id="rotR" type="range" min="-180" max="180" value="0" />
           </div>
         </div>
       </div>
 
     </section>
 
-    <!-- RIGHT COLUMN: EXPORT, SEO & MP4 VERIFIER -->
-    <section class="col">
+    <!-- RIGHT COLUMN: 3. 4K H.264 EXPORTER, SEO METADATA & XMP VERIFIER -->
+    <aside class="col">
 
-      <!-- RENDER SETTINGS & EXPORT -->
-      <div class="card">
+      <div class="card border-amber">
         <div class="card-head">
-          <span class="card-title">3. 4K H.264 Export</span>
-          <span class="card-meta mono">Muted · XMP Embedded</span>
+          <span class="card-title amber">3. 4K MP4 &amp; Binary XMP Exporter</span>
+          <span class="badge-sm emerald">Muted · XMP ✓</span>
         </div>
 
         <div class="grid-3 field">
@@ -929,73 +324,68 @@
           </div>
         </div>
 
-        <button id="renderBtn" type="button" class="btn primary full" style="padding:10px 12px;">
-          Render &amp; Download MP4 (XMP + Category)
-        </button>
-
-        <!-- Render Progress HUD -->
-        <div id="hud" class="prog-box hidden">
-          <div class="fld-row" style="margin-bottom:3px;">
-            <span id="rStatus" class="mono cy" style="font-size:11px;">Encoding…</span>
-            <span id="rPct" class="mono ok" style="font-size:11px; font-weight:700;">0%</span>
-          </div>
-          <div class="prog-track">
-            <div id="rBar" class="prog-fill"></div>
-          </div>
-          <div class="fld-row" style="margin-top:6px; margin-bottom:0; font-size:10.5px; color:var(--muted);">
-            <span id="rFrame" class="mono">Frame 0 / 240</span>
-            <span id="rEta" class="mono">0 fps</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- ADOBE STOCK SEO METADATA -->
-      <div class="card">
-        <div class="card-head">
-          <span class="card-title">4. Adobe Stock Metadata</span>
-          <button id="copyMeta" type="button" class="btn sm ghost">Copy SEO</button>
-        </div>
-
         <div class="field">
-          <label class="fld" for="catSel">Embedded Category Tag</label>
-          <select id="catSel"></select>
+          <div class="fld-row">
+            <label class="fld" for="catSel" style="margin:0;">Embedded Official Category (1–21)</label>
+            <span class="mono am" style="font-size:10px;">XMP UUID Synced</span>
+          </div>
+          <select id="catSel" class="select-emerald"></select>
         </div>
 
         <div class="field">
           <div class="fld-row">
-            <label class="fld" for="seoTitle" style="margin:0;">Title (Max 70 chars)</label>
-            <span id="titleCount" class="mono ok" style="font-size:11px;">0/70</span>
+            <label class="fld" for="seoTitle" style="margin:0;">Adobe Stock Commercial Title</label>
+            <span id="titleCount" class="mono ok" style="font-size:10.5px;">0/70</span>
           </div>
           <input id="seoTitle" type="text" />
         </div>
 
         <div class="field">
           <div class="fld-row">
-            <label class="fld" for="seoKw" style="margin:0;">Keywords (Max 49 tags)</label>
-            <span id="kwCount" class="mono ok" style="font-size:11px;">0/49</span>
+            <label class="fld" for="seoKw" style="margin:0;">Embedded Keywords (45–49 tags)</label>
+            <div class="row" style="gap:6px;">
+              <span id="kwCount" class="mono ok" style="font-size:10.5px;">0/49</span>
+              <button id="copyMeta" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:10px;">Copy</button>
+            </div>
           </div>
-          <textarea id="seoKw" rows="6"></textarea>
+          <textarea id="seoKw" rows="5"></textarea>
+        </div>
+
+        <button id="renderBtn" type="button" class="btn export-cta full">
+          Render 4K MP4 (Direct XMP Injected)
+        </button>
+
+        <!-- Render Progress HUD -->
+        <div id="hud" class="prog-box hidden">
+          <div class="fld-row" style="margin-bottom:2px;">
+            <span id="rStatus" class="mono am" style="font-size:10.5px;">Encoding H.264…</span>
+            <span id="rPct" class="mono ok" style="font-size:11px; font-weight:800;">0%</span>
+          </div>
+          <div class="prog-track">
+            <div id="rBar" class="prog-fill"></div>
+          </div>
+          <div class="fld-row" style="margin-top:4px; margin-bottom:0; font-size:10px; color:var(--muted);">
+            <span id="rFrame" class="mono">Frame 0 / 240</span>
+            <span id="rEta" class="mono">0 fps</span>
+          </div>
+        </div>
+
+        <!-- Binary MP4 XMP Verifier -->
+        <div style="margin-top:9px; padding-top:8px; border-top:1px solid rgba(51,65,85,0.65);">
+          <div class="fld-row" style="margin-bottom:4px;">
+            <span class="card-title slate" style="font-size:10px;">Binary MP4 XMP Verifier</span>
+            <label class="cy" style="font-size:10.5px; cursor:pointer; font-weight:600;">
+              Verify Any .MP4 File
+              <input id="verifyFileInput" type="file" accept="video/mp4,.mp4" class="hidden" />
+            </label>
+          </div>
+          <div id="verifyReportBox" class="verify-box">
+            Exports automatically verify embedded Adobe XMP UUID &amp; UDTA metadata here.
+          </div>
         </div>
       </div>
 
-      <!-- MP4 XMP METADATA VERIFIER -->
-      <div class="card">
-        <div class="card-head">
-          <span class="card-title">5. MP4 XMP Inspector</span>
-          <span class="card-meta mono">Binary UUID Check</span>
-        </div>
-
-        <label class="btn sm ghost full" style="cursor:pointer;">
-          Inspect Any Downloaded MP4
-          <input id="verifyFileInput" type="file" accept="video/mp4,.mp4" class="hidden" />
-        </label>
-
-        <div id="verifyReportBox" class="verify-box">
-          Exports automatically verify embedded Adobe XMP UUID &amp; UDTA atoms here.
-        </div>
-      </div>
-
-    </section>
+    </aside>
 
   </main>
 
