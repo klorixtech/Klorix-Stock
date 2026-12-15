@@ -69,6 +69,23 @@ function iconMotion(an, base, off) {
 }
 
 function iconBack(an, base, off) {
+  if (an === 'still') {
+    if (PAL.bg === 'white') {
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      ctx.beginPath();
+      ctx.arc(0, -10 * base, 330 * base, 0, TAU);
+      ctx.fillStyle = PAL.c || PAL.a;
+      ctx.fill();
+      ctx.globalAlpha = 0.11;
+      ctx.beginPath();
+      ctx.ellipse(0, 295 * base, 235 * base, 28 * base, 0, 0, TAU);
+      ctx.fillStyle = PAL.d;
+      ctx.fill();
+      ctx.restore();
+    }
+    return;
+  }
   if (an === 'pulse') {
     for (let k = 0; k < 3; k++) {
       const q = fr(0.5, k / 3 + off);

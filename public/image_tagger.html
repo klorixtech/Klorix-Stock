@@ -316,6 +316,18 @@
           </div>
         </div>
 
+        <!-- Stock Acceptance Polish & Auto CSV Toggles -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5 text-[11px] text-zinc-300">
+          <label class="flex items-center gap-2 rounded-md bg-[#090a0d] border border-[#22262f] px-3 py-2 cursor-pointer select-none">
+            <input id="stockPolishToggle" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5" />
+            <span><strong class="text-zinc-100">Auto Stock Polish</strong> · Crisp upscale &amp; clean sRGB</span>
+          </label>
+          <label class="flex items-center gap-2 rounded-md bg-[#090a0d] border border-[#22262f] px-3 py-2 cursor-pointer select-none">
+            <input id="autoCsvBatchToggle" type="checkbox" checked class="accent-blue-500 w-3.5 h-3.5" />
+            <span><strong class="text-zinc-100">Auto Adobe Stock CSV</strong> · Auto-fill Category on batch</span>
+          </label>
+        </div>
+
         <!-- Primary Action Buttons -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
           <button id="rescanCurrentBtn" type="button" disabled
@@ -668,12 +680,11 @@
     function getModelCandidateList() {
       const selected = document.getElementById("geminiModelSelect").value;
       const defaults = [
-        "gemini-3.6-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-flash-latest",
-        "gemini-flash-lite-latest",
         "gemini-2.5-flash",
-        "gemini-2.5-flash-lite"
+        "gemini-flash-lite-latest",
+        "gemini-2.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-flash-latest"
       ];
       if (selected === "AUTO_36_35") return defaults;
       if (selected === "CUSTOM") {
@@ -829,7 +840,7 @@
       return out.slice(0, 49);
     }
 
-    function buildCategoryFileName(categoryName, title, ext = "jpg") {
+    function buildCategoryFileName(categoryName, title, ext = "jpg", categoryId = "") {
       const safeCat = (categoryName || "Graphic Resources")
         .replace(/[<>:"/\\|?*]+/g, "")
         .replace(/\s+/g, " ")
@@ -838,10 +849,12 @@
         .replace(/[<>:"/\\|?*]+/g, "")
         .replace(/\s+/g, " ")
         .trim();
-      const shortTitle = rawTitle.length > 52
-        ? rawTitle.slice(0, 52).replace(/\s+\S*$/, "").trim()
+      const shortTitle = rawTitle.length > 48
+        ? rawTitle.slice(0, 48).replace(/\s+\S*$/, "").trim()
         : rawTitle;
-      return shortTitle ? `${safeCat} - ${shortTitle}.${ext}` : `${safeCat}.${ext}`;
+      const cleanId = String(categoryId || "").replace(/[^0-9]/g, "");
+      const catPrefix = cleanId ? `Cat${cleanId} - ${safeCat}` : safeCat;
+      return shortTitle ? `${catPrefix} - ${shortTitle}.${ext}` : `${catPrefix}.${ext}`;
     }
 
     function computeTargetExportSize(origW, origH, mode) {
@@ -1521,11 +1534,57 @@ ${bagItems}
     /********************************************************************
      * 8. RENDER & EXPORT PIPELINE (HIGH-QUALITY JPEG + METADATA)
      ********************************************************************/
+    function applyStockImagePolish(ctx, w, h, wasUpscaled) {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+
+      if (wasUpscaled) {
+        const src = new Uint8ClampedArray(data);
+        const amount = 0.28;
+        const threshold = 5;
+        const rowStride = w * 4;
+        for (let y = 1; y < h - 1; y++) {
+          const rowOff = y * rowStride;
+          for (let x = 1; x < w - 1; x++) {
+            const idx = rowOff + x * 4;
+            for (let c = 0; c < 3; c++) {
+              const center = src[idx + c];
+              const blur = (
+                src[idx - rowStride + c] +
+                src[idx + rowStride + c] +
+                src[idx - 4 + c] +
+                src[idx + 4 + c]
+              ) * 0.25;
+              const diff = center - blur;
+              if (Math.abs(diff) > threshold) {
+                const v = center + diff * amount;
+                data[idx + c] = v < 0 ? 0 : (v > 255 ? 255 : v);
+              }
+            }
+          }
+        }
+      }
+
+      // Subtle deterministic micro-dither to prevent gradient banding on Adobe Stock QA
+      let seed = 1337;
+      for (let i = 0; i < data.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) | 0;
+        const d = ((seed >>> 24) & 1) ? 1 : -1;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (r > 3 && r < 252) data[i] = r + d;
+        if (g > 3 && g < 252) data[i + 1] = g + d;
+        if (b > 3 && b < 252) data[i + 2] = b + d;
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
     async function exportSingleItem(item, onProgress) {
       const scaleMode = document.getElementById("exportScaleMode").value;
       const target = computeTargetExportSize(item.width, item.height, scaleMode);
+      const usePolish = document.getElementById("stockPolishToggle")?.checked !== false;
 
-      if (onProgress) onProgress(20, `Preparing ${target.w}×${target.h} canvas...`);
+      if (onProgress) onProgress(18, `Preparing ${target.w}×${target.h} clean sRGB canvas...`);
       await new Promise(r => setTimeout(r, 15));
 
       const canvas = document.createElement("canvas");
@@ -1538,10 +1597,19 @@ ${bagItems}
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(item.imgEl, 0, 0, target.w, target.h);
 
-      if (onProgress) onProgress(60, "Encoding 98% commercial JPEG...");
-      const rawBlob = await new Promise((resolve, reject) => {
-        canvas.toBlob(b => (b ? resolve(b) : reject(new Error("JPEG encoding failed"))), "image/jpeg", 0.98);
+      if (usePolish) {
+        if (onProgress) onProgress(42, target.upscaled ? "Applying crisp upscale & anti-banding polish..." : "Applying anti-banding & sRGB polish...");
+        await new Promise(r => setTimeout(r, 10));
+        applyStockImagePolish(ctx, target.w, target.h, target.upscaled);
+      }
+
+      if (onProgress) onProgress(64, "Encoding commercial JPEG (≤45MB Adobe Stock spec)...");
+      const encodeJpeg = q => new Promise((resolve, reject) => {
+        canvas.toBlob(b => (b ? resolve(b) : reject(new Error("JPEG encoding failed"))), "image/jpeg", q);
       });
+      let rawBlob = await encodeJpeg(0.98);
+      if (rawBlob.size > 42 * 1024 * 1024) rawBlob = await encodeJpeg(0.94);
+      if (rawBlob.size > 42 * 1024 * 1024) rawBlob = await encodeJpeg(0.90);
 
       if (onProgress) onProgress(82, "Injecting XMP APP1 + IPTC APP13 metadata...");
       const rawBuf = await rawBlob.arrayBuffer();
@@ -1549,7 +1617,7 @@ ${bagItems}
       const keywords = cleanCommercialKeywords(item.keywords, item.categoryName);
       const enrichedBuf = injectJpegMetadata(rawBuf, title, keywords, item.categoryName, item.categoryId);
 
-      const fileName = buildCategoryFileName(item.categoryName, title, "jpg");
+      const fileName = buildCategoryFileName(item.categoryName, title, "jpg", item.categoryId);
       verifyJpegMetadata(enrichedBuf, fileName);
 
       if (onProgress) onProgress(100, `Downloaded ${fileName}`);
@@ -2080,7 +2148,7 @@ ${bagItems}
         ? "text-[11px] font-mono text-rose-400"
         : "text-[11px] font-mono text-slate-400";
 
-      const previewName = buildCategoryFileName(catName, titleVal || "Untitled", "jpg");
+      const previewName = buildCategoryFileName(catName, titleVal || "Untitled", "jpg", catId);
       document.getElementById("downloadNamePreview").textContent = previewName;
     }
 
@@ -2390,6 +2458,34 @@ ${bagItems}
       await exportSingleImageWithProgress(item);
     });
 
+    function downloadAdobeStockCsv(items) {
+      if (!items || !items.length) return;
+      const csvCell = val => `"${String(val || "").replace(/"/g, '""')}"`;
+      const rows = ["Filename,Title,Keywords,Category,Releases"];
+      for (const it of items) {
+        const title = cleanCommercialTitle(it.title || it.origName.replace(/\.[^.]+$/, ""));
+        const kws = cleanCommercialKeywords(it.keywords, it.categoryName);
+        const fileName = it.lastExportedFileName || buildCategoryFileName(it.categoryName, title, "jpg", it.categoryId);
+        rows.push([
+          csvCell(fileName),
+          csvCell(title),
+          csvCell(kws.join(", ")),
+          String(it.categoryId),
+          ""
+        ].join(","));
+      }
+
+      const blob = new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Adobe_Stock_Image_Metadata_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+
     // Batch Download Selected Handler (never re-downloads already saved unchecked items)
     document.getElementById("downloadAllBtn").addEventListener("click", async () => {
       const selectedItems = appState.items.filter(it => it.status === "ready" && it.selected);
@@ -2414,9 +2510,15 @@ ${bagItems}
           await exportSingleItem(it);
           await new Promise(r => setTimeout(r, 320));
         }
+        const autoCsv = document.getElementById("autoCsvBatchToggle")?.checked !== false;
+        if (autoCsv && selectedItems.length > 0) {
+          downloadAdobeStockCsv(selectedItems);
+        }
         pct.textContent = "100%";
         bar.style.width = "100%";
-        txt.textContent = `Downloaded ${selectedItems.length} selected ${selectedItems.length === 1 ? "image" : "images"}!`;
+        txt.textContent = autoCsv
+          ? `Downloaded ${selectedItems.length} ${selectedItems.length === 1 ? "image" : "images"} + Adobe Stock CSV!`
+          : `Downloaded ${selectedItems.length} selected ${selectedItems.length === 1 ? "image" : "images"}!`;
       } catch (err) {
         txt.textContent = `Batch export error: ${err.message}`;
       } finally {
@@ -2429,32 +2531,7 @@ ${bagItems}
     // Adobe Stock Official CSV Export (Filename,Title,Keywords,Category,Releases)
     document.getElementById("exportCsvBtn").addEventListener("click", () => {
       const readyItems = appState.items.filter(it => it.status === "ready");
-      if (!readyItems.length) return;
-
-      const csvCell = val => `"${String(val || "").replace(/"/g, '""')}"`;
-      const rows = ["Filename,Title,Keywords,Category,Releases"];
-      for (const it of readyItems) {
-        const title = cleanCommercialTitle(it.title || it.origName.replace(/\.[^.]+$/, ""));
-        const kws = cleanCommercialKeywords(it.keywords, it.categoryName);
-        const fileName = it.lastExportedFileName || buildCategoryFileName(it.categoryName, title, "jpg");
-        rows.push([
-          csvCell(fileName),
-          csvCell(title),
-          csvCell(kws.join(", ")),
-          String(it.categoryId),
-          ""
-        ].join(","));
-      }
-
-      const blob = new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Adobe_Stock_Metadata_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      downloadAdobeStockCsv(readyItems);
     });
 
     // Initialize

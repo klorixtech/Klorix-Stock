@@ -16,8 +16,9 @@
     scene: '#000000',
   };
 
-  // Still-image faceless safe commercial families (zero awkward faces / zero release risk)
-  const IMG_FAMS = ['icon', 'icon_grid', 'infographic', 'loader', 'landscape', 'background'];
+  // Meaningful commercial stock illustration families (zero spinners / zero awkward faces)
+  const MEANINGFUL_FAMS = ['icon', 'icon_grid', 'infographic', 'landscape'];
+  const IMG_FAMS = ['icon', 'icon_grid', 'infographic', 'landscape', 'background'];
 
   const state = {
     spec: null,
@@ -134,7 +135,15 @@
     lsSet('sms_img_model', $('modelSelect').value);
   };
 
-  async function gfetch(model, key, body, timeout = 120000) {
+  const FAST_TEXT_MODELS = [
+    'gemini-2.5-flash',
+    'gemini-flash-lite-latest',
+    'gemini-2.5-flash-lite',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-latest',
+  ];
+
+  async function gfetch(model, key, body, timeout = 18000) {
     const ac = new AbortController();
     const to = setTimeout(() => ac.abort(), timeout);
     try {
@@ -159,19 +168,18 @@
       });
       const d = await r.json();
       if (!r.ok) return { text: [], image: [] };
-      const ver = (n) => {
-        const m = n.match(/gemini-(\d+(?:\.\d+)?)/);
-        return m ? parseFloat(m[1]) : 0;
-      };
       const all = (d.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'));
-      const text = all
-        .filter((m) => /gemini/i.test(m.name) && !/(tts|image|embedding|live|audio|1\.5|2\.0)/i.test(m.name))
-        .map((m) => m.name.replace('models/', ''))
-        .sort((a, b) => ver(b) - ver(a) || Number(/lite/.test(a)) - Number(/lite/.test(b)));
+      const rawText = all
+        .filter((m) => /gemini/i.test(m.name) && /flash/i.test(m.name) && !/(tts|image|embedding|live|audio|1\.5|2\.0|thinking)/i.test(m.name))
+        .map((m) => m.name.replace('models/', ''));
+      const priority = (n) => {
+        const idx = FAST_TEXT_MODELS.indexOf(n);
+        return idx >= 0 ? idx : 50;
+      };
+      const text = rawText.sort((a, b) => priority(a) - priority(b));
       const image = all
         .filter((m) => /gemini/i.test(m.name) && /image/i.test(m.name) && !/(1\.5|2\.0)/i.test(m.name))
-        .map((m) => m.name.replace('models/', ''))
-        .sort((a, b) => ver(b) - ver(a));
+        .map((m) => m.name.replace('models/', ''));
       return { text, image };
     } catch {
       return { text: [], image: [] };
@@ -229,9 +237,8 @@
   function modelCandidates() {
     const v = $('modelSelect').value;
     if (v === 'CUSTOM') return [$('customModelInput').value.trim() || 'gemini-2.5-flash'];
-    const auto = MODEL_LIST.length
-      ? MODEL_LIST.filter((m) => /flash|hydrogen/.test(m)).slice(0, 5)
-      : ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-4-hydrogen'];
+    const discovered = MODEL_LIST.filter((m) => /flash/i.test(m) && !/(thinking|pro)/i.test(m));
+    const auto = [...new Set([...FAST_TEXT_MODELS, ...discovered])].slice(0, 4);
     return v === 'AUTO' ? auto : [v, ...auto.filter((m) => m !== v)];
   }
 
@@ -247,20 +254,26 @@
     const keys = getKeys();
     if (!keys.length) throw new Error('Add a Gemini API key first (or switch Engine to Offline Commercial Engine).');
     let last = null;
-    for (let ka = 0; ka < keys.length; ka++) {
+    const maxKeyTries = Math.min(keys.length, 3);
+    const cands = modelCandidates().slice(0, 3);
+    for (let ka = 0; ka < maxKeyTries; ka++) {
       const ki = (currentKeyIndex + ka) % keys.length;
       const key = keys[ki];
       currentKeyIndex = ki;
       updateKeyBadges();
-      for (const m of modelCandidates()) {
+      for (const m of cands) {
         try {
-          if (onStatus) onStatus(`Key #${ki + 1} → ${m}`);
-          const genCfg = { responseMimeType: 'application/json', maxOutputTokens: 16384 };
-          if (!/^gemini-4-/i.test(m)) genCfg.temperature = 0.85;
-          const r = await gfetch(m, key, {
-            contents: [{ role: 'user', parts }],
-            generationConfig: genCfg,
-          });
+          if (onStatus) onStatus(`Fast AI Plan · Key #${ki + 1} → ${m}`);
+          const genCfg = { responseMimeType: 'application/json', maxOutputTokens: 2048, temperature: 0.75 };
+          const r = await gfetch(
+            m,
+            key,
+            {
+              contents: [{ role: 'user', parts }],
+              generationConfig: genCfg,
+            },
+            18000
+          );
           if (!r.ok) {
             const t = await r.text();
             if (r.status === 401 || r.status === 403) throw new Error('AUTH_' + r.status + ': ' + t.slice(0, 90));
@@ -430,9 +443,8 @@
 - icon: single | badge | trio   (bold commercial vector illustration / emblem from ICONS)
 - icon_grid: grid6 | grid8 | row4 | row3   (commercial vector icon pack set)
 - infographic: ${VARIANTS.infographic.join(' | ')}   (clean data charts & workflow graphics, no gibberish text)
-- loader: ${VARIANTS.loader.join(' | ')}   (clean UI progress badges & meters)
 - landscape: ${VARIANTS.landscape.join(' | ')}   (full flat editorial vector landscape, bg must be "scene")
-- background: ${VARIANTS.background.join(' | ')}   (clean geometric/wave vector background, bg "scene")
+- background: ${VARIANTS.background.join(' | ')}   (clean geometric/wave vector background — ONLY if explicitly requested)
 ICONS (exact ids): ${ICON_NAMES.join(', ')}
 ICON STYLES: flat, glossy, line, badge.
 bg: white | soft | dark | green (isolated commercial stock graphic) | scene (full environment).`;
@@ -510,18 +522,39 @@ Return JSON only:
     if (txtStr) $('aiStep').textContent = txtStr;
   }
 
+  function finalizeStillSpec(sp) {
+    if (sp.family === 'icon') {
+      // Keep icons 100% upright, full-scale, never squished mid-flip or half-drawn
+      sp.anim = 'still';
+      sp.poseT = 0.5;
+    } else if (sp.family === 'infographic') {
+      // Render charts & workflows 100% grown and meaningful
+      sp.poseT = 0.78;
+    } else if (sp.family === 'icon_grid') {
+      sp.poseT = 0.65;
+    } else {
+      sp.poseT = typeof sp.poseT === 'number' && sp.poseT >= 0.25 && sp.poseT <= 0.85 ? sp.poseT : 0.45;
+    }
+    return sp;
+  }
+
+  function pickCategoryImageFamily(catId, famPref) {
+    if (famPref && famPref !== 'AUTO' && IMG_FAMS.includes(famPref)) return famPref;
+    const cm = CATMAP[catId] || CATMAP['4'];
+    const catFams = (cm.fams || []).filter((f) => MEANINGFUL_FAMS.includes(f));
+    const pool = catFams.length ? catFams : ['icon', 'icon_grid', 'infographic'];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
   function localImageSpec(catId, famPref) {
-    const useFam = famPref && famPref !== 'AUTO' && IMG_FAMS.includes(famPref)
-      ? famPref
-      : IMG_FAMS[Math.floor(Math.random() * IMG_FAMS.length)];
+    const useFam = pickCategoryImageFamily(catId, famPref);
     const sp = localSpec(catId, useFam, getUsed());
     // Default isolated stock illustrations to clean white or soft studio background
     if (!SCENE_FAMS.includes(sp.family) && sp.bg !== 'scene') {
-      sp.bg = Math.random() < 0.72 ? 'white' : 'soft';
+      sp.bg = Math.random() < 0.78 ? 'white' : 'soft';
       sp.palette = safePalette('any');
     }
-    sp.poseT = 0.25 + Math.random() * 0.45;
-    return sp;
+    return finalizeStillSpec(sp);
   }
 
   function normalizeImageBg(bg, fam) {
@@ -538,7 +571,7 @@ Return JSON only:
     const engine = $('engineMode').value;
     $('genStatus').textContent = `Cat #${cat[0]}…`;
     $('genBtn').disabled = true;
-    setProgress(0.15, 'Planning commercial illustration…');
+    setProgress(0.15, 'Planning meaningful commercial vector…');
     let okResult = null;
     try {
       if (engine === 'ai_raster') {
@@ -570,21 +603,34 @@ Return JSON only:
         addUsed(`${state.spec.topicName} [ai_image]`);
         okResult = state.spec;
       } else if (engine === 'ai' && getKeys().length) {
-        const parts = [
-          { text: imageSpecPrompt(cat, famPref) },
-          ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
-        ];
-        const res = await callGeminiJson(parts, (m) => setProgress(0.5, m));
-        if (famPref !== 'AUTO' && IMG_FAMS.includes(famPref)) res.family = famPref;
-        if (!IMG_FAMS.includes(res.family)) res.family = 'icon';
-        const sp = normSpec(res, cat[0]);
-        sp.bg = normalizeImageBg(res.bg, sp.family);
-        sp.poseT = typeof res.poseT === 'number' && res.poseT >= 0 && res.poseT <= 1 ? res.poseT : 0.28;
-        state.mode = 'vector';
-        state.rasterImg = null;
-        applySpec(sp, true, false);
-        addUsed(`${sp.topicName} [${signature(sp)}]`);
-        okResult = sp;
+        try {
+          const parts = [
+            { text: imageSpecPrompt(cat, famPref) },
+            ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
+          ];
+          const res = await callGeminiJson(parts, (m) => setProgress(0.55, m));
+          if (famPref !== 'AUTO' && IMG_FAMS.includes(famPref)) res.family = famPref;
+          else if (!MEANINGFUL_FAMS.includes(res.family)) res.family = pickCategoryImageFamily(cat[0], 'AUTO');
+          const sp = normSpec(res, cat[0]);
+          sp.bg = normalizeImageBg(res.bg, sp.family);
+          sp.poseT = typeof res.poseT === 'number' && res.poseT >= 0.25 && res.poseT <= 0.85 ? res.poseT : 0.5;
+          finalizeStillSpec(sp);
+          state.mode = 'vector';
+          state.rasterImg = null;
+          applySpec(sp, true, false);
+          addUsed(`${sp.topicName} [${signature(sp)}]`);
+          okResult = sp;
+        } catch (aiErr) {
+          // Instant graceful fallback so users never wait or get stuck when API is slow/quota-limited
+          setProgress(0.75, 'AI slow/busy — instant Offline Commercial Vector');
+          showToast('AI slow/busy — generated instantly via Commercial Vector Engine.', 'info');
+          const sp = localImageSpec(cat[0], famPref);
+          state.mode = 'vector';
+          state.rasterImg = null;
+          applySpec(sp, true, false);
+          addUsed(`${sp.topicName} [${signature(sp)}]`);
+          okResult = sp;
+        }
       } else {
         if (engine === 'ai') {
           setProgress(0.5, 'No API key — using Offline Commercial Engine');
@@ -971,7 +1017,7 @@ Return JSON only:
     const s = Object.assign({}, state.spec, {
       seed: Math.floor(Math.random() * 1e9),
       palette: safePalette(state.bg === 'green' ? 'green' : 'any'),
-      poseT: 0.15 + Math.random() * 0.7,
+      poseT: 0.45,
     });
     if (s.family === 'icon') {
       s.style = ['flat', 'glossy', 'line', 'badge'][Math.floor(Math.random() * 4)];
@@ -980,7 +1026,7 @@ Return JSON only:
     if (s.family === 'icon') s.icons = [state.spec.icons[0], ...s.icons.filter((n) => n !== state.spec.icons[0])];
     const nSpec = normSpec(s, s.cat);
     nSpec.bg = state.bg;
-    nSpec.poseT = s.poseT;
+    finalizeStillSpec(nSpec);
     applySpec(nSpec, false, false);
   };
 
@@ -1057,6 +1103,64 @@ ${kwItems}
 <?xpacket end="w"?>`;
   }
 
+  function encodeIptcDataset(record, dataset, valueStr) {
+    const val = textEncoder.encode(String(valueStr || ''));
+    const len = Math.min(val.byteLength, 32767);
+    const out = new Uint8Array(5 + len);
+    out[0] = 0x1c;
+    out[1] = record & 0xff;
+    out[2] = dataset & 0xff;
+    out[3] = (len >> 8) & 0xff;
+    out[4] = len & 0xff;
+    out.set(val.subarray(0, len), 5);
+    return out;
+  }
+
+  function buildIptcApp13Segment(title, keywordsArray, categoryName) {
+    const datasets = [
+      encodeIptcDataset(1, 90, '\x1b%G'), // UTF-8 Coded Character Set
+      encodeIptcDataset(2, 0, '\x00\x04'), // Record Version
+      encodeIptcDataset(2, 5, title.slice(0, 64)), // Object Name (Title)
+      encodeIptcDataset(2, 105, title.slice(0, 200)), // Headline
+      encodeIptcDataset(2, 120, title.slice(0, 200)), // Caption-Abstract
+      encodeIptcDataset(2, 15, (categoryName || 'Graphic').slice(0, 32)), // Category
+    ];
+    for (const kw of keywordsArray.slice(0, 49)) {
+      if (kw) datasets.push(encodeIptcDataset(2, 25, kw.slice(0, 64)));
+    }
+    const iptcLen = datasets.reduce((sum, a) => sum + a.byteLength, 0);
+    const iptcData = new Uint8Array(iptcLen);
+    let p = 0;
+    for (const a of datasets) {
+      iptcData.set(a, p);
+      p += a.byteLength;
+    }
+
+    // Wrap IPTC inside Photoshop 3.0 8BIM resource ID 0x0404 (APP13 0xFFED)
+    const psHeader = textEncoder.encode('Photoshop 3.0\x00');
+    const pad = iptcLen % 2;
+    const bimHeader = new Uint8Array(12);
+    bimHeader[0] = 0x38; bimHeader[1] = 0x42; bimHeader[2] = 0x49; bimHeader[3] = 0x4d; // '8BIM'
+    bimHeader[4] = 0x04; bimHeader[5] = 0x04; // IPTC-NAA Resource ID
+    bimHeader[6] = 0x00; bimHeader[7] = 0x00; // Empty Pascal string (padded to even)
+    bimHeader[8] = (iptcLen >>> 24) & 0xff;
+    bimHeader[9] = (iptcLen >>> 16) & 0xff;
+    bimHeader[10] = (iptcLen >>> 8) & 0xff;
+    bimHeader[11] = iptcLen & 0xff;
+
+    const segLen = 2 + psHeader.byteLength + bimHeader.byteLength + iptcLen + pad;
+    const app13 = new Uint8Array(2 + segLen);
+    app13[0] = 0xff;
+    app13[1] = 0xed;
+    app13[2] = (segLen >> 8) & 0xff;
+    app13[3] = segLen & 0xff;
+    let o = 4;
+    app13.set(psHeader, o); o += psHeader.byteLength;
+    app13.set(bimHeader, o); o += bimHeader.byteLength;
+    app13.set(iptcData, o);
+    return app13;
+  }
+
   function injectJpegXmpMetadata(jpegArrayBuffer, title, keywordsArray, categoryName, categoryId) {
     const src = new Uint8Array(jpegArrayBuffer);
     if (src.byteLength < 4 || src[0] !== 0xff || src[1] !== 0xd8) {
@@ -1073,14 +1177,17 @@ ${kwItems}
     app1.set(nsBytes, 4);
     app1.set(xmpUtf8, 4 + nsBytes.byteLength);
 
+    const app13 = buildIptcApp13Segment(title, keywordsArray, categoryName);
+
     let insertPos = 2;
     if (src[2] === 0xff && src[3] === 0xe0) {
       insertPos = 4 + ((src[4] << 8) | src[5]);
     }
-    const out = new Uint8Array(src.byteLength + app1.byteLength);
+    const out = new Uint8Array(src.byteLength + app1.byteLength + app13.byteLength);
     out.set(src.subarray(0, insertPos), 0);
     out.set(app1, insertPos);
-    out.set(src.subarray(insertPos), insertPos + app1.byteLength);
+    out.set(app13, insertPos + app1.byteLength);
+    out.set(src.subarray(insertPos), insertPos + app1.byteLength + app13.byteLength);
     return out.buffer;
   }
 
@@ -1152,6 +1259,44 @@ ${kwItems}
   }
 
   /* ================================================================
+     ADOBE STOCK SESSION CSV TRACKER (AUTO-FILLS CATEGORY ON BULK UPLOAD)
+  ================================================================ */
+  const exportedCsvRows = [];
+
+  function updateCsvButton() {
+    const btn = $('exportCsvBtn');
+    if (!btn) return;
+    btn.disabled = exportedCsvRows.length === 0;
+    btn.textContent = exportedCsvRows.length
+      ? `Download Adobe Stock CSV (${exportedCsvRows.length} ${exportedCsvRows.length === 1 ? 'file' : 'files'})`
+      : 'Adobe Stock CSV (Export Images First)';
+  }
+
+  function downloadSessionCsv(rowsList) {
+    const list = rowsList && rowsList.length ? rowsList : exportedCsvRows;
+    if (!list.length) return;
+    const esc = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
+    const lines = ['Filename,Title,Keywords,Category,Releases'];
+    for (const r of list) {
+      lines.push([esc(r.fileName), esc(r.title), esc(r.keywords), String(r.categoryId), ''].join(','));
+    }
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Adobe_Stock_Vector_Batch_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showToast(`Downloaded Adobe Stock CSV (${list.length} rows — auto-fills Category!)`, 'ok');
+  }
+
+  if ($('exportCsvBtn')) {
+    $('exportCsvBtn').onclick = () => downloadSessionCsv(exportedCsvRows);
+  }
+
+  /* ================================================================
      16MP JPEG / PNG EXPORT & BATCH AUTO-GENERATE
   ================================================================ */
   async function export16MpJpeg() {
@@ -1182,10 +1327,13 @@ ${kwItems}
       await new Promise((r) => setTimeout(r, 20));
       applyAntiBandingDither(cx, W, H);
 
-      setHud(82, 'Encoding 98% JPEG & injecting APP1 XMP…');
-      const rawBlob = await new Promise((res, rej) =>
-        cv.toBlob((b) => (b ? res(b) : rej(new Error('JPEG encoding failed'))), 'image/jpeg', 0.98)
-      );
+      setHud(82, 'Encoding JPEG & injecting Dual XMP + IPTC…');
+      const encodeJpeg = (q) =>
+        new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('JPEG encoding failed'))), 'image/jpeg', q));
+      let rawBlob = await encodeJpeg(0.98);
+      if (rawBlob.size > 42 * 1024 * 1024) rawBlob = await encodeJpeg(0.94);
+      if (rawBlob.size > 42 * 1024 * 1024) rawBlob = await encodeJpeg(0.90);
+
       const out = injectJpegXmpMetadata(await rawBlob.arrayBuffer(), title, kws, catName, catId);
       verifyJpegXmp(out);
 
@@ -1198,6 +1346,14 @@ ${kwItems}
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 15000);
+
+      exportedCsvRows.push({
+        fileName,
+        title,
+        keywords: kws.join(', '),
+        categoryId: catId,
+      });
+      updateCsvButton();
 
       setHud(100, `✓ Downloaded ${fileName}`);
       showToast(`Downloaded 16MP JPEG (Cat #${catId}: ${catName})`, 'ok');
@@ -1246,6 +1402,7 @@ ${kwItems}
     state.batchRunning = true;
     state.batchCancel = false;
     $('genBtn').disabled = true;
+    const batchStartIdx = exportedCsvRows.length;
     for (let i = 0; i < n; i++) {
       if (state.batchCancel) break;
       $('batchBtn').textContent = `Stop (${i + 1}/${n})`;
@@ -1255,6 +1412,10 @@ ${kwItems}
       const ok = await export16MpJpeg();
       if (!ok || state.batchCancel) break;
       await new Promise((r) => setTimeout(r, 550));
+    }
+    const batchRows = exportedCsvRows.slice(batchStartIdx);
+    if (batchRows.length > 0) {
+      downloadSessionCsv(batchRows);
     }
     state.batchRunning = false;
     state.batchCancel = false;

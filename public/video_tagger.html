@@ -346,6 +346,14 @@
             <input id="enforceDurationToggle" type="checkbox" checked class="accent-blue-500 w-3.5 h-3.5" />
             <span><strong class="text-zinc-100">Auto 5–59s</strong> · Fit stock duration</span>
           </label>
+          <label class="flex items-center gap-2 rounded-md bg-[#090a0d] border border-[#22262f] px-3 py-2 cursor-pointer select-none">
+            <input id="stockPolishToggle" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5" />
+            <span><strong class="text-zinc-100">Auto Stock Polish</strong> · Crisp contrast &amp; color</span>
+          </label>
+          <label class="flex items-center gap-2 rounded-md bg-[#090a0d] border border-[#22262f] px-3 py-2 cursor-pointer select-none">
+            <input id="autoCsvBatchToggle" type="checkbox" checked class="accent-blue-500 w-3.5 h-3.5" />
+            <span><strong class="text-zinc-100">Auto Adobe Stock CSV</strong> · Auto-fill Category on batch</span>
+          </label>
         </div>
 
         <div>
@@ -734,12 +742,11 @@
     function getModelCandidateList() {
       const selected = document.getElementById("geminiModelSelect").value;
       const defaults = [
-        "gemini-3.6-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-flash-latest",
-        "gemini-flash-lite-latest",
         "gemini-2.5-flash",
-        "gemini-2.5-flash-lite"
+        "gemini-flash-lite-latest",
+        "gemini-2.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-flash-latest"
       ];
       if (selected === "AUTO_36_35") return defaults;
       if (selected === "CUSTOM") {
@@ -879,7 +886,7 @@
       return out.slice(0, 48);
     }
 
-    function buildCategoryFileName(categoryName, title, ext = "mp4") {
+    function buildCategoryFileName(categoryName, title, ext = "mp4", categoryId = "") {
       const safeCat = (categoryName || "Graphic Resources")
         .replace(/[<>:"/\\|?*]+/g, "")
         .replace(/\s+/g, " ")
@@ -888,10 +895,12 @@
         .replace(/[<>:"/\\|?*]+/g, "")
         .replace(/\s+/g, " ")
         .trim();
-      const shortTitle = rawTitle.length > 52
-        ? rawTitle.slice(0, 52).replace(/\s+\S*$/, "").trim()
+      const shortTitle = rawTitle.length > 48
+        ? rawTitle.slice(0, 48).replace(/\s+\S*$/, "").trim()
         : rawTitle;
-      return shortTitle ? `${safeCat} - ${shortTitle}.${ext}` : `${safeCat}.${ext}`;
+      const cleanId = String(categoryId || "").replace(/[^0-9]/g, "");
+      const catPrefix = cleanId ? `Cat${cleanId} - ${safeCat}` : safeCat;
+      return shortTitle ? `${catPrefix} - ${shortTitle}.${ext}` : `${catPrefix}.${ext}`;
     }
 
     function computeExportSpec(item) {
@@ -921,6 +930,8 @@
         }
       }
 
+      w = Math.max(640, w - (w % 2));
+      h = Math.max(360, h - (h % 2));
       const is4K = Math.max(w, h) >= 3000;
       let mbps = is4K ? 60 : 35;
       if (bitrateChoice !== "AUTO") {
@@ -1699,6 +1710,7 @@ ${kwItems}
 
       const srcDur = Math.max(0.1, item.duration);
       const startTime = performance.now();
+      const useStockPolish = document.getElementById("stockPolishToggle")?.checked !== false;
 
       try {
         for (let i = 0; i < totalFrames; i++) {
@@ -1713,9 +1725,12 @@ ${kwItems}
           }
 
           await seekVideoTo(decVideo, srcTime);
+          ctx.filter = "none";
           ctx.fillStyle = "#000000";
           ctx.fillRect(0, 0, spec.w, spec.h);
+          if (useStockPolish) ctx.filter = "contrast(1.03) saturate(1.04)";
           ctx.drawImage(decVideo, drawX, drawY, drawW, drawH);
+          ctx.filter = "none";
 
           const frame = new VideoFrame(canvas, {
             timestamp: Math.round((i * 1_000_000) / spec.fps),
@@ -1754,7 +1769,7 @@ ${kwItems}
         const keywords = cleanCommercialKeywords(item.keywords, item.categoryName);
         const enrichedBuf = injectMp4AdobeMetadata(rawBuf, title, keywords, item.categoryName, item.categoryId);
 
-        const fileName = buildCategoryFileName(item.categoryName, title, "mp4");
+        const fileName = buildCategoryFileName(item.categoryName, title, "mp4", item.categoryId);
         verifyMp4Metadata(enrichedBuf, fileName, targetDuration);
 
         if (onProgress) onProgress(100, `Downloaded ${fileName}`, "Audio stripped · XMP + UDTA verified");
@@ -1793,7 +1808,7 @@ ${kwItems}
       const title = cleanCommercialTitle(item.title || item.origName.replace(/\.[^.]+$/, ""));
       const keywords = cleanCommercialKeywords(item.keywords, item.categoryName);
       const enrichedBuf = injectMp4AdobeMetadata(buf, title, keywords, item.categoryName, item.categoryId);
-      const fileName = buildCategoryFileName(item.categoryName, title, "mp4");
+      const fileName = buildCategoryFileName(item.categoryName, title, "mp4", item.categoryId);
 
       verifyMp4Metadata(enrichedBuf, fileName, item.duration);
 
@@ -2378,7 +2393,7 @@ ${kwItems}
         : "text-[11px] font-mono text-slate-400";
 
       document.getElementById("downloadNamePreview").textContent =
-        buildCategoryFileName(catName, titleVal || "Untitled", "mp4");
+        buildCategoryFileName(catName, titleVal || "Untitled", "mp4", catId);
     }
 
     function updateActionButtons() {
@@ -2686,6 +2701,27 @@ ${kwItems}
       }
     });
 
+    function downloadAdobeStockCsv(items) {
+      if (!items || !items.length) return;
+      const csvCell = val => `"${String(val || "").replace(/"/g, '""')}"`;
+      const rows = ["Filename,Title,Keywords,Category,Releases"];
+      for (const it of items) {
+        const title = cleanCommercialTitle(it.title || it.origName.replace(/\.[^.]+$/, ""));
+        const kws = cleanCommercialKeywords(it.keywords, it.categoryName);
+        const fileName = it.lastExportedFileName || buildCategoryFileName(it.categoryName, title, "mp4", it.categoryId);
+        rows.push([csvCell(fileName), csvCell(title), csvCell(kws.join(", ")), String(it.categoryId), ""].join(","));
+      }
+      const blob = new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Adobe_Stock_Video_Metadata_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+
     document.getElementById("downloadAllBtn").addEventListener("click", async () => {
       const selectedItems = appState.items.filter(it => it.status === "ready" && it.selected);
       if (!selectedItems.length || appState.isExporting) return;
@@ -2711,9 +2747,15 @@ ${kwItems}
           });
           await new Promise(r => setTimeout(r, 350));
         }
+        const autoCsv = document.getElementById("autoCsvBatchToggle")?.checked !== false;
+        if (autoCsv && selectedItems.length > 0) {
+          downloadAdobeStockCsv(selectedItems);
+        }
         pct.textContent = "100%";
         bar.style.width = "100%";
-        txt.textContent = `Downloaded ${selectedItems.length} selected ${selectedItems.length === 1 ? "video" : "videos"}!`;
+        txt.textContent = autoCsv
+          ? `Downloaded ${selectedItems.length} ${selectedItems.length === 1 ? "video" : "videos"} + Adobe Stock CSV!`
+          : `Downloaded ${selectedItems.length} selected ${selectedItems.length === 1 ? "video" : "videos"}!`;
       } catch (err) {
         txt.textContent = `Batch export error: ${err.message}`;
       } finally {
@@ -2725,24 +2767,7 @@ ${kwItems}
 
     document.getElementById("exportCsvBtn").addEventListener("click", () => {
       const readyItems = appState.items.filter(it => it.status === "ready");
-      if (!readyItems.length) return;
-      const csvCell = val => `"${String(val || "").replace(/"/g, '""')}"`;
-      const rows = ["Filename,Title,Keywords,Category,Releases"];
-      for (const it of readyItems) {
-        const title = cleanCommercialTitle(it.title || it.origName.replace(/\.[^.]+$/, ""));
-        const kws = cleanCommercialKeywords(it.keywords, it.categoryName);
-        const fileName = it.lastExportedFileName || buildCategoryFileName(it.categoryName, title, "mp4");
-        rows.push([csvCell(fileName), csvCell(title), csvCell(kws.join(", ")), String(it.categoryId), ""].join(","));
-      }
-      const blob = new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Adobe_Stock_Video_Metadata_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      downloadAdobeStockCsv(readyItems);
     });
 
     loadSavedPrefs();

@@ -107,7 +107,7 @@ export default function App() {
     );
 
     return () => unsub();
-  }, [user?.uid]);
+  }, []);
 
   // Real-time listener for settings/siteContent (WhatsApp button, banner, main admin spotlight)
   useEffect(() => {
@@ -214,9 +214,16 @@ export default function App() {
     let active = true;
     setProfileLoading(true);
 
-    ensureUserDocument(user).catch((err) => {
-      console.error('ensureUserDocument error:', err);
-    });
+    ensureUserDocument(user)
+      .then((profile) => {
+        if (!active) return;
+        setUserProfile((prev) => prev ?? profile);
+        setProfileLoading(false);
+      })
+      .catch((err) => {
+        console.error('ensureUserDocument error:', err);
+        if (active) setProfileLoading(false);
+      });
 
     const userRef = doc(db, 'users', user.uid);
     const unsub = onSnapshot(
