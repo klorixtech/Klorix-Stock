@@ -77,12 +77,12 @@
         </div>
 
         <div class="field">
-          <label class="fld" for="modelSelect">Preferred AI Model</label>
+          <label class="fld" for="modelSelect">Select Free AI Model (API কানেক্ট করে মডেল বেছে নিন)</label>
           <select id="modelSelect" class="mono ok">
-            <option value="AUTO">Auto (try available Flash models)</option>
+            <option value="AUTO">Auto (Fastest Free: 3.5-lite → 3.1-lite → 3-flash)</option>
             <option value="CUSTOM">Custom model name...</option>
           </select>
-          <input id="customModelInput" type="text" class="hidden mono" style="margin-top:5px;" placeholder="e.g. gemini-2.5-flash" />
+          <input id="customModelInput" type="text" class="hidden mono" style="margin-top:5px;" placeholder="e.g. gemini-3.5-flash-lite" />
         </div>
 
         <div class="grid-2">
@@ -160,9 +160,12 @@
           Generate Commercial Image
         </button>
 
-        <!-- AI Planning Progress -->
+        <!-- AI Planning Progress with Live Percentage -->
         <div id="aiBox" class="prog-box hidden">
-          <div id="aiStep" class="mono cy" style="font-size:10.5px;">Planning…</div>
+          <div class="fld-row" style="margin-bottom:2px;">
+            <span id="aiStep" class="mono cy" style="font-size:10.5px;">Planning…</span>
+            <span id="aiPct" class="mono ok" style="font-size:11px; font-weight:800;">0%</span>
+          </div>
           <div class="prog-track">
             <div id="aiBar" class="prog-fill"></div>
           </div>

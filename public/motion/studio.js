@@ -122,7 +122,26 @@
     lsSet('sms_model', $('modelSelect').value);
   };
 
-  async function gfetch(model, key, body, timeout = 120000) {
+  const FREE_FLASH_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-3-flash-preview',
+    'gemini-flash-lite-latest',
+    'gemini-3.1-flash-lite-preview',
+  ];
+  const EXTRA_FREE_SELECTABLE = [
+    'gemini-3.5-flash',
+    'gemini-3.7-flash',
+    'gemini-3.6-flash',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+  ];
+  const PAID_OR_BLOCKED_RE =
+    /(3\.8|3\.9|gemini-4|argon|hydrogen|neon|carbon|pro|thinking|tts|image|embedding|live|audio|omni|1\.5|2\.0|exp|robotics|computer-use)/i;
+  let VERIFIED_FAST_MODELS = [];
+  const MODEL_LATENCY_MS = {};
+
+  async function gfetch(model, key, body, timeout = 18000) {
     const ac = new AbortController();
     const to = setTimeout(() => ac.abort(), timeout);
     try {
@@ -140,6 +159,25 @@
     }
   }
 
+  async function probeModelFast(model, key) {
+    const t0 = performance.now();
+    try {
+      const r = await gfetch(
+        model,
+        key,
+        {
+          contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
+          generationConfig: { maxOutputTokens: 4 },
+        },
+        6500
+      );
+      if (r.ok) return { model, ok: true, ms: Math.round(performance.now() - t0) };
+      return { model, ok: false, status: r.status };
+    } catch {
+      return { model, ok: false, status: 0 };
+    }
+  }
+
   async function loadModels(key) {
     try {
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', {
@@ -147,40 +185,74 @@
       });
       const d = await r.json();
       if (!r.ok) return [];
-      const ver = (n) => {
-        const m = n.match(/gemini-(\d+(?:\.\d+)?)/);
-        return m ? parseFloat(m[1]) : 0;
+      const order = [...FREE_FLASH_MODELS, ...EXTRA_FREE_SELECTABLE];
+      const priority = (n) => {
+        const idx = order.indexOf(n);
+        return idx >= 0 ? idx : 50;
       };
-      return (d.models || [])
+      const discovered = (d.models || [])
         .filter(
           (m) =>
             (m.supportedGenerationMethods || []).includes('generateContent') &&
             /gemini/i.test(m.name) &&
-            !/(tts|image|embedding|live|audio|1\.5|2\.0)/i.test(m.name)
+            /flash/i.test(m.name) &&
+            !PAID_OR_BLOCKED_RE.test(m.name)
         )
-        .map((m) => m.name.replace('models/', ''))
-        .sort((a, b) => ver(b) - ver(a) || Number(/lite/.test(a)) - Number(/lite/.test(b)));
+        .map((m) => m.name.replace('models/', ''));
+      return [...new Set(discovered)].sort((a, b) => priority(a) - priority(b));
     } catch {
       return [];
     }
   }
 
+  async function scanWorkingFreeModels(key) {
+    const probes = await Promise.all(FREE_FLASH_MODELS.map((m) => probeModelFast(m, key)));
+    const active = probes.filter((p) => p.ok).sort((a, b) => a.ms - b.ms);
+    for (const p of active) MODEL_LATENCY_MS[p.model] = p.ms;
+    return active;
+  }
+
   function fillModels(list) {
     const sel = $('modelSelect');
     const keep = lsGet('sms_model', 'AUTO');
-    sel.innerHTML = '<option value="AUTO">Auto (try available Flash models)</option>';
-    for (const m of list) {
+    const cleanList = [
+      ...new Set([...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS, ...EXTRA_FREE_SELECTABLE, ...(list || [])]),
+    ].filter((m) => !PAID_OR_BLOCKED_RE.test(m));
+    sel.innerHTML = '<option value="AUTO">Auto (Fastest Free: 3.5-lite → 3.1-lite → 3-flash)</option>';
+    for (const m of cleanList) {
       const o = document.createElement('option');
       o.value = m;
-      o.textContent = m;
+      const ms = MODEL_LATENCY_MS[m];
+      o.textContent = ms ? `✓ ${m} (${ms}ms — Free Active)` : m;
       sel.appendChild(o);
     }
     const c = document.createElement('option');
     c.value = 'CUSTOM';
     c.textContent = 'Custom model name...';
     sel.appendChild(c);
-    if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    if (!PAID_OR_BLOCKED_RE.test(keep) && [...sel.options].some((o) => o.value === keep)) {
+      sel.value = keep;
+    } else {
+      sel.value = 'AUTO';
+      lsSet('sms_model', 'AUTO');
+    }
   }
+
+  $('saveKeysBtn').onclick = async () => {
+    lsSet('as_gemini_api_keys_v1', apiKeysInput.value);
+    currentKeyIndex = 0;
+    updateKeyBadges();
+    const keys = getKeys();
+    showToast(`Saved ${keys.length} Gemini API key(s). Checking active free models…`, 'ok');
+    if (keys.length) {
+      const active = await scanWorkingFreeModels(keys[0]);
+      if (active.length) {
+        VERIFIED_FAST_MODELS = active.map((a) => a.model);
+        fillModels(MODEL_LIST);
+        showToast(`Connected! ${active.length} fast free models active (Top: ${active[0].model})`, 'ok');
+      }
+    }
+  };
 
   $('testKeysBtn').onclick = async () => {
     const box = $('keyTestBox');
@@ -190,32 +262,33 @@
       box.innerHTML = '<span class="bad">Paste at least one API key first.</span>';
       return;
     }
-    box.innerHTML = '<span class="cy">Testing keys...</span>';
+    box.innerHTML = '<span class="cy">Scanning live active free models (3.5-lite, 3.1-lite, 3-flash)…</span>';
     const lines = [];
-    let models = [];
+    let discoveredAll = [];
+    let activeModels = [];
     for (let i = 0; i < keys.length; i++) {
-      const ms = await loadModels(keys[i]);
-      if (ms.length && !models.length) models = ms;
+      const [ms, active] = await Promise.all([loadModels(keys[i]), scanWorkingFreeModels(keys[i])]);
+      if (ms.length && !discoveredAll.length) discoveredAll = ms;
+      if (active.length && !activeModels.length) activeModels = active;
       const short = keys[i].slice(0, 6) + '…' + keys[i].slice(-4);
       lines.push(
-        ms.length
-          ? `<div class="ok">✓ Key #${i + 1} (${short}): ${ms.filter((m) => /flash|hydrogen/.test(m)).slice(0, 4).join(', ') || ms.slice(0, 3).join(', ')}</div>`
-          : `<div class="bad">✗ Key #${i + 1} (${short}): failed</div>`
+        active.length
+          ? `<div class="ok">✓ Key #${i + 1} (${short}): ${active.map((a) => `${a.model} (${a.ms}ms)`).slice(0, 3).join(', ')}</div>`
+          : ms.length
+            ? `<div class="am">⚠ Key #${i + 1} (${short}): Connected (try selecting a model from dropdown)</div>`
+            : `<div class="bad">✗ Key #${i + 1} (${short}): failed</div>`
       );
     }
     box.innerHTML = lines.join('');
-    if (models.length) {
-      MODEL_LIST = models;
-      fillModels(models);
-    }
+    if (activeModels.length) VERIFIED_FAST_MODELS = activeModels.map((a) => a.model);
+    if (discoveredAll.length) MODEL_LIST = discoveredAll;
+    fillModels(MODEL_LIST);
   };
 
   function modelCandidates() {
     const v = $('modelSelect').value;
-    if (v === 'CUSTOM') return [$('customModelInput').value.trim() || 'gemini-2.5-flash'];
-    const auto = MODEL_LIST.length
-      ? MODEL_LIST.filter((m) => /flash|hydrogen/.test(m)).slice(0, 5)
-      : ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-4-hydrogen'];
+    if (v === 'CUSTOM') return [$('customModelInput').value.trim() || 'gemini-3.5-flash-lite'];
+    const auto = [...new Set([...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS])].slice(0, 5);
     return v === 'AUTO' ? auto : [v, ...auto.filter((m) => m !== v)];
   }
 
@@ -231,20 +304,26 @@
     const keys = getKeys();
     if (!keys.length) throw new Error('Add a Gemini API key first (or switch Engine to Offline Random).');
     let last = null;
-    for (let ka = 0; ka < keys.length; ka++) {
+    const maxKeyTries = Math.min(keys.length, 4);
+    const cands = modelCandidates().slice(0, 4);
+    for (let ka = 0; ka < maxKeyTries; ka++) {
       const ki = (currentKeyIndex + ka) % keys.length;
       const key = keys[ki];
       currentKeyIndex = ki;
       updateKeyBadges();
-      for (const m of modelCandidates()) {
+      for (const m of cands) {
         try {
           if (onStatus) onStatus(`Key #${ki + 1} → ${m}`);
-          const genCfg = { responseMimeType: 'application/json', maxOutputTokens: 32768 };
-          if (!/^gemini-4-/i.test(m)) genCfg.temperature = 0.9;
-          const r = await gfetch(m, key, {
-            contents: [{ role: 'user', parts }],
-            generationConfig: genCfg,
-          });
+          const genCfg = { responseMimeType: 'application/json', maxOutputTokens: 2560, temperature: 0.85 };
+          const r = await gfetch(
+            m,
+            key,
+            {
+              contents: [{ role: 'user', parts }],
+              generationConfig: genCfg,
+            },
+            18000
+          );
           if (!r.ok) {
             const t = await r.text();
             if (r.status === 401 || r.status === 403) throw new Error('AUTH_' + r.status + ': ' + t.slice(0, 90));
@@ -466,10 +545,33 @@ Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e
     return CATS.find((c) => c[0] === m) || CATS[18];
   }
 
+  let progTicker = null;
+  let currentProg = 0;
+
   function setProgress(p, txtStr) {
+    currentProg = Math.max(0, Math.min(1, p));
+    const pctNum = Math.round(currentProg * 100);
     $('aiBox').classList.remove('hidden');
-    $('aiBar').style.width = p * 100 + '%';
+    $('aiBar').style.width = pctNum + '%';
+    const pctEl = $('aiPct');
+    if (pctEl) pctEl.textContent = pctNum + '%';
     if (txtStr) $('aiStep').textContent = txtStr;
+  }
+
+  function startProgressTicker(targetCap = 0.88) {
+    stopProgressTicker();
+    progTicker = setInterval(() => {
+      if (currentProg < targetCap) {
+        setProgress(Math.min(targetCap, currentProg + 0.04));
+      }
+    }, 320);
+  }
+
+  function stopProgressTicker() {
+    if (progTicker) {
+      clearInterval(progTicker);
+      progTicker = null;
+    }
   }
 
   async function generate() {
@@ -479,6 +581,7 @@ Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e
     $('genStatus').textContent = `Cat #${cat[0]}…`;
     $('genBtn').disabled = true;
     setProgress(0.12, 'Planning commercial video…');
+    startProgressTicker(0.86);
     let spec = null;
     try {
       if (famPref === 'ai_code') {
@@ -490,7 +593,7 @@ Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e
         let res = null;
         let lastBad = null;
         for (let a = 1; a <= 3 && !fn; a++) {
-          res = await callGemini(parts, (m) => setProgress(0.25 + a * 0.2, `Try ${a}/3 · ${m}`));
+          res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.25 + a * 0.2), `Try ${a}/3 · ${m}`));
           try {
             fn = validateDrawCode(res.drawCode);
           } catch (e) {
@@ -512,30 +615,39 @@ Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e
           cat[0]
         );
       } else if (engine === 'ai' && getKeys().length) {
-        const parts = [
-          { text: specPrompt(cat, famPref) },
-          ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
-        ];
-        const res = await callGemini(parts, (m) => setProgress(0.45, m));
-        if (famPref !== 'AUTO') res.family = famPref;
-        spec = normSpec(res, cat[0]);
+        try {
+          const parts = [
+            { text: specPrompt(cat, famPref) },
+            ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
+          ];
+          const res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.38), m));
+          if (famPref !== 'AUTO') res.family = famPref;
+          spec = normSpec(res, cat[0]);
+        } catch (aiErr) {
+          setProgress(0.85, 'API busy — instant Offline Commercial Video');
+          showToast('API busy/limited — generated instantly via Offline Commercial Engine.', 'info');
+          spec = localSpec(cat[0], famPref, getUsed());
+        }
       } else {
         if (engine === 'ai') {
-          setProgress(0.5, 'No API key — using Offline Commercial Engine');
+          setProgress(0.6, 'No API key — using Offline Commercial Engine');
           showToast('No API key found; generated using Offline Commercial Engine.', 'info');
         }
         spec = localSpec(cat[0], famPref, getUsed());
       }
+      stopProgressTicker();
+      setProgress(0.92, 'Building animation stage & SEO…');
       applySpec(spec, true);
       addUsed(`${spec.topicName} [${signature(spec)}]`);
       $('genStatus').textContent = `Cat #${cat[0]} Ready`;
-      setProgress(1, 'Ready');
+      setProgress(1, 'Completed!');
     } catch (e) {
+      stopProgressTicker();
       $('genStatus').textContent = 'Error';
       showToast('Generation error: ' + e.message, 'bad');
     }
     $('genBtn').disabled = false;
-    setTimeout(() => $('aiBox').classList.add('hidden'), 1200);
+    setTimeout(() => $('aiBox').classList.add('hidden'), 1400);
     return spec;
   }
 
@@ -1308,6 +1420,7 @@ ${kwItems}
      INIT
   ================================================================ */
   fillCats();
+  fillModels(FREE_FLASH_MODELS);
   nextCatLabel();
   renderUsed();
   updateKeyBadges();
@@ -1317,11 +1430,10 @@ ${kwItems}
   (async () => {
     const k = getKeys();
     if (k.length) {
-      const ms = await loadModels(k[0]);
-      if (ms.length) {
-        MODEL_LIST = ms;
-        fillModels(ms);
-      }
+      const [ms, active] = await Promise.all([loadModels(k[0]), scanWorkingFreeModels(k[0])]);
+      if (active.length) VERIFIED_FAST_MODELS = active.map((a) => a.model);
+      if (ms.length) MODEL_LIST = ms;
+      fillModels(MODEL_LIST);
     }
   })();
 })();
