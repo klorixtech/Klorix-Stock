@@ -1506,6 +1506,7 @@ const Easing = {
 };
 
 let customDrawFunction = null;
+let customDrawMode = 'topleft'; // 'topleft' (standard WxH) or 'center' (origin 0,0)
 FAM.ai_code = () => {
   if (!customDrawFunction) {
     ctx.save();
@@ -1516,7 +1517,9 @@ FAM.ai_code = () => {
     return;
   }
   ctx.save();
-  ctx.translate(960, 540);
+  if (customDrawMode === 'center') {
+    ctx.translate(960, 540);
+  }
   try {
     customDrawFunction(
       ctx,

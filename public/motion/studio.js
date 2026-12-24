@@ -822,13 +822,64 @@ STRICT ADOBE STOCK QUALITY RULES:
 - NO shadowBlur (use crisp vector layering, radial/linear gradients, clean alpha rings & rim highlights instead).
 - Clean dark outlines or crisp polished flat/glassmorphic vector geometry; smooth seamless periodic loop using Math.sin/Math.cos(t * Math.PI * 2).
 - Frame 0 (t=0) MUST already look balanced, rich, and full-scale (scale >= 0.78).
-- Use origin (0,0) as canvas center, u = Math.min(W,H)/1080, t goes 0..1. palette has {primary, secondary, accent}.
+- COORDINATE SYSTEM: Standard 16:9 Canvas 2D coordinates where (0, 0) is the TOP-LEFT corner, width is W, height is H, and the EXACT CENTER is (W / 2, H / 2). Always center your main hero graphic symmetrically at (W / 2, H / 2) and keep it well inside the frame with comfortable margins!
+- Scale everything proportionally with u = Math.min(W, H) / 1080, t goes 0..1. palette has {primary, secondary, accent}.
 - Write 140–240+ lines of clean, bug-free Canvas 2D JavaScript (BODY only of: function(ctx, W, H, t, duration, palette, Easing)).
 - Recommended bg: "green" (if graphic has NO green), "blue" (if graphic has NO blue), or "black" (for glowing neon/tech graphics).
 Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f172a","secondaryColor":"#38bdf8","accentColor":"#f59e0b","titleBase":"34-52 char English commercial title","keywords":["45 lowercase english keywords"],"drawCode":"..."}`;
   }
 
-  function validateDrawCode(code) {
+  function analyzeFrameCenter(x, w, h) {
+    const img = x.getImageData(0, 0, w, h).data;
+    const sample = (px, py) => {
+      const idx = (py * w + px) * 4;
+      return [img[idx], img[idx + 1], img[idx + 2]];
+    };
+    const c0 = sample(4, 4);
+    const c1 = sample(w - 5, 4);
+    const c2 = sample(4, h - 5);
+    const c3 = sample(w - 5, h - 5);
+    const median = (arr) => arr.slice().sort((a, b) => a - b)[Math.floor(arr.length / 2)];
+    const bgR = median([c0[0], c1[0], c2[0], c3[0]]);
+    const bgG = median([c0[1], c1[1], c2[1], c3[1]]);
+    const bgB = median([c0[2], c1[2], c2[2], c3[2]]);
+
+    let count = 0;
+    let sumX = 0;
+    let sumY = 0;
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+    let edgeHits = 0;
+
+    for (let py = 0; py < h; py += 2) {
+      for (let px = 0; px < w; px += 2) {
+        const idx = (py * w + px) * 4;
+        const dr = img[idx] - bgR;
+        const dg = img[idx + 1] - bgG;
+        const db = img[idx + 2] - bgB;
+        if (dr * dr + dg * dg + db * db > 900) {
+          count++;
+          sumX += px;
+          sumY += py;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+          if (px <= 6 || px >= w - 7 || py <= 6 || py >= h - 7) edgeHits++;
+        }
+      }
+    }
+    if (count === 0) return { count: 0, cx: w / 2, cy: h / 2, dist: 1, edgeRatio: 1, span: 0 };
+    const cx = sumX / count;
+    const cy = sumY / count;
+    const dx = (cx - w / 2) / (w / 2);
+    const dy = (cy - h / 2) / (h / 2);
+    const dist = Math.hypot(dx, dy);
+    const edgeRatio = edgeHits / count;
+    const span = ((maxX - minX) / w + (maxY - minY) / h) / 2;
+    return { count, cx, cy, dist, edgeRatio, span };
+  }
+
+  function validateDrawCode(code, recBg, palObj) {
     if (!code || typeof code !== 'string') throw new Error('No drawCode');
     if (/fillText|strokeText/.test(code)) throw new Error('Text not allowed in freeform vector code');
     if (/shadowBlur\s*=\s*[1-9]/.test(code)) throw new Error('shadowBlur not allowed');
@@ -837,19 +888,50 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
     c.width = 480;
     c.height = 270;
     const x = c.getContext('2d', { willReadFrequently: true });
-    for (const t of [0.035, 0.3, 0.55, 0.9]) {
-      x.save();
-      x.fillStyle = '#00FF00';
-      x.fillRect(0, 0, 480, 270);
-      x.translate(240, 135);
-      fn(x, 480, 270, t, 8, { primary: '#1e293b', secondary: '#f59e0b', accent: '#ec4899' }, Easing);
-      x.restore();
-      const d = x.getImageData(0, 0, 480, 270).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 16) if (d[i] !== 0 || d[i + 1] !== 255 || d[i + 2] !== 0) n++;
-      if (n < 400) throw new Error('Empty frame at t=' + t);
+    const testTimes = [0.035, 0.3, 0.55, 0.9];
+    const testBg = (typeof BG_HEX === 'object' && recBg && BG_HEX[recBg]) ? BG_HEX[recBg] : '#00FF00';
+    const testPal = palObj || { primary: '#1e293b', secondary: '#f59e0b', accent: '#ec4899' };
+
+    const evalMode = (mode) => {
+      let minCount = Infinity;
+      let maxDist = 0;
+      let avgDist = 0;
+      let avgEdge = 0;
+      let avgCount = 0;
+      for (const t of testTimes) {
+        x.save();
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.fillStyle = testBg;
+        x.fillRect(0, 0, 480, 270);
+        if (mode === 'center') x.translate(240, 135);
+        fn(x, 480, 270, t, 8, testPal, Easing);
+        x.restore();
+        const m = analyzeFrameCenter(x, 480, 270);
+        minCount = Math.min(minCount, m.count);
+        maxDist = Math.max(maxDist, m.dist);
+        avgDist += m.dist;
+        avgEdge += m.edgeRatio;
+        avgCount += m.count;
+      }
+      avgDist /= testTimes.length;
+      avgEdge /= testTimes.length;
+      avgCount /= testTimes.length;
+      // Higher score = more visible artwork, closer to center, less clipped at edges
+      const score = minCount < 140 ? -1000 : avgCount * Math.max(0.08, 1 - avgDist * 1.15) * (1 - avgEdge * 0.45);
+      return { mode, minCount, maxDist, avgDist, avgEdge, avgCount, score };
+    };
+
+    const resTop = evalMode('topleft');
+    const resCenter = evalMode('center');
+    const best = resCenter.score > resTop.score * 1.05 ? resCenter : resTop;
+
+    if (best.minCount < 140) {
+      throw new Error('Empty or low-contrast frame');
     }
-    return fn;
+    if (best.avgDist > 0.36) {
+      throw new Error('Off-center composition (stuck near corner)');
+    }
+    return { fn, mode: best.mode };
   }
 
   /* ================================================================
@@ -970,20 +1052,29 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
         usedAiMode = 'local';
       } else if (famPref === 'ai_code' || famPref === 'AI_BEST') {
         const parts = [{ text: codePrompt(cat) }, ...refParts];
-        let fn = null;
+        let validated = null;
         let res = null;
         let lastBad = null;
         const tries = famPref === 'ai_code' ? 3 : 2;
-        for (let a = 1; a <= tries && !fn; a++) {
+        for (let a = 1; a <= tries && !validated; a++) {
           res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.22 + a * 0.22), `AI Custom Try ${a}/${tries} · ${m}`));
           try {
-            fn = validateDrawCode(res.drawCode);
+            validated = validateDrawCode(
+              res.drawCode,
+              res.recommendedBg,
+              {
+                primary: res.primaryColor || '#1e293b',
+                secondary: res.secondaryColor || '#38bdf8',
+                accent: res.accentColor || '#f59e0b',
+              }
+            );
           } catch (e) {
             lastBad = e;
           }
         }
-        if (fn && res) {
-          customDrawFunction = fn;
+        if (validated && res) {
+          customDrawFunction = validated.fn;
+          customDrawMode = validated.mode;
           const recBg = ['green', 'blue', 'black', 'white'].includes(res.recommendedBg) ? res.recommendedBg : 'black';
           spec = normSpec(
             {
