@@ -8,6 +8,7 @@
     { "source": "/klorix-wordmark.png", "destination": "/klorix-wordmark.png" },
     { "source": "/privacy.html", "destination": "/privacy.html" },
     { "source": "/terms.html", "destination": "/terms.html" },
+    { "source": "/googlec664060607fd0f5f.html", "destination": "/googlec664060607fd0f5f.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
