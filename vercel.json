@@ -6,6 +6,8 @@
     { "source": "/video_tagger.html", "destination": "/video_tagger.html" },
     { "source": "/logo.png", "destination": "/logo.png" },
     { "source": "/klorix-wordmark.png", "destination": "/klorix-wordmark.png" },
+    { "source": "/privacy.html", "destination": "/privacy.html" },
+    { "source": "/terms.html", "destination": "/terms.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

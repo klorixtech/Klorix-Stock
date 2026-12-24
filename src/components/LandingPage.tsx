@@ -738,7 +738,7 @@ export function LandingPage({
               </>
             )}
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-5 gap-y-2">
             <a href="#tools" className="hover:text-slate-200 transition-colors">
               Tools
             </a>
@@ -747,6 +747,12 @@ export function LandingPage({
             </a>
             <a href="#pricing" className="hover:text-slate-200 transition-colors">
               Pricing
+            </a>
+            <a href="./privacy.html" className="hover:text-slate-200 transition-colors">
+              Privacy Policy
+            </a>
+            <a href="./terms.html" className="hover:text-slate-200 transition-colors">
+              Terms
             </a>
             {!isLoggedIn && (
               <button
