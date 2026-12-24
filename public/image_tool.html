@@ -113,13 +113,18 @@
           <input id="manualTopic" type="text" placeholder="e.g. coffee cup, office team, growth chart, landscape..." />
         </div>
 
-        <!-- Reference Image/Video Dropzone -->
+        <!-- Reference Image/Video Dropzone + Video URL Input -->
         <div id="refBox" class="field hidden">
-          <label class="fld">Upload Reference Image or Video (রেফারেন্স দেখে নতুন ডিজাইন বানাবে)</label>
+          <label class="fld">Upload Reference Image/Video or Paste Video URL (ফাইল বা লিংক দিন)</label>
           <div id="refDrop" class="dropzone">
             <div>Drop PNG/JPG/MP4 here or click to upload</div>
           </div>
           <input id="refFile" type="file" accept="image/*,video/*" multiple class="hidden" />
+          <div class="ref-url-row">
+            <input id="refUrlInput" type="url" placeholder="https://... MP4 / WebM / YouTube / Image URL" />
+            <button id="refUrlBtn" type="button" class="btn sm cyan-outline">Add URL</button>
+          </div>
+          <div id="refUrlList" class="ref-url-list"></div>
           <div id="refThumbs" class="ref-thumbs"></div>
         </div>
 

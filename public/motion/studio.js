@@ -24,6 +24,7 @@
     baseKeywords: [],
     src: 'auto',
     refs: [],
+    refUrls: [],
     batchRunning: false,
     batchCancel: false,
   };
@@ -391,6 +392,241 @@
     return out;
   }
 
+  function safeHttpUrl(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return null;
+    if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(s)) s = 'https://' + s;
+    try {
+      const u = new URL(s);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      if (u.username || u.password) return null;
+      return u.href;
+    } catch {
+      return null;
+    }
+  }
+
+  function extractYouTubeId(urlStr) {
+    try {
+      const u = new URL(urlStr);
+      const host = u.hostname.replace(/^www\./, '').toLowerCase();
+      if (host === 'youtu.be') {
+        const id = u.pathname.replace(/^\//, '').split('/')[0];
+        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+      }
+      if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+        const v = u.searchParams.get('v');
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const m = u.pathname.match(/\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})/);
+        if (m) return m[1];
+      }
+    } catch {}
+    return null;
+  }
+
+  function imageUrlToJpegB64(urlStr) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const timer = setTimeout(() => {
+        img.src = '';
+        reject(new Error('Image URL timeout'));
+      }, 7000);
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const s = Math.min(1, 512 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round((img.naturalWidth || 512) * s));
+          c.height = Math.max(1, Math.round((img.naturalHeight || 512) * s));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('Could not load image from URL'));
+      };
+      img.src = urlStr;
+    });
+  }
+
+  function videoUrlFrames(urlStr, n = 6) {
+    return new Promise((resolve, reject) => {
+      const v = document.createElement('video');
+      v.crossOrigin = 'anonymous';
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = 'auto';
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        try {
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+        } catch {}
+      };
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      };
+      const timer = setTimeout(() => fail(new Error('Video URL timeout')), 9000);
+      v.onerror = () => fail(new Error('Video blocked or unreadable'));
+      v.onloadeddata = async () => {
+        try {
+          const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 1;
+          const s = Math.min(1, 512 / Math.max(v.videoWidth || 1, v.videoHeight || 1));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round((v.videoWidth || 512) * s));
+          c.height = Math.max(1, Math.round((v.videoHeight || 288) * s));
+          const out = [];
+          const steps = dur < 0.5 ? 1 : n;
+          for (let i = 0; i < steps; i++) {
+            v.currentTime = steps === 1 ? 0 : dur * (0.08 + (0.84 * i) / (steps - 1));
+            await new Promise((r, j) => {
+              const st = setTimeout(() => j(new Error('Seek timeout')), 3000);
+              v.onseeked = () => { clearTimeout(st); r(); };
+              v.onerror = () => { clearTimeout(st); j(new Error('Seek failed')); };
+            });
+            c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+            out.push(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+          }
+          if (!settled) {
+            settled = true;
+            cleanup();
+            resolve(out);
+          }
+        } catch (err) {
+          fail(err);
+        }
+      };
+      v.src = urlStr;
+    });
+  }
+
+  function renderRefMedia() {
+    const listEl = $('refUrlList');
+    if (listEl) {
+      listEl.textContent = '';
+      state.refUrls.forEach((entry, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'ref-url-chip';
+        chip.title = entry.url;
+        const label = document.createElement('span');
+        label.className = 'ref-url-text';
+        label.textContent = entry.label;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'ref-url-rm';
+        rm.setAttribute('aria-label', 'Remove URL');
+        rm.textContent = '×';
+        rm.onclick = () => {
+          state.refUrls.splice(idx, 1);
+          renderRefMedia();
+        };
+        chip.appendChild(label);
+        chip.appendChild(rm);
+        listEl.appendChild(chip);
+      });
+    }
+
+    const thumbs = $('refThumbs');
+    if (thumbs) {
+      thumbs.textContent = '';
+      state.refs.forEach((b) => {
+        const img = document.createElement('img');
+        img.src = 'data:image/jpeg;base64,' + b;
+        img.alt = 'Reference frame';
+        thumbs.appendChild(img);
+      });
+      if (state.refs.length || state.refUrls.length) {
+        const clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'btn sm';
+        clr.id = 'clrRef';
+        clr.textContent = 'Clear';
+        clr.onclick = () => {
+          state.refs = [];
+          state.refUrls = [];
+          renderRefMedia();
+        };
+        thumbs.appendChild(clr);
+      }
+    }
+  }
+
+  async function addRefFromUrl(rawUrl) {
+    const urlStr = safeHttpUrl(rawUrl);
+    if (!urlStr) {
+      showToast('Enter a valid http(s) video or image URL', 'bad');
+      return;
+    }
+    const btn = $('refUrlBtn');
+    const input = $('refUrlInput');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Loading…';
+    }
+    try {
+      const ytId = extractYouTubeId(urlStr);
+      const isDirectImg = /\.(png|jpe?g|webp|gif|avif|bmp)(\?|$)/i.test(urlStr);
+      const isDirectVid = /\.(mp4|webm|mov|m4v|ogv)(\?|$)/i.test(urlStr);
+      let label = urlStr.replace(/^https?:\/\/(www\.)?/i, '');
+      if (label.length > 42) label = label.slice(0, 39) + '…';
+      let captured = 0;
+
+      if (ytId) {
+        label = 'YouTube: ' + ytId;
+        try {
+          const b64 = await imageUrlToJpegB64(`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`);
+          state.refs.push(b64);
+          captured = 1;
+        } catch {}
+      } else if (isDirectImg) {
+        try {
+          const b64 = await imageUrlToJpegB64(urlStr);
+          state.refs.push(b64);
+          captured = 1;
+        } catch {}
+      } else if (isDirectVid) {
+        try {
+          const frames = await videoUrlFrames(urlStr, 6);
+          state.refs.push(...frames);
+          captured = frames.length;
+        } catch {}
+      } else {
+        try {
+          const b64 = await imageUrlToJpegB64(urlStr);
+          state.refs.push(b64);
+          captured = 1;
+        } catch {}
+      }
+
+      if (!state.refUrls.some((x) => x.url === urlStr)) {
+        state.refUrls.push({ url: urlStr, label });
+        state.refUrls = state.refUrls.slice(-4);
+      }
+      state.refs = state.refs.slice(-8);
+      renderRefMedia();
+      if (input) input.value = '';
+      if (captured > 0) {
+        showToast(`Added URL reference (${captured} frame${captured > 1 ? 's' : ''} captured)`, 'ok');
+      } else {
+        showToast('URL saved as reference context (preview blocked by site CORS)', 'info');
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Add URL';
+      }
+    }
+  }
+
   async function addRefs(files) {
     for (const f of files) {
       try {
@@ -405,16 +641,7 @@
       }
     }
     state.refs = state.refs.slice(-8);
-    $('refThumbs').innerHTML =
-      state.refs.map((b) => `<img src="data:image/jpeg;base64,${b}" alt="Reference frame" />`).join('') +
-      (state.refs.length ? ' <button type="button" class="btn sm" id="clrRef">Clear</button>' : '');
-    const c = $('clrRef');
-    if (c) {
-      c.onclick = () => {
-        state.refs = [];
-        $('refThumbs').innerHTML = '';
-      };
-    }
+    renderRefMedia();
   }
 
   $('refDrop').onclick = () => $('refFile').click();
@@ -429,6 +656,17 @@
     $('refDrop').classList.remove('drag');
     addRefs([...e.dataTransfer.files]);
   };
+  if ($('refUrlBtn')) {
+    $('refUrlBtn').onclick = () => addRefFromUrl($('refUrlInput')?.value || '');
+  }
+  if ($('refUrlInput')) {
+    $('refUrlInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addRefFromUrl(e.target.value);
+      }
+    });
+  }
 
   document.querySelectorAll('#srcTabs button').forEach((b) => {
     b.onclick = () => {
@@ -460,13 +698,15 @@ bg: green | blue | black | white (isolated overlay for keying) | scene (full env
   function specPrompt(cat, famPref) {
     const used = getUsed().slice(-60).join('; ');
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
-    const ref = state.src === 'ref' && state.refs.length;
+    const hasRefMedia = state.src === 'ref' && state.refs.length > 0;
+    const refUrlList = state.src === 'ref' && state.refUrls.length ? state.refUrls.map((x) => x.url).join(', ') : '';
     return `You are an Adobe Stock motion-graphics art director. Design ONE new, commercially useful 2D vector video for Adobe Stock category #${cat[0]} "${cat[1]}".
 The video is drawn by a fixed animation engine, so choose ONLY from this catalog:
 ${catalogText()}
 ${famPref && famPref !== 'AUTO' ? `REQUIRED family: ${famPref}.` : 'Choose the family that sells best for this category.'}
 ${topic ? `USER TOPIC: "${topic}" — build the closest match from the catalog.` : ''}
-${ref ? 'REFERENCE MEDIA IS ATTACHED: identify its subject, buyer use-case, style, motion and palette, then design a NEW original asset for the same buyer need using the catalog. Never copy logos, brands, characters, text or the exact composition.' : ''}
+${hasRefMedia ? 'REFERENCE MEDIA IS ATTACHED: identify its subject, buyer use-case, style, motion and palette, then design a NEW original asset for the same buyer need using the catalog. Never copy logos, brands, characters, text or the exact composition.' : ''}
+${refUrlList ? `REFERENCE VIDEO/IMAGE URLS: ${refUrlList} — use these links (and any attached preview frames) as inspiration for subject, mood, and buyer use-case, then create an original catalog asset.` : ''}
 RULES:
 - Practical, natural, searchable concept a video editor would actually buy (UI overlays, icons, icon packs, infographics, loaders, transitions, scenery). NEVER use human faces or cartoon characters.
 - Do NOT repeat these already-used concepts: [${used}]
@@ -481,9 +721,10 @@ Return JSON only:
   function codePrompt(cat) {
     const used = getUsed().slice(-60).join('; ');
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
-    const ref = state.src === 'ref' && state.refs.length;
+    const hasRefMedia = state.src === 'ref' && state.refs.length > 0;
+    const refUrlList = state.src === 'ref' && state.refUrls.length ? state.refUrls.map((x) => x.url).join(', ') : '';
     return `You are an elite Adobe Stock motion graphics engineer. Create a UNIQUE commercial 2D vector chroma-keyable overlay animation for Adobe Stock category #${cat[0]} "${cat[1]}".
-Avoid these used concepts: [${used}]. ${topic ? `User topic: "${topic}".` : ''} ${ref ? 'Reference media is attached: make an original asset for the same buyer need; never copy logos, text or exact composition.' : ''}
+Avoid these used concepts: [${used}]. ${topic ? `User topic: "${topic}".` : ''} ${hasRefMedia ? 'Reference media is attached: make an original asset for the same buyer need; never copy logos, text or exact composition.' : ''} ${refUrlList ? `Reference URLs: ${refUrlList}.` : ''}
 RULES: no brand logos; never call fillText/strokeText; NO human faces or cartoon people; no shadowBlur; crisp dark outlines (#0f172a, lineWidth >= 6*u); frame 0 must show the full graphic (scale >= 0.78); seamless smooth loop; rich detail (200+ lines, gradients, highlights, secondary motion).
 Write the BODY of: function(ctx, W, H, t, duration, palette, Easing). Origin is already at the canvas centre. u = Math.min(W,H)/1080. t goes 0..1. palette has primary, secondary, accent.
 Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#ec4899","titleBase":"32-45 char English title","keywords":["44 lowercase english keywords"],"drawCode":"..."}`;

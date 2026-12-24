@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "paymentConfig": {
+      "title": "PaymentConfig",
+      "description": "Public pricing and manual bKash/Nagad payment instructions editable by admins.",
+      "type": "object",
+      "properties": {
+        "baseMonthlyPrice": { "type": "number", "description": "Base monthly subscription price." },
+        "extraMonthDiscount": { "type": "number", "description": "Discount per additional month." },
+        "bkashNumber": { "type": "string", "description": "bKash payment number." },
+        "nagadNumber": { "type": "string", "description": "Nagad payment number." },
+        "paymentNote": { "type": "string", "description": "Checkout note shown to subscribers." },
+        "updatedAt": { "type": "number", "description": "Last update timestamp (ms)." }
+      },
+      "required": ["baseMonthlyPrice", "extraMonthDiscount", "bkashNumber", "nagadNumber"]
+    },
+    "siteContent": {
+      "title": "SiteContent",
+      "description": "Public site controls including WhatsApp support button, announcement banner, and main admin profile.",
+      "type": "object",
+      "properties": {
+        "whatsappEnabled": { "type": "boolean" },
+        "whatsappNumber": { "type": "string" },
+        "whatsappLabel": { "type": "string" },
+        "whatsappMessage": { "type": "string" },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string" },
+        "supportEmail": { "type": "string" },
+        "mainAdminTitle": { "type": "string" },
+        "mainAdminBio": { "type": "string" },
+        "mainAdminAvatarUrl": { "type": "string", "description": "Image URL or compressed data URL up to 980KB." },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["whatsappEnabled", "announcementEnabled"]
+    },
+    "siteMedia": {
+      "title": "SiteMedia",
+      "description": "Showcase images for landing page tools and services.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "imageUrl": { "type": "string", "description": "Image URL or compressed data URL up to 980KB." },
+        "sourceType": { "type": "string", "enum": ["url", "upload"] },
+        "updatedAt": { "type": "number" },
+        "updatedBy": { "type": "string" }
+      },
+      "required": ["id", "imageUrl", "sourceType", "updatedAt"]
+    },
+    "user": {
+      "title": "UserProfile",
+      "description": "User account, role, and subscription status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "subscriptionStatus": { "type": "string", "enum": ["none", "active", "expired", "revoked"] },
+        "planMonths": { "type": "number" },
+        "expiresAt": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "allowedTools": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["uid", "name", "email", "role", "subscriptionStatus", "planMonths", "expiresAt", "createdAt"]
+    },
+    "coupon": {
+      "title": "CouponCode",
+      "description": "Discount coupon codes redeemable by document ID lookup.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "discountValue": { "type": "number" },
+        "applicablePlans": { "type": "array", "items": { "type": "number" } },
+        "active": { "type": "boolean" },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "expiresAt": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "createdBy": { "type": "string" },
+        "note": { "type": "string" }
+      },
+      "required": ["code", "discountType", "discountValue", "applicablePlans", "active", "maxUses", "usedCount"]
+    },
+    "payment": {
+      "title": "PaymentRecord",
+      "description": "Manual bKash or Nagad subscription payment submissions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "months": { "type": "number" },
+        "amount": { "type": "number" },
+        "originalAmount": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "couponCode": { "type": "string" },
+        "method": { "type": "string", "enum": ["bKash", "Nagad"] },
+        "senderNumber": { "type": "string" },
+        "trxId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "submittedAt": { "type": "number" },
+        "reviewedAt": { "type": "number" },
+        "reviewedBy": { "type": "string" }
+      },
+      "required": ["userId", "months", "amount", "method", "senderNumber", "trxId", "status", "submittedAt"]
+    }
+  },
+  "firestore": {
+    "/settings/paymentConfig": {
+      "schema": { "$ref": "#/entities/paymentConfig" },
+      "description": "Singleton pricing and payment configuration document."
+    },
+    "/settings/siteContent": {
+      "schema": { "$ref": "#/entities/siteContent" },
+      "description": "Singleton site content and branding document."
+    },
+    "/siteMedia/{mediaId}": {
+      "schema": { "$ref": "#/entities/siteMedia" },
+      "description": "Tool and service showcase media documents."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/user" },
+      "description": "User profiles keyed by Firebase Auth UID."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/coupon" },
+      "description": "Coupon documents keyed by normalized uppercase coupon code."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/payment" },
+      "description": "Manual payment submissions pending admin review."
+    }
+  }
+}
