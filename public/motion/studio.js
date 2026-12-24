@@ -221,18 +221,30 @@
     lsSet('sms_model', $('modelSelect').value);
   };
 
-  // Verified active Gemini free-tier / Flash model priority (no deprecated 1.5/2.0/2.5 models)
+  // Task-smart model routing using the user's real free-tier Gemini models:
+  // - Heavy vector video coding & reference screenshot matching -> 3.7-flash > 3.6-flash > 3.5-flash > 3-flash-preview > 3.5-lite
+  // - Fast planning, catalog specs & 6-frame review -> 3.5-lite > 3.1-lite > flash-lite-latest > 3.5-flash
+  // Excluded (wrong modality / deprecated / paid-only): TTS, embeddings, image, live, 1.5/2.0/2.5, pro, gemini-4-*
+  const CODE_PRIORITY_MODELS = [
+    'gemini-3.7-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash',
+    'gemini-3-flash-preview',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+  ];
   const FREE_FLASH_MODELS = [
     'gemini-3.5-flash-lite',
-    'gemini-helium',
     'gemini-3.1-flash-lite',
-    'gemini-3-flash-preview',
     'gemini-flash-lite-latest',
+    'gemini-3.5-flash',
+    'gemini-3-flash-preview',
     'gemini-3.1-flash-lite-preview',
   ];
   const EXTRA_FREE_SELECTABLE = [
-    'gemini-3.5-flash',
     'gemini-3.7-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash',
   ];
   const PAID_OR_BLOCKED_RE =
     /(gemini-4|argon|hydrogen|neon|carbon|pro|thinking|tts|image|embedding|live|audio|omni|1\.5|2\.0|2\.5|exp|robotics|computer-use)/i;
@@ -324,7 +336,7 @@
     const cleanList = [
       ...new Set([...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS, ...EXTRA_FREE_SELECTABLE, ...(list || [])]),
     ].filter((m) => !PAID_OR_BLOCKED_RE.test(m));
-    sel.innerHTML = '<option value="AUTO">Auto (Fast Free: 3.5-lite → Helium → 3.1-lite)</option>';
+    sel.innerHTML = '<option value="AUTO">Auto (Smart: 3.7/3.6 Code · 3.5-lite Fast)</option>';
     for (const m of cleanList) {
       const o = document.createElement('option');
       o.value = m;
@@ -418,10 +430,14 @@
     };
   }
 
-  function modelCandidates() {
+  function modelCandidates(taskType = 'fast') {
     const v = $('modelSelect').value;
     if (v === 'CUSTOM') return [$('customModelInput').value.trim() || 'gemini-3.5-flash-lite'];
-    const auto = [...new Set([...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS])].slice(0, 5);
+    const basePool =
+      taskType === 'code'
+        ? [...CODE_PRIORITY_MODELS, ...VERIFIED_FAST_MODELS]
+        : [...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS];
+    const auto = [...new Set(basePool)].filter((m) => !PAID_OR_BLOCKED_RE.test(m)).slice(0, 6);
     return v === 'AUTO' ? auto : [v, ...auto.filter((m) => m !== v)];
   }
 
@@ -433,12 +449,12 @@
     return JSON.parse(t.slice(a, b + 1));
   }
 
-  async function callGemini(parts, onStatus) {
+  async function callGemini(parts, onStatus, taskType = 'fast') {
     const keys = getKeys();
     if (!keys.length) throw new Error('Add a Gemini API key first (or switch Engine to Offline Random).');
     let last = null;
     const maxKeyTries = Math.min(keys.length, 4);
-    const cands = modelCandidates().slice(0, 5);
+    const cands = modelCandidates(taskType).slice(0, 6);
     for (let ka = 0; ka < maxKeyTries; ka++) {
       const ki = (currentKeyIndex + ka) % keys.length;
       const key = keys[ki];
@@ -928,13 +944,13 @@ bg: green | blue | black | white (isolated overlay for keying) | scene (full env
       .map((x) => (x.clue ? `${x.site}: "${x.clue}" (${x.url})` : x.url))
       .join('; ');
     const parts = [];
-    if (refTitle) parts.push(`REFERENCE TITLE / STYLE GOAL: "${refTitle}"`);
-    if (clueLines) parts.push(`REFERENCE STOCK / VIDEO LINKS: ${clueLines}`);
+    if (refTitle) parts.push(`PRIMARY REFERENCE CONCEPT / STYLE: "${refTitle}"`);
+    if (clueLines) parts.push(`REFERENCE SOURCE LINKS: ${clueLines}`);
     if (state.refs.length > 0) {
-      parts.push(`REFERENCE MEDIA ATTACHED (${state.refs.length} frames): Analyze the subject, visual hierarchy, color palette, mood, and motion rhythm.`);
+      parts.push(`ATTACHED REFERENCE FRAMES (${state.refs.length} image(s)): Study the EXACT subject, silhouette, layout balance, focal composition, color mood, and motion style shown in these frames and build a high-craft vector recreation inspired directly by it.`);
     }
     if (!parts.length) return '';
-    return parts.join('\n') + '\nDesign a 100% ORIGINAL commercial Adobe Stock video inspired by this buyer need and aesthetic. Never copy brands, watermarks, logos, text, or exact copyrighted compositions.';
+    return parts.join('\n') + '\nHIGH-FIDELITY ADAPTATION RULE: Match the core subject, structure, palette mood, and commercial utility of this reference closely — do NOT invent an unrelated topic! Keep all drawing code, geometry, and details 100% original (zero logos, brands, text, faces, or watermarks).';
   }
 
   function specPrompt(cat, famPref) {
@@ -965,9 +981,7 @@ Return JSON only:
     const refCtx = getRefContextText();
     const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
     return `You are an elite Adobe Stock motion graphics director & Canvas 2D engineer (Session #${freshSeed}). Invent ONE brand-new, commercially useful 2D vector motion graphic animation for Adobe Stock category #${cat[0]} "${cat[1]}" (duration: ${state.duration}s).
-Avoid ALL already-used concepts (do NOT just change color, bg, or speed): [${used}].
-${topic ? `USER TOPIC: "${topic}" — design an original, visually rich animated graphic specifically for this topic.` : 'Pick a fresh, high-demand commercial concept buyers actually license on Adobe Stock (fintech widgets, analytics charts, medical icons, sustainability visuals, logistics, cybersecurity shields, ecommerce badges, abstract geometric loops, UI progress meters, etc.).'}
-${refCtx}
+${refCtx ? `${refCtx}\n` : `Avoid ALL already-used concepts (do NOT just change color, bg, or speed): [${used}].\n${topic ? `USER TOPIC: "${topic}" — design an original, visually rich animated graphic specifically for this topic.` : 'Pick a fresh, high-demand commercial concept buyers actually license on Adobe Stock (fintech widgets, analytics charts, medical icons, sustainability visuals, logistics, cybersecurity shields, ecommerce badges, abstract geometric loops, UI progress meters, etc.).'}`}` + `
 ART DIRECTION:
 - One clear hero subject, one clear buyer use case, harmonious 3–4 color palette, generous empty negative space (keep hero spanning ~55–70% of frame).
 MOTION DESIGN:
@@ -1130,7 +1144,7 @@ Return JSON only: {"topicName":"...","subject":"short 2-3 word noun","layout":"c
     const prompt = `Review these 6 animation frames (t=0, 0.16, 0.33, 0.50, 0.66, 0.83) for Adobe Stock commercial quality.
 Score each metric strictly 1–10 (10=excellent).
 Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note":"short 1-sentence feedback"}`;
-    const r = await callGemini([{ text: prompt }, ...imgs], onStatus);
+    const r = await callGemini([{ text: prompt }, ...imgs], onStatus, 'fast');
     const comp = Math.max(1, Math.min(10, Number(r.composition) || 7));
     const read = Math.max(1, Math.min(10, Number(r.readability) || 7));
     const mot = Math.max(1, Math.min(10, Number(r.motion) || 7));
@@ -1289,17 +1303,19 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
         const tries = famPref === 'ai_code' ? 3 : 2;
         showReviewBox(null);
         for (let a = 1; a <= tries && !validated; a++) {
-          res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.20 + a * 0.18), `AI Custom Try ${a}/${tries} · ${m}`));
+          res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.20 + a * 0.18), `AI Custom Try ${a}/${tries} · ${m}`), 'code');
           try {
-            // Phase 6: Originality guard rejects color/bg/speed clones & >3 variations
-            const origCheck = checkOriginality({
-              subject: res.subject || res.topicName,
-              topicName: res.topicName,
-              layout: res.layout || 'center',
-              motion: res.motion || 'loop',
-            });
-            if (!origCheck.ok) {
-              throw new Error(origCheck.reason);
+            // Phase 6: Originality guard rejects color/bg/speed clones & >3 variations (skip when iterating on user's own Reference)
+            if (state.src !== 'ref') {
+              const origCheck = checkOriginality({
+                subject: res.subject || res.topicName,
+                topicName: res.topicName,
+                layout: res.layout || 'center',
+                motion: res.motion || 'loop',
+              });
+              if (!origCheck.ok) {
+                throw new Error(origCheck.reason);
+              }
             }
             const palObj = {
               primary: res.primaryColor || '#1e293b',
@@ -1352,7 +1368,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
           // Real Gemini AI Art-Directed fallback (still 100% live AI, NOT offline preset!)
           setProgress(0.72, 'Refining with AI Art-Directed Vector Engine…');
           const specParts = [{ text: specPrompt(cat, 'AUTO') }, ...refParts];
-          const specRes = await callGemini(specParts, (m) => setProgress(Math.max(currentProg, 0.78), m));
+          const specRes = await callGemini(specParts, (m) => setProgress(Math.max(currentProg, 0.78), m), 'fast');
           spec = normSpec(specRes, cat[0]);
           usedAiMode = 'ai_catalog';
         } else {
@@ -1360,7 +1376,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
         }
       } else {
         const parts = [{ text: specPrompt(cat, famPref) }, ...refParts];
-        const res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.42), m));
+        const res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.42), m), 'fast');
         if (famPref !== 'AUTO') res.family = famPref;
         spec = normSpec(res, cat[0]);
         usedAiMode = 'ai_catalog';
