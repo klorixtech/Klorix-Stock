@@ -29,6 +29,11 @@
         "mainAdminTitle": { "type": "string" },
         "mainAdminBio": { "type": "string" },
         "mainAdminAvatarUrl": { "type": "string", "description": "Image URL or compressed data URL up to 980KB." },
+        "seoTitle": { "type": "string" },
+        "seoDescription": { "type": "string" },
+        "seoKeywords": { "type": "string" },
+        "seoOgImageUrl": { "type": "string" },
+        "googleSiteVerification": { "type": "string" },
         "updatedAt": { "type": "number" }
       },
       "required": ["whatsappEnabled", "announcementEnabled"]

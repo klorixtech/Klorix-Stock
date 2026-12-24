@@ -135,6 +135,13 @@ export function AdminDashboard({
   const [mainAdminTitle, setMainAdminTitle] = useState(siteContent.mainAdminTitle);
   const [mainAdminBio, setMainAdminBio] = useState(siteContent.mainAdminBio);
   const [mainAdminAvatarUrl, setMainAdminAvatarUrl] = useState(siteContent.mainAdminAvatarUrl);
+  const [seoTitle, setSeoTitle] = useState(siteContent.seoTitle || '');
+  const [seoDescription, setSeoDescription] = useState(siteContent.seoDescription || '');
+  const [seoKeywords, setSeoKeywords] = useState(siteContent.seoKeywords || '');
+  const [seoOgImageUrl, setSeoOgImageUrl] = useState(siteContent.seoOgImageUrl || '');
+  const [googleSiteVerification, setGoogleSiteVerification] = useState(
+    siteContent.googleSiteVerification || ''
+  );
   const [savingSiteContent, setSavingSiteContent] = useState(false);
 
   // Per-item image URL drafts for Tools & Services
@@ -171,6 +178,11 @@ export function AdminDashboard({
     setMainAdminTitle(siteContent.mainAdminTitle);
     setMainAdminBio(siteContent.mainAdminBio);
     setMainAdminAvatarUrl(siteContent.mainAdminAvatarUrl);
+    setSeoTitle(siteContent.seoTitle || '');
+    setSeoDescription(siteContent.seoDescription || '');
+    setSeoKeywords(siteContent.seoKeywords || '');
+    setSeoOgImageUrl(siteContent.seoOgImageUrl || '');
+    setGoogleSiteVerification(siteContent.googleSiteVerification || '');
   }, [siteContent]);
 
   // Sync URL inputs when Firestore siteMedia updates (only for URL-sourced entries; avoid putting huge data URLs inside text inputs)
@@ -716,11 +728,16 @@ export function AdminDashboard({
           mainAdminTitle: mainAdminTitle.trim() || 'Founder & Lead Administrator',
           mainAdminBio: mainAdminBio.trim(),
           mainAdminAvatarUrl: mainAdminAvatarUrl.trim(),
+          seoTitle: seoTitle.trim(),
+          seoDescription: seoDescription.trim(),
+          seoKeywords: seoKeywords.trim(),
+          seoOgImageUrl: seoOgImageUrl.trim(),
+          googleSiteVerification: googleSiteVerification.trim(),
           updatedAt: Date.now(),
         },
         { merge: true }
       );
-      onToast('WhatsApp বাটন, ব্যানার এবং Main Admin প্রোফাইল লাইভ আপডেট হয়েছে!', 'success');
+      onToast('SEO, WhatsApp বাটন, ব্যানার এবং Main Admin প্রোফাইল লাইভ আপডেট হয়েছে!', 'success');
     } catch (err) {
       console.error('Site content save error:', err);
       onToast('সেভ করতে সমস্যা হয়েছে: ' + ((err as Error)?.message || ''), 'error');
@@ -1944,6 +1961,90 @@ export function AdminDashboard({
                       </div>
                     </div>
 
+                    <div className="pt-4 border-t border-white/10 space-y-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-white">
+                          SEO &amp; Google Search Console
+                        </h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          টাইটেল, ডেসক্রিপশন, কিওয়ার্ড, শেয়ার ইমেজ ও Google ভেরিফিকেশন কোড এখান থেকে আপডেট করতে পারবেন।
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1">
+                          SEO Site Title
+                        </label>
+                        <input
+                          type="text"
+                          value={seoTitle}
+                          onChange={(e) => setSeoTitle(e.target.value)}
+                          placeholder="Klorix Stock – Adobe Stock 4K Video & Vector AI Studio"
+                          maxLength={120}
+                          className="w-full rounded-xl glass-input px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1">
+                          SEO Meta Description
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={seoDescription}
+                          onChange={(e) => setSeoDescription(e.target.value)}
+                          placeholder="Create 4K Adobe Stock videos, commercial vector images, and auto-injected XMP/IPTC keywords..."
+                          maxLength={320}
+                          className="w-full rounded-xl glass-input px-3.5 py-2 text-xs text-white placeholder:text-slate-500 resize-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1">
+                          SEO Keywords (কমা দিয়ে লিখুন)
+                        </label>
+                        <input
+                          type="text"
+                          value={seoKeywords}
+                          onChange={(e) => setSeoKeywords(e.target.value)}
+                          placeholder="Klorix Stock, Adobe Stock, 4K AI video generator, XMP metadata"
+                          maxLength={500}
+                          className="w-full rounded-xl glass-input px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1">
+                          SEO Share Image / Logo URL (og:image)
+                        </label>
+                        <input
+                          type="url"
+                          value={seoOgImageUrl}
+                          onChange={(e) => setSeoOgImageUrl(e.target.value)}
+                          placeholder="https://stock.klorixtech.com/logo.png"
+                          maxLength={500}
+                          className="w-full rounded-xl glass-input px-3.5 py-2.5 text-xs font-mono text-white placeholder:text-slate-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-300 mb-1">
+                          Google Search Console Verification Code (HTML Tag content)
+                        </label>
+                        <input
+                          type="text"
+                          value={googleSiteVerification}
+                          onChange={(e) => setGoogleSiteVerification(e.target.value)}
+                          placeholder="যেমন: AbCdEf123456... (শুধু content এর ভেতরের কোড)"
+                          maxLength={160}
+                          className="w-full rounded-xl glass-input px-3.5 py-2.5 text-xs font-mono text-white placeholder:text-slate-500"
+                        />
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          টিপস: GitHub Pages কাস্টম ডোমেইনের জন্য Google Search Console-এ <strong>DNS TXT record</strong> দিয়ে ভেরিফাই করা সবচেয়ে দ্রুত ও নির্ভরযোগ্য।
+                        </p>
+                      </div>
+                    </div>
+
                     <button
                       type="submit"
                       disabled={savingSiteContent}
@@ -1954,7 +2055,7 @@ export function AdminDashboard({
                       ) : (
                         <Save className="w-4 h-4" />
                       )}
-                      <span>Save Site &amp; WhatsApp Settings</span>
+                      <span>Save Site, SEO &amp; WhatsApp Settings</span>
                     </button>
                   </section>
 

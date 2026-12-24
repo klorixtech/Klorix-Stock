@@ -69,6 +69,11 @@ service cloud.firestore {
         && (!('mainAdminTitle' in data) || (data.mainAdminTitle is string && data.mainAdminTitle.size() <= 160))
         && (!('mainAdminBio' in data) || (data.mainAdminBio is string && data.mainAdminBio.size() <= 2000))
         && (!('mainAdminAvatarUrl' in data) || (data.mainAdminAvatarUrl is string && data.mainAdminAvatarUrl.size() <= 980000))
+        && (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 160))
+        && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 400))
+        && (!('seoKeywords' in data) || (data.seoKeywords is string && data.seoKeywords.size() <= 600))
+        && (!('seoOgImageUrl' in data) || (data.seoOgImageUrl is string && data.seoOgImageUrl.size() <= 600))
+        && (!('googleSiteVerification' in data) || (data.googleSiteVerification is string && data.googleSiteVerification.size() <= 200))
         && (!('updatedAt' in data) || data.updatedAt is number);
     }
 

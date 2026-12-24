@@ -18,6 +18,11 @@ export interface SiteContentConfig {
   mainAdminTitle: string;
   mainAdminBio: string;
   mainAdminAvatarUrl: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  seoOgImageUrl?: string;
+  googleSiteVerification?: string;
   updatedAt?: number;
 }
 
@@ -156,6 +161,13 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   mainAdminTitle: 'Founder & Lead Administrator',
   mainAdminBio: 'Klorix Stock Creator Suite — Platform Owner & Operations Lead',
   mainAdminAvatarUrl: '',
+  seoTitle: 'Klorix Stock – Adobe Stock 4K Video & Vector AI Studio',
+  seoDescription:
+    'Create 4K Adobe Stock videos, commercial vector images, and auto-injected XMP/IPTC keywords across all 21 official categories with Klorix Stock Creator Suite.',
+  seoKeywords:
+    'Klorix Stock, Klorix Tech, Adobe Stock, Adobe Stock contributor tools, 4K AI video generator, Adobe Stock vector generator, XMP metadata injector, IPTC metadata',
+  seoOgImageUrl: 'https://stock.klorixtech.com/logo.png',
+  googleSiteVerification: '',
 };
 
 export function buildWhatsAppHref(number: string, message?: string): string {

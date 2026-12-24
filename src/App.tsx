@@ -183,6 +183,23 @@ export default function App() {
               : DEFAULT_SITE_CONTENT.mainAdminBio,
           mainAdminAvatarUrl:
             typeof d.mainAdminAvatarUrl === 'string' ? d.mainAdminAvatarUrl.trim() : '',
+          seoTitle: typeof d.seoTitle === 'string' ? d.seoTitle.trim() : DEFAULT_SITE_CONTENT.seoTitle,
+          seoDescription:
+            typeof d.seoDescription === 'string'
+              ? d.seoDescription.trim()
+              : DEFAULT_SITE_CONTENT.seoDescription,
+          seoKeywords:
+            typeof d.seoKeywords === 'string'
+              ? d.seoKeywords.trim()
+              : DEFAULT_SITE_CONTENT.seoKeywords,
+          seoOgImageUrl:
+            typeof d.seoOgImageUrl === 'string'
+              ? d.seoOgImageUrl.trim()
+              : DEFAULT_SITE_CONTENT.seoOgImageUrl,
+          googleSiteVerification:
+            typeof d.googleSiteVerification === 'string'
+              ? d.googleSiteVerification.trim()
+              : '',
           updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : undefined,
         });
       },
@@ -193,6 +210,52 @@ export default function App() {
 
     return () => unsub();
   }, []);
+
+  // Sync Admin-editable SEO & Google Search Console verification tags into <head>
+  useEffect(() => {
+    const upsertMeta = (attr: 'name' | 'property', key: string, value?: string) => {
+      const trimmed = (value || '').trim();
+      const selector = `meta[${attr}="${key}"]`;
+      let el = document.head.querySelector<HTMLMetaElement>(selector);
+      if (!trimmed) {
+        if (attr === 'name' && key === 'google-site-verification' && el) {
+          el.remove();
+        }
+        return;
+      }
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', trimmed);
+    };
+
+    if (siteContent.seoTitle) {
+      document.title = siteContent.seoTitle;
+      upsertMeta('property', 'og:title', siteContent.seoTitle);
+      upsertMeta('name', 'twitter:title', siteContent.seoTitle);
+    }
+    if (siteContent.seoDescription) {
+      upsertMeta('name', 'description', siteContent.seoDescription);
+      upsertMeta('property', 'og:description', siteContent.seoDescription);
+      upsertMeta('name', 'twitter:description', siteContent.seoDescription);
+    }
+    if (siteContent.seoKeywords) {
+      upsertMeta('name', 'keywords', siteContent.seoKeywords);
+    }
+    if (siteContent.seoOgImageUrl) {
+      upsertMeta('property', 'og:image', siteContent.seoOgImageUrl);
+      upsertMeta('name', 'twitter:image', siteContent.seoOgImageUrl);
+    }
+    upsertMeta('name', 'google-site-verification', siteContent.googleSiteVerification);
+  }, [
+    siteContent.seoTitle,
+    siteContent.seoDescription,
+    siteContent.seoKeywords,
+    siteContent.seoOgImageUrl,
+    siteContent.googleSiteVerification,
+  ]);
 
   // Real-time listener for siteMedia collection (custom images for Tools & Services)
   useEffect(() => {
