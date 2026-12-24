@@ -45,15 +45,8 @@
 </head>
 <body>
 
-  <!-- CLEAN TOP BAR -->
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark">VM</div>
-      <div style="min-width:0;">
-        <div class="brand-title">AI Video Maker Studio</div>
-        <div class="brand-sub">Unique Adobe Stock Motion Graphics · Reference URL/Image Scan · 4K H.264 &amp; XMP</div>
-      </div>
-    </div>
+  <!-- SLIM STATUS STRIP (NO DUPLICATE BRANDING) -->
+  <header class="topbar slim">
     <div class="top-status">
       <div class="stat-chip">Encoder: <span id="encChip" class="mono cy">Checking…</span></div>
       <div class="stat-chip">API Key: <span id="activeKeyBadge" class="mono am">None</span></div>
@@ -187,7 +180,7 @@
 
         <!-- Collapsible Batch & Used History (keeps screen clean) -->
         <details class="studio-fold">
-          <summary>Batch Render &amp; Used Topics (<span id="usedCount" class="mono">0</span>)</summary>
+          <summary><span>Batch Render &amp; Used Topics (<span id="usedCount" class="mono">0</span>)</span></summary>
           <div class="studio-fold-body">
             <div class="batch-box" style="margin-top:0;">
               <div class="row">

@@ -46,6 +46,25 @@ export function SubscriberDashboard({
   const [iframeKey, setIframeKey] = useState(0);
   const [grantReady, setGrantReady] = useState(false);
   const [activeToolId, setActiveToolId] = useState<string>(DEFAULT_ACTIVE_TOOL_ID);
+  const [showAdminNotice, setShowAdminNotice] = useState<boolean>(() => {
+    if (!isAdmin) return false;
+    try {
+      return sessionStorage.getItem('klorix_admin_notice_seen_v1') !== '1';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    if (!isAdmin || !showAdminNotice) return;
+    try {
+      sessionStorage.setItem('klorix_admin_notice_seen_v1', '1');
+    } catch {
+      // ignore storage errors
+    }
+    const t = window.setTimeout(() => setShowAdminNotice(false), 4500);
+    return () => window.clearTimeout(t);
+  }, [isAdmin, showAdminNotice]);
 
   const expiresAt = userProfile?.expiresAt || 0;
   const activeTool = STUDIO_TOOLS.find((t) => t.id === activeToolId) || STUDIO_TOOLS[0];
@@ -208,16 +227,25 @@ export function SubscriberDashboard({
 
         {/* Second Compact Row: Live Countdown + Real-Time Usage + Mobile Tool Tabs */}
         <div className="mt-2 pt-2 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] sm:text-xs">
-          {/* Live Countdown Timer */}
-          <div className="inline-flex items-center gap-1.5 text-slate-200">
-            <Clock className="w-3.5 h-3.5 text-[#ff4d94] shrink-0" />
+          {/* Left: Non-admin live countdown, OR one-time Admin Unlimited Access notice */}
+          <div className="inline-flex items-center gap-1.5 text-slate-200 min-w-0">
             {isAdmin ? (
-              <span className="font-semibold text-emerald-400">Admin Unlimited Access</span>
+              showAdminNotice ? (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  Admin Unlimited Access
+                </span>
+              ) : (
+                <span className="sr-only">Admin mode</span>
+              )
             ) : (
-              <span className="font-mono tabular-nums text-slate-100">
-                <span className="text-slate-400 font-sans mr-1">মেয়াদ বাকি:</span>
-                <strong className="text-amber-300 font-semibold">{countdown.text}</strong>
-              </span>
+              <>
+                <Clock className="w-3.5 h-3.5 text-[#ff4d94] shrink-0" />
+                <span className="font-mono tabular-nums text-slate-100">
+                  <span className="text-slate-400 font-sans mr-1">মেয়াদ বাকি:</span>
+                  <strong className="text-amber-300 font-semibold">{countdown.text}</strong>
+                </span>
+              </>
             )}
           </div>
 

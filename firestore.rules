@@ -251,7 +251,8 @@ service cloud.firestore {
     // Anonymous visitor analytics (create-only by any visitor with strict schema; read/delete by Admins only)
     match /visits/{visitId} {
       allow create: if isValidId(visitId) && isValidVisitCreate(incoming());
-      allow read, delete: if isAdmin() && isValidId(visitId);
+      allow get, delete: if isAdmin() && isValidId(visitId);
+      allow list: if isAdmin();
       allow update: if false;
     }
   }

@@ -33,6 +33,7 @@ body {
   font-size: 12.5px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 .mono {
@@ -68,6 +69,12 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+}
+.topbar.slim {
+  justify-content: flex-end;
+  padding: 5px 12px;
+  background: rgba(6, 9, 17, 0.52);
+  border-bottom: 1px solid rgba(51, 65, 85, 0.35);
 }
 .brand {
   display: flex;
@@ -152,6 +159,7 @@ body {
   border-radius: 11px;
   padding: 10px 11px;
   box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.72);
+  min-width: 0;
 }
 .card.border-cyan { border-color: rgba(34, 211, 238, 0.34); }
 .card.border-amber { border-color: rgba(245, 158, 11, 0.38); }
