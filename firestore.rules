@@ -149,6 +149,27 @@ service cloud.firestore {
         && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 200));
     }
 
+    function isValidVisitCreate(data) {
+      return data.keys().hasOnly([
+          'visitedAt', 'dayKey', 'referrerSource', 'referrerHost',
+          'deviceType', 'os', 'browser', 'country', 'city',
+          'timezone', 'language', 'screen', 'landingPath'
+        ])
+        && data.visitedAt is number
+        && data.dayKey is string && data.dayKey.size() == 10
+        && data.referrerSource is string && data.referrerSource.size() <= 60
+        && data.referrerHost is string && data.referrerHost.size() <= 120
+        && data.deviceType in ['Mobile', 'Tablet', 'Desktop']
+        && data.os is string && data.os.size() <= 40
+        && data.browser is string && data.browser.size() <= 40
+        && data.country is string && data.country.size() <= 80
+        && data.city is string && data.city.size() <= 80
+        && data.timezone is string && data.timezone.size() <= 80
+        && data.language is string && data.language.size() <= 32
+        && data.screen is string && data.screen.size() <= 32
+        && data.landingPath is string && data.landingPath.size() <= 160;
+    }
+
     // Public pricing & payment config (readable on landing page, editable by Admin only)
     match /settings/paymentConfig {
       allow get: if true;
@@ -220,6 +241,13 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(paymentId) && isValidPaymentCreate(incoming());
       allow update: if isAdmin() && isValidId(paymentId) && isValidPaymentUpdate(incoming());
       allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // Anonymous visitor analytics (create-only by any visitor with strict schema; read/delete by Admins only)
+    match /visits/{visitId} {
+      allow create: if isValidId(visitId) && isValidVisitCreate(incoming());
+      allow read, delete: if isAdmin() && isValidId(visitId);
+      allow update: if false;
     }
   }
 }

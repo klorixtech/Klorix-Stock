@@ -8,6 +8,7 @@ import { LandingPage } from './components/LandingPage';
 import { SubscriberDashboard } from './components/SubscriberDashboard';
 import { SubscriptionCheckout } from './components/SubscriptionCheckout';
 import { WhatsAppButton } from './components/WhatsAppButton';
+import { logSiteVisit } from './lib/analytics';
 import { auth, db, ensureUserDocument, isUserAdmin } from './lib/firebase';
 import {
   DEFAULT_PAYMENT_CONFIG,
@@ -85,6 +86,14 @@ export default function App() {
     } catch {
       // Ignore history API errors in restricted contexts
     }
+  }, []);
+
+  // Log one anonymous visit per browser session (deferred so initial render is never blocked)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void logSiteVisit();
+    }, 600);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // Real-time listener for settings/paymentConfig

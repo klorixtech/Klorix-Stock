@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /tool_10.html
+Disallow: /image_tool.html
+Disallow: /image_tagger.html
+Disallow: /video_tagger.html
+
+Sitemap: https://stock.klorixtech.com/sitemap.xml

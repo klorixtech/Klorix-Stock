@@ -104,6 +104,27 @@
         "reviewedBy": { "type": "string" }
       },
       "required": ["userId", "months", "amount", "method", "senderNumber", "trxId", "status", "submittedAt"]
+    },
+    "visit": {
+      "title": "VisitorRecord",
+      "description": "Anonymous session-level visitor analytics log readable only by admins.",
+      "type": "object",
+      "properties": {
+        "visitedAt": { "type": "number" },
+        "dayKey": { "type": "string" },
+        "referrerSource": { "type": "string" },
+        "referrerHost": { "type": "string" },
+        "deviceType": { "type": "string", "enum": ["Mobile", "Tablet", "Desktop"] },
+        "os": { "type": "string" },
+        "browser": { "type": "string" },
+        "country": { "type": "string" },
+        "city": { "type": "string" },
+        "timezone": { "type": "string" },
+        "language": { "type": "string" },
+        "screen": { "type": "string" },
+        "landingPath": { "type": "string" }
+      },
+      "required": ["visitedAt", "dayKey", "referrerSource", "deviceType", "country"]
     }
   },
   "firestore": {
@@ -130,6 +151,10 @@
     "/payments/{paymentId}": {
       "schema": { "$ref": "#/entities/payment" },
       "description": "Manual payment submissions pending admin review."
+    },
+    "/visits/{visitId}": {
+      "schema": { "$ref": "#/entities/visit" },
+      "description": "Anonymous session-level site visit records for Admin Panel analytics."
     }
   }
 }

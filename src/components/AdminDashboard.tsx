@@ -6,11 +6,15 @@ import {
   doc,
   getDoc,
   increment,
+  limit,
   onSnapshot,
+  orderBy,
+  query,
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import {
+  BarChart3,
   Check,
   Clock,
   Copy,
@@ -60,13 +64,15 @@ import {
   type SiteContentConfig,
   type SiteMediaMap,
   type UserProfile,
+  type VisitorRecord,
 } from '../types/klorix';
+import { AdminAnalyticsPanel } from './AdminAnalyticsPanel';
 import { BrandLogo } from './BrandLogo';
 import { SubscriberDashboard } from './SubscriberDashboard';
 import { TechCircuitBackdrop } from './TechCircuitBackdrop';
 import { ToolInterfacePreview } from './ToolInterfacePreview';
 
-type AdminTab = 'pending' | 'history' | 'users' | 'coupons' | 'site' | 'settings' | 'studio';
+type AdminTab = 'pending' | 'history' | 'users' | 'coupons' | 'analytics' | 'site' | 'settings' | 'studio';
 
 interface AdminDashboardProps {
   user: User;
@@ -93,6 +99,8 @@ export function AdminDashboard({
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [coupons, setCoupons] = useState<CouponCode[]>([]);
+  const [visits, setVisits] = useState<VisitorRecord[]>([]);
+  const [visitsPermError, setVisitsPermError] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -298,10 +306,48 @@ export function AdminDashboard({
       }
     );
 
+    const visitsQuery = query(
+      collection(db, 'visits'),
+      orderBy('visitedAt', 'desc'),
+      limit(300)
+    );
+    const unsubVisits = onSnapshot(
+      visitsQuery,
+      (snap) => {
+        const list: VisitorRecord[] = snap.docs.map((d) => {
+          const data = d.data();
+          const dt = data.deviceType;
+          return {
+            id: d.id,
+            visitedAt: Number(data.visitedAt || 0),
+            dayKey: String(data.dayKey || ''),
+            referrerSource: String(data.referrerSource || 'Direct'),
+            referrerHost: String(data.referrerHost || ''),
+            deviceType: dt === 'Mobile' || dt === 'Tablet' ? dt : 'Desktop',
+            os: String(data.os || 'Other'),
+            browser: String(data.browser || 'Other'),
+            country: String(data.country || 'Unknown'),
+            city: String(data.city || ''),
+            timezone: String(data.timezone || ''),
+            language: String(data.language || ''),
+            screen: String(data.screen || ''),
+            landingPath: String(data.landingPath || '/'),
+          };
+        });
+        setVisits(list);
+        setVisitsPermError(false);
+      },
+      (err) => {
+        console.error('Admin visits listener error:', err);
+        setVisitsPermError(true);
+      }
+    );
+
     return () => {
       unsubUsers();
       unsubPayments();
       unsubCoupons();
+      unsubVisits();
     };
   }, []);
 
@@ -830,11 +876,24 @@ export function AdminDashboard({
     );
   }
 
+  async function handleDeleteVisit(visitId: string) {
+    setBusyId(`visit-${visitId}`);
+    try {
+      await deleteDoc(doc(db, 'visits', visitId));
+      onToast('ভিজিট লগ ডিলিট হয়েছে।', 'info');
+    } catch {
+      onToast('ভিজিট লগ ডিলিট করতে সমস্যা হয়েছে।', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const tabs: { id: AdminTab; label: string; count?: number; icon: typeof Clock }[] = [
     { id: 'pending', label: 'Pending Payments', count: pendingPayments.length, icon: Clock },
     { id: 'history', label: 'Payment History', icon: History },
     { id: 'users', label: 'Members & Admins', count: users.length, icon: Users },
     { id: 'coupons', label: 'Coupon Codes', count: coupons.length, icon: Tag },
+    { id: 'analytics', label: 'Visitor Analytics', count: visits.length, icon: BarChart3 },
     { id: 'site', label: 'Tools, Media & WhatsApp', icon: Sliders },
     { id: 'settings', label: 'Price & Payment', icon: Settings },
     { id: 'studio', label: 'Creator Studio', icon: Film },
@@ -2193,6 +2252,16 @@ export function AdminDashboard({
                   </div>
                 </section>
               </div>
+            )}
+
+            {/* TAB: VISITOR ANALYTICS */}
+            {activeTab === 'analytics' && (
+              <AdminAnalyticsPanel
+                visits={visits}
+                permissionError={visitsPermError}
+                onDeleteVisit={handleDeleteVisit}
+                busyId={busyId}
+              />
             )}
 
             {/* TAB 6: PRICE & PAYMENT SETTINGS */}

@@ -43,6 +43,23 @@ export interface UserProfile {
   allowedTools?: string[];
 }
 
+export interface VisitorRecord {
+  id: string;
+  visitedAt: number;
+  dayKey: string;
+  referrerSource: string;
+  referrerHost: string;
+  deviceType: 'Mobile' | 'Tablet' | 'Desktop';
+  os: string;
+  browser: string;
+  country: string;
+  city: string;
+  timezone: string;
+  language: string;
+  screen: string;
+  landingPath: string;
+}
+
 export type PaymentMethod = 'bKash' | 'Nagad';
 export type PaymentStatus = 'pending' | 'approved' | 'rejected';
 
