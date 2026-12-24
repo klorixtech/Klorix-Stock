@@ -509,6 +509,64 @@
     });
   }
 
+  function parseUrlTopicClues(urlStr) {
+    try {
+      const u = new URL(urlStr);
+      const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+      const segments = u.pathname
+        .split('/')
+        .map((s) => decodeURIComponent(s || '').trim())
+        .filter((s) => s && !/^\d+$/.test(s));
+
+      // Remove common stock route noise segments
+      const stop = new Set([
+        'video', 'videos', 'clip', 'clips', 'footage', 'stock', 'photo', 'photos',
+        'image', 'images', 'vector', 'vectors', 'illustration', 'illustrations',
+        'template', 'templates', 'en', 'us', 'uk', 'watch', 'shorts', 'embed',
+        'item', 'asset', 'assets', 'media', 'search', 'free', 'download', 'html', 'mp4', 'webm', 'mov',
+      ]);
+
+      let best = '';
+      for (const seg of segments) {
+        const cleaned = seg
+          .replace(/\.[a-z0-9]{2,5}$/i, '')
+          .replace(/[-_]+/g, ' ')
+          .replace(/\b\d{5,}\b/g, ' ')
+          .replace(/[^a-zA-Z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const words = cleaned.split(' ').filter((w) => w.length > 1 && !stop.has(w.toLowerCase()));
+        const candidate = words.join(' ').trim();
+        if (candidate.length > best.length) best = candidate;
+      }
+
+      const site = /adobe\./i.test(host)
+        ? 'Adobe Stock'
+        : /shutterstock\./i.test(host)
+          ? 'Shutterstock'
+          : /pexels\./i.test(host)
+            ? 'Pexels'
+            : /pixabay\./i.test(host)
+              ? 'Pixabay'
+              : /vecteezy\./i.test(host)
+                ? 'Vecteezy'
+                : /youtube\.|youtu\.be/i.test(host)
+                  ? 'YouTube'
+                  : /vimeo\./i.test(host)
+                    ? 'Vimeo'
+                    : /istockphoto\./i.test(host)
+                      ? 'iStock'
+                      : /gettyimages\./i.test(host)
+                        ? 'Getty'
+                        : host;
+
+      const clue = best ? best.charAt(0).toUpperCase() + best.slice(1) : '';
+      return { site, clue: clue.slice(0, 120) };
+    } catch {
+      return { site: 'Link', clue: '' };
+    }
+  }
+
   function renderRefMedia() {
     const listEl = $('refUrlList');
     if (listEl) {
@@ -517,9 +575,17 @@
         const chip = document.createElement('span');
         chip.className = 'ref-url-chip';
         chip.title = entry.url;
+        const wrap = document.createElement('span');
         const label = document.createElement('span');
         label.className = 'ref-url-text';
         label.textContent = entry.label;
+        wrap.appendChild(label);
+        if (entry.clue) {
+          const clueEl = document.createElement('small');
+          clueEl.className = 'ref-url-clue';
+          clueEl.textContent = 'Topic: ' + entry.clue;
+          wrap.appendChild(clueEl);
+        }
         const rm = document.createElement('button');
         rm.type = 'button';
         rm.className = 'ref-url-rm';
@@ -529,7 +595,7 @@
           state.refUrls.splice(idx, 1);
           renderRefMedia();
         };
-        chip.appendChild(label);
+        chip.appendChild(wrap);
         chip.appendChild(rm);
         listEl.appendChild(chip);
       });
@@ -553,6 +619,7 @@
         clr.onclick = () => {
           state.refs = [];
           state.refUrls = [];
+          if ($('refTitleInput')) $('refTitleInput').value = '';
           renderRefMedia();
         };
         thumbs.appendChild(clr);
@@ -563,21 +630,22 @@
   async function addRefFromUrl(rawUrl) {
     const urlStr = safeHttpUrl(rawUrl);
     if (!urlStr) {
-      showToast('Enter a valid http(s) video or image URL', 'bad');
+      showToast('Enter a valid http(s) Adobe Stock, YouTube, MP4, or image URL', 'bad');
       return;
     }
     const btn = $('refUrlBtn');
     const input = $('refUrlInput');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Loading…';
+      btn.textContent = 'Scanning…';
     }
     try {
       const ytId = extractYouTubeId(urlStr);
+      const { site, clue } = parseUrlTopicClues(urlStr);
       const isDirectImg = /\.(png|jpe?g|webp|gif|avif|bmp)(\?|$)/i.test(urlStr);
       const isDirectVid = /\.(mp4|webm|mov|m4v|ogv)(\?|$)/i.test(urlStr);
-      let label = urlStr.replace(/^https?:\/\/(www\.)?/i, '');
-      if (label.length > 42) label = label.slice(0, 39) + '…';
+      let label = site + (clue ? ' · ' + clue.slice(0, 34) : ' reference');
+      if (label.length > 46) label = label.slice(0, 43) + '…';
       let captured = 0;
 
       if (ytId) {
@@ -607,22 +675,28 @@
         } catch {}
       }
 
+      if (clue && $('refTitleInput') && !$('refTitleInput').value.trim()) {
+        $('refTitleInput').value = clue;
+      }
+
       if (!state.refUrls.some((x) => x.url === urlStr)) {
-        state.refUrls.push({ url: urlStr, label });
+        state.refUrls.push({ url: urlStr, label, site, clue });
         state.refUrls = state.refUrls.slice(-4);
       }
       state.refs = state.refs.slice(-8);
       renderRefMedia();
       if (input) input.value = '';
       if (captured > 0) {
-        showToast(`Added URL reference (${captured} frame${captured > 1 ? 's' : ''} captured)`, 'ok');
+        showToast(`Scanned ${site} (${captured} frame${captured > 1 ? 's' : ''} captured${clue ? ' + title' : ''})`, 'ok');
+      } else if (clue) {
+        showToast(`Scanned ${site} title: "${clue}" — upload a screenshot too for exact visual matching`, 'info');
       } else {
-        showToast('URL saved as reference context (preview blocked by site CORS)', 'info');
+        showToast('Link saved — add a screenshot or title note for an even closer match', 'info');
       }
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = 'Add URL';
+        btn.textContent = 'Scan URL';
       }
     }
   }
@@ -695,39 +769,63 @@ ICON STYLES: flat, glossy, line, neon (only on black/white), badge.  ICON ANIMAT
 bg: green | blue | black | white (isolated overlay for keying) | scene (full environment).`;
   }
 
+  function getRefContextText() {
+    if (state.src !== 'ref') return '';
+    const refTitle = ($('refTitleInput')?.value || '').trim();
+    const clueLines = state.refUrls
+      .map((x) => (x.clue ? `${x.site}: "${x.clue}" (${x.url})` : x.url))
+      .join('; ');
+    const parts = [];
+    if (refTitle) parts.push(`REFERENCE TITLE / STYLE GOAL: "${refTitle}"`);
+    if (clueLines) parts.push(`REFERENCE STOCK / VIDEO LINKS: ${clueLines}`);
+    if (state.refs.length > 0) {
+      parts.push(`REFERENCE MEDIA ATTACHED (${state.refs.length} frames): Analyze the subject, visual hierarchy, color palette, mood, and motion rhythm.`);
+    }
+    if (!parts.length) return '';
+    return parts.join('\n') + '\nDesign a 100% ORIGINAL commercial Adobe Stock video inspired by this buyer need and aesthetic. Never copy brands, watermarks, logos, text, or exact copyrighted compositions.';
+  }
+
   function specPrompt(cat, famPref) {
-    const used = getUsed().slice(-60).join('; ');
+    const used = getUsed().slice(-80).join('; ');
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
-    const hasRefMedia = state.src === 'ref' && state.refs.length > 0;
-    const refUrlList = state.src === 'ref' && state.refUrls.length ? state.refUrls.map((x) => x.url).join(', ') : '';
-    return `You are an Adobe Stock motion-graphics art director. Design ONE new, commercially useful 2D vector video for Adobe Stock category #${cat[0]} "${cat[1]}".
-The video is drawn by a fixed animation engine, so choose ONLY from this catalog:
+    const refCtx = getRefContextText();
+    const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
+    return `You are an elite Adobe Stock motion-graphics art director (Session #${freshSeed}). Design ONE brand-new, high-demand, commercially sellable 2D vector video for Adobe Stock category #${cat[0]} "${cat[1]}".
+The video is drawn by a deterministic animation engine, so choose ONLY from this catalog:
 ${catalogText()}
-${famPref && famPref !== 'AUTO' ? `REQUIRED family: ${famPref}.` : 'Choose the family that sells best for this category.'}
-${topic ? `USER TOPIC: "${topic}" — build the closest match from the catalog.` : ''}
-${hasRefMedia ? 'REFERENCE MEDIA IS ATTACHED: identify its subject, buyer use-case, style, motion and palette, then design a NEW original asset for the same buyer need using the catalog. Never copy logos, brands, characters, text or the exact composition.' : ''}
-${refUrlList ? `REFERENCE VIDEO/IMAGE URLS: ${refUrlList} — use these links (and any attached preview frames) as inspiration for subject, mood, and buyer use-case, then create an original catalog asset.` : ''}
+${famPref && famPref !== 'AUTO' && famPref !== 'AI_BEST' ? `REQUIRED family: ${famPref}.` : 'Choose the family that sells best for this exact concept and category.'}
+${topic ? `USER TOPIC: "${topic}" — build a fresh, crisp commercial match.` : ''}
+${refCtx}
 RULES:
-- Practical, natural, searchable concept a video editor would actually buy (UI overlays, icons, icon packs, infographics, loaders, transitions, scenery). NEVER use human faces or cartoon characters.
-- Do NOT repeat these already-used concepts: [${used}]
-- palette: 4 harmonious hex colors with good contrast. If bg is green use no green; if bg is blue use no blue.
-- icons: 3-6 ids that fit the concept (first one is the hero).
-- titleBase: English, 32-48 characters, descriptive, no brand names, do not mention background color or 4K.
-- keywords: 44 English lowercase keywords ordered by importance, including the category, subject, action, style and use-case. No brands.
+- Practical, high-utility commercial concept video editors actually purchase on Adobe Stock. NEVER use human faces or cartoon characters.
+- Do NOT repeat or closely paraphrase any already-used concepts: [${used}]
+- palette: 4 harmonious hex colors with strong contrast. If bg is green use no green; if bg is blue use no blue.
+- icons: 3-6 exact ids that fit the concept (first one is the hero).
+- titleBase: English, 34-52 characters, buyer-focused & SEO-friendly, no brand names, no "4K" or background color.
+- keywords: 45 English lowercase keywords ordered by commercial search importance. No brands.
 Return JSON only:
 {"topicName":"...","family":"icon","variant":"single","icons":["rocket","gear","chip"],"style":"glossy","anim":"pop","bg":"green","palette":["#1e293b","#f59e0b","#ec4899","#38bdf8"],"titleBase":"...","keywords":["..."]}`;
   }
 
   function codePrompt(cat) {
-    const used = getUsed().slice(-60).join('; ');
+    const used = getUsed().slice(-80).join('; ');
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
-    const hasRefMedia = state.src === 'ref' && state.refs.length > 0;
-    const refUrlList = state.src === 'ref' && state.refUrls.length ? state.refUrls.map((x) => x.url).join(', ') : '';
-    return `You are an elite Adobe Stock motion graphics engineer. Create a UNIQUE commercial 2D vector chroma-keyable overlay animation for Adobe Stock category #${cat[0]} "${cat[1]}".
-Avoid these used concepts: [${used}]. ${topic ? `User topic: "${topic}".` : ''} ${hasRefMedia ? 'Reference media is attached: make an original asset for the same buyer need; never copy logos, text or exact composition.' : ''} ${refUrlList ? `Reference URLs: ${refUrlList}.` : ''}
-RULES: no brand logos; never call fillText/strokeText; NO human faces or cartoon people; no shadowBlur; crisp dark outlines (#0f172a, lineWidth >= 6*u); frame 0 must show the full graphic (scale >= 0.78); seamless smooth loop; rich detail (200+ lines, gradients, highlights, secondary motion).
-Write the BODY of: function(ctx, W, H, t, duration, palette, Easing). Origin is already at the canvas centre. u = Math.min(W,H)/1080. t goes 0..1. palette has primary, secondary, accent.
-Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#ec4899","titleBase":"32-45 char English title","keywords":["44 lowercase english keywords"],"drawCode":"..."}`;
+    const refCtx = getRefContextText();
+    const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
+    return `You are an elite Adobe Stock motion graphics engineer (Session #${freshSeed}). Invent ONE brand-new, stunning, commercially useful 2D vector motion graphic animation for Adobe Stock category #${cat[0]} "${cat[1]}".
+Avoid ALL already-used concepts: [${used}].
+${topic ? `USER TOPIC: "${topic}" — design an original, visually rich animated graphic specifically for this topic.` : 'Pick a fresh, high-demand commercial concept buyers actively download on Adobe Stock (tech UI widgets, fintech graphics, medical icons, sustainability visuals, abstract energy loops, kinetic geometric emblems, travel/map pins, ecommerce badges, analytics charts, etc.).'}
+${refCtx}
+STRICT ADOBE STOCK QUALITY RULES:
+- ZERO brand logos, ZERO watermarks, ZERO text (NEVER call fillText or strokeText).
+- ZERO human faces or cartoon people.
+- NO shadowBlur (use crisp vector layering, radial/linear gradients, clean alpha rings & rim highlights instead).
+- Clean dark outlines or crisp polished flat/glassmorphic vector geometry; smooth seamless periodic loop using Math.sin/Math.cos(t * Math.PI * 2).
+- Frame 0 (t=0) MUST already look balanced, rich, and full-scale (scale >= 0.78).
+- Use origin (0,0) as canvas center, u = Math.min(W,H)/1080, t goes 0..1. palette has {primary, secondary, accent}.
+- Write 140–240+ lines of clean, bug-free Canvas 2D JavaScript (BODY only of: function(ctx, W, H, t, duration, palette, Easing)).
+- Recommended bg: "green" (if graphic has NO green), "blue" (if graphic has NO blue), or "black" (for glowing neon/tech graphics).
+Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f172a","secondaryColor":"#38bdf8","accentColor":"#f59e0b","titleBase":"34-52 char English commercial title","keywords":["45 lowercase english keywords"],"drawCode":"..."}`;
   }
 
   function validateDrawCode(code) {
@@ -815,77 +913,127 @@ Return JSON only: {"topicName":"...","recommendedBg":"green","primaryColor":"#1e
     }
   }
 
+  function setEngineBadge(mode, text) {
+    const el = $('engineBadge');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'badge-sm mono ' + (mode === 'ai' ? 'ai-live' : 'demo-note');
+  }
+
+  function highlightKeyRequired(msg) {
+    const card = $('apiKeyCard');
+    const alertBox = $('aiKeyAlert');
+    if (card) card.classList.add('key-needed');
+    if (alertBox) {
+      alertBox.classList.remove('hidden');
+      if (msg) alertBox.textContent = msg;
+    }
+    const input = $('apiKeysInput');
+    if (input) input.focus();
+  }
+
+  function clearKeyRequired() {
+    const card = $('apiKeyCard');
+    const alertBox = $('aiKeyAlert');
+    if (card) card.classList.remove('key-needed');
+    if (alertBox) alertBox.classList.add('hidden');
+  }
+
   async function generate() {
-    const cat = pickCat();
     const famPref = $('famMode').value;
     const engine = $('engineMode').value;
+    const keys = getKeys();
+
+    // STOP silently faking AI videos with offline templates when API key is missing!
+    if ((engine === 'ai' || famPref === 'ai_code' || famPref === 'AI_BEST') && engine === 'ai' && !keys.length) {
+      highlightKeyRequired('Gemini API key কানেক্ট করা নেই। নতুন ও ইউনিক AI ভিডিও জেনারেট করতে উপরে আপনার API key পেস্ট করে Save Keys করুন।');
+      $('genStatus').textContent = 'Key Needed';
+      showToast('Connect your Gemini API key first to generate fresh AI videos.', 'bad');
+      return null;
+    }
+    clearKeyRequired();
+
+    const cat = pickCat();
     $('genStatus').textContent = `Cat #${cat[0]}…`;
     $('genBtn').disabled = true;
-    setProgress(0.12, 'Planning commercial video…');
-    startProgressTicker(0.86);
+    setProgress(0.1, 'Choosing a fresh Adobe Stock concept…');
+    startProgressTicker(0.84);
     let spec = null;
+    let usedAiMode = 'demo';
+
     try {
-      if (famPref === 'ai_code') {
-        const parts = [
-          { text: codePrompt(cat) },
-          ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
-        ];
+      const refParts = state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : [];
+
+      if (engine === 'local') {
+        setProgress(0.65, 'Building offline quick template…');
+        spec = localSpec(cat[0], famPref === 'AI_BEST' || famPref === 'ai_code' ? 'AUTO' : famPref, getUsed());
+        usedAiMode = 'local';
+      } else if (famPref === 'ai_code' || famPref === 'AI_BEST') {
+        const parts = [{ text: codePrompt(cat) }, ...refParts];
         let fn = null;
         let res = null;
         let lastBad = null;
-        for (let a = 1; a <= 3 && !fn; a++) {
-          res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.25 + a * 0.2), `Try ${a}/3 · ${m}`));
+        const tries = famPref === 'ai_code' ? 3 : 2;
+        for (let a = 1; a <= tries && !fn; a++) {
+          res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.22 + a * 0.22), `AI Custom Try ${a}/${tries} · ${m}`));
           try {
             fn = validateDrawCode(res.drawCode);
           } catch (e) {
             lastBad = e;
           }
         }
-        if (!fn) throw new Error('No usable animation after 3 tries (' + (lastBad && lastBad.message) + ')');
-        customDrawFunction = fn;
-        spec = normSpec(
-          {
-            family: 'ai_code',
-            variant: 'custom',
-            bg: res.recommendedBg === 'blue' ? 'blue' : 'green',
-            palette: [res.primaryColor, res.secondaryColor, res.accentColor, '#38bdf8'],
-            titleBase: res.titleBase,
-            keywords: res.keywords,
-            topicName: res.topicName,
-          },
-          cat[0]
-        );
-      } else if (engine === 'ai' && getKeys().length) {
-        try {
-          const parts = [
-            { text: specPrompt(cat, famPref) },
-            ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
-          ];
-          const res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.38), m));
-          if (famPref !== 'AUTO') res.family = famPref;
-          spec = normSpec(res, cat[0]);
-        } catch (aiErr) {
-          setProgress(0.85, 'API busy — instant Offline Commercial Video');
-          showToast('API busy/limited — generated instantly via Offline Commercial Engine.', 'info');
-          spec = localSpec(cat[0], famPref, getUsed());
+        if (fn && res) {
+          customDrawFunction = fn;
+          const recBg = ['green', 'blue', 'black', 'white'].includes(res.recommendedBg) ? res.recommendedBg : 'black';
+          spec = normSpec(
+            {
+              family: 'ai_code',
+              variant: 'custom',
+              bg: recBg,
+              palette: [res.primaryColor, res.secondaryColor, res.accentColor, '#38bdf8'],
+              titleBase: res.titleBase,
+              keywords: res.keywords,
+              topicName: res.topicName,
+            },
+            cat[0]
+          );
+          usedAiMode = 'ai_custom';
+        } else if (famPref === 'AI_BEST') {
+          // Real Gemini AI Art-Directed fallback (still 100% live AI, NOT offline preset!)
+          setProgress(0.72, 'Refining with AI Art-Directed Vector Engine…');
+          const specParts = [{ text: specPrompt(cat, 'AUTO') }, ...refParts];
+          const specRes = await callGemini(specParts, (m) => setProgress(Math.max(currentProg, 0.78), m));
+          spec = normSpec(specRes, cat[0]);
+          usedAiMode = 'ai_catalog';
+        } else {
+          throw new Error('Custom AI animation validation failed (' + (lastBad && lastBad.message) + ')');
         }
       } else {
-        if (engine === 'ai') {
-          setProgress(0.6, 'No API key — using Offline Commercial Engine');
-          showToast('No API key found; generated using Offline Commercial Engine.', 'info');
-        }
-        spec = localSpec(cat[0], famPref, getUsed());
+        const parts = [{ text: specPrompt(cat, famPref) }, ...refParts];
+        const res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.42), m));
+        if (famPref !== 'AUTO') res.family = famPref;
+        spec = normSpec(res, cat[0]);
+        usedAiMode = 'ai_catalog';
       }
+
       stopProgressTicker();
-      setProgress(0.92, 'Building animation stage & SEO…');
+      setProgress(0.92, 'Rendering live stage & Adobe Stock SEO…');
       applySpec(spec, true);
       addUsed(`${spec.topicName} [${signature(spec)}]`);
+      if (usedAiMode === 'ai_custom') {
+        setEngineBadge('ai', 'AI Custom Scene');
+      } else if (usedAiMode === 'ai_catalog') {
+        setEngineBadge('ai', 'AI Art-Directed');
+      } else {
+        setEngineBadge('demo', 'Offline Template');
+      }
       $('genStatus').textContent = `Cat #${cat[0]} Ready`;
       setProgress(1, 'Completed!');
+      showToast(`Generated: ${spec.topicName}`, 'ok');
     } catch (e) {
       stopProgressTicker();
-      $('genStatus').textContent = 'Error';
-      showToast('Generation error: ' + e.message, 'bad');
+      $('genStatus').textContent = 'AI Error';
+      showToast('AI generation failed: ' + (e.message || 'Check API key or retry'), 'bad');
     }
     $('genBtn').disabled = false;
     setTimeout(() => $('aiBox').classList.add('hidden'), 1400);
@@ -1666,11 +1814,19 @@ ${kwItems}
   renderUsed();
   updateKeyBadges();
   applySpec(localSpec('19', 'icon', getUsed()), true);
+  setEngineBadge('demo', getKeys().length ? 'Demo — Click Generate' : 'Demo — Connect API Key');
   requestAnimationFrame(previewLoop);
+
+  if ($('saveKeysBtn')) {
+    $('saveKeysBtn').addEventListener('click', () => {
+      if (getKeys().length) clearKeyRequired();
+    });
+  }
 
   (async () => {
     const k = getKeys();
     if (k.length) {
+      clearKeyRequired();
       const [ms, active] = await Promise.all([loadModels(k[0]), scanWorkingFreeModels(k[0])]);
       if (active.length) VERIFIED_FAST_MODELS = active.map((a) => a.model);
       if (ms.length) MODEL_LIST = ms;
