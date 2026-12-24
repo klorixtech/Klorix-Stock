@@ -1521,11 +1521,12 @@ FAM.ai_code = () => {
     ctx.translate(960, 540);
   }
   try {
+    const realT = ((CURK.t % 1) + 1) % 1; // Real unwrapped t in [0, 1) for seamless looping
     customDrawFunction(
       ctx,
       1920,
       1080,
-      Math.max(0.035, Math.min(0.965, CURK.t)),
+      realT,
       CURK.d,
       { primary: PAL.a, secondary: PAL.b, accent: PAL.c },
       Easing
@@ -1639,14 +1640,14 @@ function buildMeta(spec) {
     kw = [...v[1], ...ic.flatMap((i) => i.k.slice(0, 3)), 'animation', 'motion graphics', '2d', 'flat design', 'vector', 'seamless loop', 'loop', 'modern', 'clean'];
   }
   const PAD = {
-    icon: ['animated', 'pictogram', 'emblem', 'sticker', 'cartoon', 'clip art', 'ui element', 'app icon', 'web icon', 'presentation', 'social media', 'overlay', 'element', 'graphic', 'design', 'colorful', 'modern', 'minimal', 'cute', 'business', 'concept', 'illustration', 'loop', 'isolated'],
-    icon_grid: ['icon pack', 'ui kit', 'web design', 'app', 'infographic elements', 'graphic resources', 'animated', 'overlay', 'presentation', 'colorful', 'modern', 'minimal', 'cartoon', 'concept', 'business', 'illustration'],
-    character: ['animation', '2d', 'cartoon', 'vector', 'explainer video', 'human', 'adult', 'casual', 'everyday', 'lifestyle', 'modern', 'simple', 'colorful', 'friendly', 'concept', 'motion design', 'people animation', 'occupation', 'social', 'illustration', 'isolated', 'loop'],
-    infographic: ['infographic', 'chart', 'graph', 'business', 'presentation', 'report', 'analysis', 'growth', 'finance', 'statistics', 'data visualization', 'corporate', 'dashboard', 'element', 'overlay', 'concept', 'marketing'],
-    loader: ['ui', 'interface', 'app', 'website', 'button', 'progress', 'status', 'overlay', 'element', 'graphic resources', 'digital', 'screen', 'technology', 'animated', 'modern', 'minimal'],
-    transition: ['transition', 'wipe', 'reveal', 'video editing', 'intro', 'outro', 'opener', 'overlay', 'graphic resources', 'alpha', 'fast', 'dynamic', 'modern', 'colorful', 'shape'],
-    landscape: ['landscape', 'scenery', 'nature', 'outdoor', 'background', 'environment', 'flat landscape', 'cartoon', 'vector', 'animation', 'loop', 'seamless', 'travel', 'sky', 'weather', 'panorama'],
-    background: ['background', 'backdrop', 'wallpaper', 'abstract background', 'pattern', 'animated background', 'loop', 'seamless', 'motion', 'design', 'modern', 'colorful', 'presentation', 'screen'],
+    icon: ['animated', 'pictogram', 'emblem', 'ui element', 'app icon', 'web icon', 'presentation', 'social media', 'overlay', 'element', 'graphic', 'design', 'modern', 'minimal', 'concept', 'illustration', 'loop', 'isolated'],
+    icon_grid: ['icon pack', 'ui kit', 'web design', 'app', 'infographic elements', 'graphic resources', 'animated', 'overlay', 'presentation', 'modern', 'minimal', 'concept', 'illustration'],
+    character: ['animation', '2d', 'vector', 'explainer video', 'lifestyle', 'modern', 'simple', 'concept', 'motion design', 'illustration', 'isolated', 'loop'],
+    infographic: ['infographic', 'chart', 'graph', 'business', 'presentation', 'report', 'analysis', 'growth', 'finance', 'statistics', 'data visualization', 'corporate', 'dashboard', 'element', 'overlay', 'concept'],
+    loader: ['ui', 'interface', 'app', 'website', 'progress', 'status', 'overlay', 'element', 'graphic resources', 'digital', 'screen', 'technology', 'animated', 'modern', 'minimal'],
+    transition: ['transition', 'wipe', 'reveal', 'video editing', 'intro', 'outro', 'opener', 'overlay', 'graphic resources', 'dynamic', 'modern', 'shape'],
+    landscape: ['landscape', 'scenery', 'nature', 'outdoor', 'background', 'environment', 'vector', 'animation', 'loop', 'seamless', 'sky', 'panorama'],
+    background: ['background', 'backdrop', 'abstract background', 'pattern', 'animated background', 'loop', 'seamless', 'motion', 'design', 'modern', 'presentation', 'screen'],
   }[fam] || [];
   kw = kw.concat(PAD);
   return { title, kw: [...new Set(kw.map((s) => s.toLowerCase()))] };

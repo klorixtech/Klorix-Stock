@@ -14,7 +14,7 @@
     offX: 0,
     offY: 0,
     rotDeg: 0,
-    duration: 8,
+    duration: 10,
     fps: 30,
     width: 3840,
     height: 2160,
@@ -59,6 +59,62 @@
       return [];
     }
   }
+  function getOriginalityLog() {
+    try {
+      const raw = lsGet('klorix_originality_v1', '[]');
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+  function saveOriginalityLog(arr) {
+    lsSet('klorix_originality_v1', JSON.stringify(arr.slice(-500)));
+  }
+  function normalizeSubjectKey(text) {
+    const stop = new Set(['animated', 'animation', 'motion', 'graphic', 'graphics', 'loop', 'seamless', 'video', 'vector', 'flat', 'modern', 'minimal', 'icon', 'icons', 'scene', 'background', 'on', 'green', 'blue', 'black', 'white', 'screen', '4k', 'hd', 'with', 'and', 'for', 'the', 'of', 'in', 'a', 'an', 'color', 'colored', 'glowing', 'neon', 'dark', 'light', 'bright', 'fast', 'slow', 'speed']);
+    return String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]+/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2 && !stop.has(w))
+      .sort()
+      .slice(0, 4)
+      .join('-');
+  }
+  function checkOriginality(candidate) {
+    const log = getOriginalityLog();
+    const subj = normalizeSubjectKey(candidate.subject || candidate.topicName || '');
+    if (!subj) return { ok: true, subjectKey: 'general' };
+    const exactClone = log.find(
+      (r) =>
+        r.subjectKey === subj &&
+        (r.layout || '') === (candidate.layout || '') &&
+        (r.motion || '') === (candidate.motion || '')
+    );
+    if (exactClone) {
+      return { ok: false, subjectKey: subj, reason: `Duplicate concept "${subj}" (only color/bg/speed changed)` };
+    }
+    const similarCount = log.filter((r) => r.subjectKey === subj).length;
+    if (similarCount >= 3) {
+      return { ok: false, subjectKey: subj, reason: `Max 3 variations reached for "${subj}"` };
+    }
+    return { ok: true, subjectKey: subj };
+  }
+  function recordOriginality(entry) {
+    const log = getOriginalityLog();
+    log.push({
+      topicName: entry.topicName || '',
+      subjectKey: normalizeSubjectKey(entry.subject || entry.topicName || ''),
+      layout: entry.layout || 'custom',
+      motion: entry.motion || 'loop',
+      family: entry.family || '',
+      bg: entry.bg || '',
+      cat: entry.cat || '',
+      ts: Date.now(),
+    });
+    saveOriginalityLog(log);
+  }
   function addUsed(s) {
     const u = getUsed();
     u.push(s);
@@ -80,9 +136,51 @@
   }
   $('clearHist').onclick = () => {
     lsSet('as_used_topics_v1', '[]');
+    lsSet('klorix_originality_v1', '[]');
     renderUsed();
-    showToast('Topic history cleared.', 'info');
+    showToast('Topic & originality history cleared.', 'info');
   };
+  if ($('exportHistBtn')) {
+    $('exportHistBtn').onclick = () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        usedTopics: getUsed(),
+        originality: getOriginalityLog(),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'klorix-originality-history.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      showToast(`Exported ${payload.originality.length} originality records.`, 'ok');
+    };
+  }
+  if ($('importHistInput')) {
+    $('importHistInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (Array.isArray(parsed.usedTopics)) {
+          const mergedUsed = [...new Set([...getUsed(), ...parsed.usedTopics.map(String)])].slice(-400);
+          lsSet('as_used_topics_v1', JSON.stringify(mergedUsed));
+        }
+        if (Array.isArray(parsed.originality)) {
+          const mergedOrig = [...getOriginalityLog(), ...parsed.originality].slice(-500);
+          saveOriginalityLog(mergedOrig);
+        }
+        renderUsed();
+        showToast('Imported originality history JSON.', 'ok');
+      } catch {
+        showToast('Invalid JSON history file.', 'bad');
+      }
+      e.target.value = '';
+    });
+  }
 
   /* ================================================================
      GEMINI MULTI-KEY ROTATION & MODEL AUTO-DISCOVERY
@@ -123,8 +221,10 @@
     lsSet('sms_model', $('modelSelect').value);
   };
 
+  // Verified active Gemini free-tier / Flash model priority (no deprecated 1.5/2.0/2.5 models)
   const FREE_FLASH_MODELS = [
     'gemini-3.5-flash-lite',
+    'gemini-helium',
     'gemini-3.1-flash-lite',
     'gemini-3-flash-preview',
     'gemini-flash-lite-latest',
@@ -133,14 +233,19 @@
   const EXTRA_FREE_SELECTABLE = [
     'gemini-3.5-flash',
     'gemini-3.7-flash',
-    'gemini-3.6-flash',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
   ];
   const PAID_OR_BLOCKED_RE =
-    /(3\.8|3\.9|gemini-4|argon|hydrogen|neon|carbon|pro|thinking|tts|image|embedding|live|audio|omni|1\.5|2\.0|exp|robotics|computer-use)/i;
+    /(gemini-4|argon|hydrogen|neon|carbon|pro|thinking|tts|image|embedding|live|audio|omni|1\.5|2\.0|2\.5|exp|robotics|computer-use)/i;
+  const NO_TEMPERATURE_RE = /(helium|3\.[6-9]|gemini-4|argon|hydrogen|neon|carbon)/i;
   let VERIFIED_FAST_MODELS = [];
   const MODEL_LATENCY_MS = {};
+  let apiCallsCount = 0;
+
+  function bumpApiCalls() {
+    apiCallsCount += 1;
+    const el = $('apiCallsBadge');
+    if (el) el.textContent = String(apiCallsCount);
+  }
 
   async function gfetch(model, key, body, timeout = 18000) {
     const ac = new AbortController();
@@ -219,7 +324,7 @@
     const cleanList = [
       ...new Set([...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS, ...EXTRA_FREE_SELECTABLE, ...(list || [])]),
     ].filter((m) => !PAID_OR_BLOCKED_RE.test(m));
-    sel.innerHTML = '<option value="AUTO">Auto (Fastest Free: 3.5-lite → 3.1-lite → 3-flash)</option>';
+    sel.innerHTML = '<option value="AUTO">Auto (Fast Free: 3.5-lite → Helium → 3.1-lite)</option>';
     for (const m of cleanList) {
       const o = document.createElement('option');
       o.value = m;
@@ -286,6 +391,33 @@
     fillModels(MODEL_LIST);
   };
 
+  if ($('loadModelsBtn')) {
+    $('loadModelsBtn').onclick = async () => {
+      const keys = getKeys();
+      if (!keys.length) {
+        highlightKeyRequired('Paste a Gemini API key first to load available models.');
+        return;
+      }
+      const btn = $('loadModelsBtn');
+      const prev = btn.textContent;
+      btn.textContent = 'Loading…';
+      btn.disabled = true;
+      try {
+        const ms = await loadModels(keys[0]);
+        if (ms.length) {
+          MODEL_LIST = ms;
+          fillModels(MODEL_LIST);
+          showToast(`Loaded ${ms.length} live Gemini model(s) from models.list`, 'ok');
+        } else {
+          showToast('No compatible flash models returned by models.list.', 'bad');
+        }
+      } finally {
+        btn.textContent = prev;
+        btn.disabled = false;
+      }
+    };
+  }
+
   function modelCandidates() {
     const v = $('modelSelect').value;
     if (v === 'CUSTOM') return [$('customModelInput').value.trim() || 'gemini-3.5-flash-lite'];
@@ -306,42 +438,62 @@
     if (!keys.length) throw new Error('Add a Gemini API key first (or switch Engine to Offline Random).');
     let last = null;
     const maxKeyTries = Math.min(keys.length, 4);
-    const cands = modelCandidates().slice(0, 4);
+    const cands = modelCandidates().slice(0, 5);
     for (let ka = 0; ka < maxKeyTries; ka++) {
       const ki = (currentKeyIndex + ka) % keys.length;
       const key = keys[ki];
       currentKeyIndex = ki;
       updateKeyBadges();
       for (const m of cands) {
-        try {
-          if (onStatus) onStatus(`Key #${ki + 1} → ${m}`);
-          const genCfg = { responseMimeType: 'application/json', maxOutputTokens: 2560, temperature: 0.85 };
-          const r = await gfetch(
-            m,
-            key,
-            {
-              contents: [{ role: 'user', parts }],
-              generationConfig: genCfg,
-            },
-            18000
-          );
-          if (!r.ok) {
-            const t = await r.text();
-            if (r.status === 401 || r.status === 403) throw new Error('AUTH_' + r.status + ': ' + t.slice(0, 90));
-            throw new Error(`HTTP ${r.status} on ${m}`);
+        // Omit deprecated temperature for helium / 3.6+ / gemini-4 models
+        const genCfg = { responseMimeType: 'application/json', maxOutputTokens: 3200 };
+        if (!NO_TEMPERATURE_RE.test(m)) genCfg.temperature = 0.85;
+
+        // 429 exponential backoff retry before moving to the next model
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            if (onStatus) {
+              onStatus(attempt > 0 ? `Rate limit — retrying ${m}…` : `Key #${ki + 1} → ${m}`);
+            }
+            bumpApiCalls();
+            const r = await gfetch(
+              m,
+              key,
+              {
+                contents: [{ role: 'user', parts }],
+                generationConfig: genCfg,
+              },
+              22000
+            );
+            if (r.status === 429) {
+              const waitMs = attempt === 0 ? 1200 : 2500;
+              last = new Error(`Rate limited (429) on ${m}`);
+              if (attempt === 0) {
+                await new Promise((res) => setTimeout(res, waitMs));
+                continue;
+              }
+              break; // switch to next model after backoff retry
+            }
+            if (!r.ok) {
+              const t = await r.text();
+              if (r.status === 401 || r.status === 403) throw new Error('AUTH_' + r.status + ': ' + t.slice(0, 90));
+              throw new Error(`HTTP ${r.status} on ${m}`);
+            }
+            const d = await r.json();
+            const txtOut = (d.candidates?.[0]?.content?.parts || [])
+              .filter((p) => !p.thought)
+              .map((p) => p.text || '')
+              .join('')
+              .trim();
+            if (!txtOut) throw new Error('Empty output from ' + m);
+            return parseJSON(txtOut);
+          } catch (e) {
+            last = e;
+            if (String(e.message).startsWith('AUTH_')) break;
+            if (attempt >= 1) break;
           }
-          const d = await r.json();
-          const txtOut = (d.candidates?.[0]?.content?.parts || [])
-            .filter((p) => !p.thought)
-            .map((p) => p.text || '')
-            .join('')
-            .trim();
-          if (!txtOut) throw new Error('Empty output from ' + m);
-          return parseJSON(txtOut);
-        } catch (e) {
-          last = e;
-          if (String(e.message).startsWith('AUTH_')) break;
         }
+        if (last && String(last.message).startsWith('AUTH_')) break;
       }
     }
     throw last || new Error('All keys and models failed.');
@@ -812,21 +964,26 @@ Return JSON only:
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
     const refCtx = getRefContextText();
     const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
-    return `You are an elite Adobe Stock motion graphics engineer (Session #${freshSeed}). Invent ONE brand-new, stunning, commercially useful 2D vector motion graphic animation for Adobe Stock category #${cat[0]} "${cat[1]}".
-Avoid ALL already-used concepts: [${used}].
-${topic ? `USER TOPIC: "${topic}" — design an original, visually rich animated graphic specifically for this topic.` : 'Pick a fresh, high-demand commercial concept buyers actively download on Adobe Stock (tech UI widgets, fintech graphics, medical icons, sustainability visuals, abstract energy loops, kinetic geometric emblems, travel/map pins, ecommerce badges, analytics charts, etc.).'}
+    return `You are an elite Adobe Stock motion graphics director & Canvas 2D engineer (Session #${freshSeed}). Invent ONE brand-new, commercially useful 2D vector motion graphic animation for Adobe Stock category #${cat[0]} "${cat[1]}" (duration: ${state.duration}s).
+Avoid ALL already-used concepts (do NOT just change color, bg, or speed): [${used}].
+${topic ? `USER TOPIC: "${topic}" — design an original, visually rich animated graphic specifically for this topic.` : 'Pick a fresh, high-demand commercial concept buyers actually license on Adobe Stock (fintech widgets, analytics charts, medical icons, sustainability visuals, logistics, cybersecurity shields, ecommerce badges, abstract geometric loops, UI progress meters, etc.).'}
 ${refCtx}
-STRICT ADOBE STOCK QUALITY RULES:
-- ZERO brand logos, ZERO watermarks, ZERO text (NEVER call fillText or strokeText).
-- ZERO human faces or cartoon people.
-- NO shadowBlur (use crisp vector layering, radial/linear gradients, clean alpha rings & rim highlights instead).
-- Clean dark outlines or crisp polished flat/glassmorphic vector geometry; smooth seamless periodic loop using Math.sin/Math.cos(t * Math.PI * 2).
-- Frame 0 (t=0) MUST already look balanced, rich, and full-scale (scale >= 0.78).
-- COORDINATE SYSTEM: Standard 16:9 Canvas 2D coordinates where (0, 0) is the TOP-LEFT corner, width is W, height is H, and the EXACT CENTER is (W / 2, H / 2). Always center your main hero graphic symmetrically at (W / 2, H / 2) and keep it well inside the frame with comfortable margins!
-- Scale everything proportionally with u = Math.min(W, H) / 1080, t goes 0..1. palette has {primary, secondary, accent}.
+ART DIRECTION:
+- One clear hero subject, one clear buyer use case, harmonious 3–4 color palette, generous empty negative space (keep hero spanning ~55–70% of frame).
+MOTION DESIGN:
+- Apply anticipation, gentle overshoot, follow-through, and staggered timing for secondary elements around one clear hero action.
+- SEAMLESS LOOP RULE: ALL periodic motion MUST use whole-integer cycles of (Math.PI * 2 * k * t) where k is an integer (1, 2, 3...) so frame t=0 matches t=1 identically with ZERO jump!
+DRAWING & HELPERS:
+- Include compact local helper functions (roundedRect, sparkle, groundShadow, drawRing) scaled by u = Math.min(W, H) / 1080.
+- Frame t=0 MUST already look complete, balanced, and full-scale.
+- COORDINATE SYSTEM: Standard 16:9 Canvas 2D coordinates where (0, 0) is TOP-LEFT, width is W, height is H, and EXACT CENTER is (W / 2, H / 2). Always center your main hero symmetrically around (W / 2, H / 2)!
+CHROMA KEY & ADOBE STOCK SAFETY:
+- If recommendedBg is "green" or "blue": draw crisp SOLID opaque vector shapes, NO alpha glow halos bleeding onto the key color, and NEVER use the key color anywhere inside the artwork!
+- NO shadowBlur, ZERO text (NEVER call fillText or strokeText), ZERO logos, brands, watermarks, faces, people, characters, or named artist styles.
 - Write 140–240+ lines of clean, bug-free Canvas 2D JavaScript (BODY only of: function(ctx, W, H, t, duration, palette, Easing)).
-- Recommended bg: "green" (if graphic has NO green), "blue" (if graphic has NO blue), or "black" (for glowing neon/tech graphics).
-Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f172a","secondaryColor":"#38bdf8","accentColor":"#f59e0b","titleBase":"34-52 char English commercial title","keywords":["45 lowercase english keywords"],"drawCode":"..."}`;
+- keywords: 30–45 strictly relevant English lowercase keywords (NO filler like "video asset", NO brands), ordered most important first.
+- titleBase: 32–50 chars, English, alphanumeric and spaces ONLY (no commas or special punctuation).
+Return JSON only: {"topicName":"...","subject":"short 2-3 word noun","layout":"center|split|grid|orbit","motion":"pulse|rotate|wave|pop|reveal","recommendedBg":"black","primaryColor":"#0f172a","secondaryColor":"#38bdf8","accentColor":"#f59e0b","titleBase":"Clean English Commercial Title","keywords":["relevant lowercase keywords"],"drawCode":"..."}`;
   }
 
   function analyzeFrameCenter(x, w, h) {
@@ -879,16 +1036,27 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
     return { count, cx, cy, dist, edgeRatio, span };
   }
 
-  function validateDrawCode(code, recBg, palObj) {
+  function frameDiffScore(dataA, dataB) {
+    let diffSum = 0;
+    let samples = 0;
+    for (let i = 0; i < dataA.length; i += 16) {
+      diffSum += Math.abs(dataA[i] - dataB[i]) + Math.abs(dataA[i + 1] - dataB[i + 1]) + Math.abs(dataA[i + 2] - dataB[i + 2]);
+      samples += 3;
+    }
+    return samples ? diffSum / samples : 0;
+  }
+
+  function validateDrawCode(code, recBg, palObj, durationSec) {
     if (!code || typeof code !== 'string') throw new Error('No drawCode');
     if (/fillText|strokeText/.test(code)) throw new Error('Text not allowed in freeform vector code');
     if (/shadowBlur\s*=\s*[1-9]/.test(code)) throw new Error('shadowBlur not allowed');
     const fn = new Function('ctx', 'W', 'H', 't', 'duration', 'palette', 'Easing', code);
+    const dur = Number(durationSec) || state.duration || 10;
     const c = document.createElement('canvas');
     c.width = 480;
     c.height = 270;
     const x = c.getContext('2d', { willReadFrequently: true });
-    const testTimes = [0.035, 0.3, 0.55, 0.9];
+    const testTimes = [0, 0.25, 0.5, 0.75, 0.999];
     const testBg = (typeof BG_HEX === 'object' && recBg && BG_HEX[recBg]) ? BG_HEX[recBg] : '#00FF00';
     const testPal = palObj || { primary: '#1e293b', secondary: '#f59e0b', accent: '#ec4899' };
 
@@ -898,15 +1066,19 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
       let avgDist = 0;
       let avgEdge = 0;
       let avgCount = 0;
+      let img0 = null;
+      let imgEnd = null;
       for (const t of testTimes) {
         x.save();
         x.setTransform(1, 0, 0, 1, 0, 0);
         x.fillStyle = testBg;
         x.fillRect(0, 0, 480, 270);
         if (mode === 'center') x.translate(240, 135);
-        fn(x, 480, 270, t, 8, testPal, Easing);
+        fn(x, 480, 270, t, dur, testPal, Easing);
         x.restore();
         const m = analyzeFrameCenter(x, 480, 270);
+        if (t === 0) img0 = x.getImageData(0, 0, 480, 270).data;
+        if (t === 0.999) imgEnd = x.getImageData(0, 0, 480, 270).data;
         minCount = Math.min(minCount, m.count);
         maxDist = Math.max(maxDist, m.dist);
         avgDist += m.dist;
@@ -916,9 +1088,9 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
       avgDist /= testTimes.length;
       avgEdge /= testTimes.length;
       avgCount /= testTimes.length;
-      // Higher score = more visible artwork, closer to center, less clipped at edges
+      const loopDiff = img0 && imgEnd ? frameDiffScore(img0, imgEnd) : 0;
       const score = minCount < 140 ? -1000 : avgCount * Math.max(0.08, 1 - avgDist * 1.15) * (1 - avgEdge * 0.45);
-      return { mode, minCount, maxDist, avgDist, avgEdge, avgCount, score };
+      return { mode, minCount, maxDist, avgDist, avgEdge, avgCount, loopDiff, score };
     };
 
     const resTop = evalMode('topleft');
@@ -931,7 +1103,64 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
     if (best.avgDist > 0.36) {
       throw new Error('Off-center composition (stuck near corner)');
     }
-    return { fn, mode: best.mode };
+    if (best.loopDiff > 24) {
+      throw new Error(`Loop jump detected (seam diff ${best.loopDiff.toFixed(1)})`);
+    }
+    return { fn, mode: best.mode, loopDiff: best.loopDiff };
+  }
+
+  async function runSelfReview(fn, mode, recBg, palObj, dur, onStatus) {
+    const c = document.createElement('canvas');
+    c.width = 480;
+    c.height = 270;
+    const x = c.getContext('2d');
+    const testBg = (typeof BG_HEX === 'object' && recBg && BG_HEX[recBg]) ? BG_HEX[recBg] : '#000000';
+    const times = [0, 0.16, 0.33, 0.5, 0.66, 0.83];
+    const imgs = [];
+    for (const t of times) {
+      x.save();
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.fillStyle = testBg;
+      x.fillRect(0, 0, 480, 270);
+      if (mode === 'center') x.translate(240, 135);
+      fn(x, 480, 270, t, dur, palObj, Easing);
+      x.restore();
+      imgs.push({ inline_data: { mime_type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.72).split(',')[1] } });
+    }
+    const prompt = `Review these 6 animation frames (t=0, 0.16, 0.33, 0.50, 0.66, 0.83) for Adobe Stock commercial quality.
+Score each metric strictly 1–10 (10=excellent).
+Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note":"short 1-sentence feedback"}`;
+    const r = await callGemini([{ text: prompt }, ...imgs], onStatus);
+    const comp = Math.max(1, Math.min(10, Number(r.composition) || 7));
+    const read = Math.max(1, Math.min(10, Number(r.readability) || 7));
+    const mot = Math.max(1, Math.min(10, Number(r.motion) || 7));
+    const def = Math.max(1, Math.min(10, Number(r.defects) || 7));
+    const passed = comp >= 7 && read >= 7 && mot >= 7 && def >= 7;
+    return { comp, read, mot, def, passed, note: String(r.note || '').slice(0, 140) };
+  }
+
+  function showReviewBox(rev) {
+    const box = $('reviewBox');
+    if (!box) return;
+    if (!rev) {
+      box.classList.add('hidden');
+      return;
+    }
+    const cls = (n) => (n >= 7 ? 'ok' : 'bad');
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="fld-row" style="margin-bottom:2px;">
+        <span style="font-weight:700;" class="${rev.passed ? 'ok' : 'am'}">${rev.passed ? '✓ AI Review Passed' : '⚠ AI Review Low'}</span>
+        <span class="mono muted-txt">min ${Math.min(rev.comp, rev.read, rev.mot, rev.def)}/10</span>
+      </div>
+      <div class="review-scores mono">
+        <div class="review-pill">Comp <strong class="${cls(rev.comp)}">${rev.comp}</strong></div>
+        <div class="review-pill">Read <strong class="${cls(rev.read)}">${rev.read}</strong></div>
+        <div class="review-pill">Move <strong class="${cls(rev.mot)}">${rev.mot}</strong></div>
+        <div class="review-pill">Clean <strong class="${cls(rev.def)}">${rev.def}</strong></div>
+      </div>
+      ${rev.note ? `<div style="margin-top:4px; color:#94a3b8;">${rev.note.replace(/</g, '&lt;')}</div>` : ''}
+    `;
   }
 
   /* ================================================================
@@ -1052,22 +1281,45 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
         usedAiMode = 'local';
       } else if (famPref === 'ai_code' || famPref === 'AI_BEST') {
         const parts = [{ text: codePrompt(cat) }, ...refParts];
+        const doReview = !!($('selfReviewChk') && $('selfReviewChk').checked);
         let validated = null;
         let res = null;
         let lastBad = null;
+        let lastRev = null;
         const tries = famPref === 'ai_code' ? 3 : 2;
+        showReviewBox(null);
         for (let a = 1; a <= tries && !validated; a++) {
-          res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.22 + a * 0.22), `AI Custom Try ${a}/${tries} · ${m}`));
+          res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.20 + a * 0.18), `AI Custom Try ${a}/${tries} · ${m}`));
           try {
-            validated = validateDrawCode(
-              res.drawCode,
-              res.recommendedBg,
-              {
-                primary: res.primaryColor || '#1e293b',
-                secondary: res.secondaryColor || '#38bdf8',
-                accent: res.accentColor || '#f59e0b',
+            // Phase 6: Originality guard rejects color/bg/speed clones & >3 variations
+            const origCheck = checkOriginality({
+              subject: res.subject || res.topicName,
+              topicName: res.topicName,
+              layout: res.layout || 'center',
+              motion: res.motion || 'loop',
+            });
+            if (!origCheck.ok) {
+              throw new Error(origCheck.reason);
+            }
+            const palObj = {
+              primary: res.primaryColor || '#1e293b',
+              secondary: res.secondaryColor || '#38bdf8',
+              accent: res.accentColor || '#f59e0b',
+            };
+            const v = validateDrawCode(res.drawCode, res.recommendedBg, palObj, state.duration);
+            if (doReview) {
+              setProgress(Math.max(currentProg, 0.65), `AI 6-Frame Self-Review (${a}/${tries})…`);
+              const rev = await runSelfReview(v.fn, v.mode, res.recommendedBg, palObj, state.duration, (m) =>
+                setProgress(Math.max(currentProg, 0.72), `Self-Review · ${m}`)
+              );
+              lastRev = rev;
+              showReviewBox(rev);
+              if (!rev.passed && a < tries) {
+                lastBad = new Error(`Self-review score below 7 (${rev.note || 'low quality'})`);
+                continue;
               }
-            );
+            }
+            validated = v;
           } catch (e) {
             lastBad = e;
           }
@@ -1088,6 +1340,13 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
             },
             cat[0]
           );
+          spec._meta = {
+            subject: res.subject || res.topicName,
+            layout: res.layout || 'center',
+            motion: res.motion || 'loop',
+            loopDiff: validated.loopDiff,
+            review: lastRev,
+          };
           usedAiMode = 'ai_custom';
         } else if (famPref === 'AI_BEST') {
           // Real Gemini AI Art-Directed fallback (still 100% live AI, NOT offline preset!)
@@ -1111,8 +1370,20 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
       setProgress(0.92, 'Rendering live stage & Adobe Stock SEO…');
       applySpec(spec, true);
       addUsed(`${spec.topicName} [${signature(spec)}]`);
+      if (engine !== 'local') {
+        recordOriginality({
+          topicName: spec.topicName,
+          subject: (spec._meta && spec._meta.subject) || spec.topicName,
+          layout: (spec._meta && spec._meta.layout) || spec.variant,
+          motion: (spec._meta && spec._meta.motion) || spec.anim,
+          family: spec.family,
+          bg: spec.bg,
+          cat: cat[0],
+        });
+      }
       if (usedAiMode === 'ai_custom') {
-        setEngineBadge('ai', 'AI Custom Scene');
+        const ld = spec._meta && typeof spec._meta.loopDiff === 'number' ? ` · Seam ${spec._meta.loopDiff.toFixed(1)}` : '';
+        setEngineBadge('ai', `AI Custom${ld}`);
       } else if (usedAiMode === 'ai_catalog') {
         setEngineBadge('ai', 'AI Art-Directed');
       } else {
@@ -1224,6 +1495,14 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
   /* ================================================================
      SEO METADATA SYNC
   ================================================================ */
+  function sanitizeCsvTitle(str) {
+    return String(str || '')
+      .replace(/[^a-zA-Z0-9\s]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 70);
+  }
+
   function syncSeo() {
     const bgLabel = {
       green: 'on Green Screen',
@@ -1233,48 +1512,117 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
       scene: '',
     }[state.bg];
     const bgKw = {
-      green: ['green screen', 'chroma key', 'greenscreen', 'green background', 'isolated'],
-      blue: ['blue screen', 'chroma key', 'bluescreen', 'blue background', 'isolated'],
-      black: ['black background', 'luma matte', 'isolated on black', 'dark background', 'overlay'],
-      white: ['white background', 'isolated on white', 'clean background', 'studio white', 'cutout'],
-      scene: ['seamless loop', 'background', 'scene', 'looping', 'full hd'],
+      green: ['green screen', 'chroma key', 'green background', 'isolated'],
+      blue: ['blue screen', 'chroma key', 'blue background', 'isolated'],
+      black: ['black background', 'luma matte', 'isolated on black', 'overlay'],
+      white: ['white background', 'isolated on white', 'clean background', 'cutout'],
+      scene: ['seamless loop', 'background', 'looping'],
     }[state.bg];
     const res = state.width === 3840 ? '4K' : 'Full HD';
-    const base = (state.conceptTitleBase || 'Animated Vector Graphic').trim();
+    const base = sanitizeCsvTitle(state.conceptTitleBase || 'Animated Vector Graphic');
     const suffix = `${bgLabel} ${res}`.trim();
-    let title = `${base} ${suffix}`.replace(/\s+/g, ' ').trim();
-    if (title.length > 70) title = `${base.slice(0, Math.max(10, 70 - suffix.length - 1)).trim()} ${suffix}`;
+    let title = sanitizeCsvTitle(`${base} ${suffix}`);
+    if (title.length > 70) title = sanitizeCsvTitle(`${base.slice(0, Math.max(10, 70 - suffix.length - 1)).trim()} ${suffix}`);
     $('seoTitle').value = title;
     const catName = $('catSel').value.split('|')[1] || '';
     const catKw = catName
       .toLowerCase()
       .split(/\s+and\s+|\s+/)
       .filter((w) => w.length > 2 && w !== 'the');
-    const all = [...state.baseKeywords.slice(0, 8), ...bgKw, res.toLowerCase(), 'animation', ...catKw, ...state.baseKeywords.slice(8)];
+    const banned = new Set(['mastercard', 'visa', 'youtube', 'netflix', 'apple', 'the', 'video asset', 'asset']);
+    const all = [...state.baseKeywords.slice(0, 12), ...bgKw, res.toLowerCase(), 'animation', ...catKw, ...state.baseKeywords.slice(12)];
     const out = [];
     const seen = new Set();
     for (const k of all) {
-      const w = String(k).toLowerCase().trim();
-      if (w && !seen.has(w) && !['mastercard', 'visa', 'youtube', 'netflix', 'apple', 'the'].includes(w)) {
+      const w = String(k).toLowerCase().replace(/[^a-z0-9\s-]+/g, '').trim();
+      if (w && !seen.has(w) && !banned.has(w) && !/^video asset\s*\d*$/i.test(w)) {
         seen.add(w);
         out.push(w);
       }
-      if (out.length >= 49) break;
+      if (out.length >= 45) break; // Optimal 25–45 relevant keywords (max 49)
     }
     $('seoKw').value = out.join(', ');
     updateSeoCounts();
     checkClash();
   }
 
-  function buildVideoFileName(catId, catName, title, W, fps, dur) {
-    const cleanCat = (catName || 'Technology').replace(/[<>:"/\\|?*]+/g, '').trim();
-    const cleanTitle = (title || 'Animated Vector Graphic')
-      .replace(/[<>:"/\\|?*]+/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 56);
-    const resTag = W === 3840 ? '4K' : '1080p';
-    return `Cat${catId} - ${cleanCat} - ${cleanTitle} (${resTag} ${fps}fps ${dur}s).mp4`;
+  function getExportSeq() {
+    const n = parseInt(lsGet('klorix_export_seq_v1', '1'), 10);
+    return Number.isFinite(n) && n >= 1 ? n : 1;
+  }
+  function nextExportSeq() {
+    const n = getExportSeq();
+    lsSet('klorix_export_seq_v1', String(n + 1));
+    return n;
+  }
+
+  // Strictly <= 30 characters including ".mp4" (e.g. c19-cloud-sync-01.mp4)
+  function buildVideoFileName(catId, catName, title, seqNum) {
+    const cid = String(catId || '19').padStart(2, '0');
+    const seq = String(seqNum != null ? seqNum : getExportSeq()).padStart(2, '0').slice(-3);
+    const prefix = `c${cid}-`;
+    const suffix = `-${seq}.mp4`;
+    const maxSlug = Math.max(4, 30 - prefix.length - suffix.length);
+    const slug = String(title || catName || 'motion')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, maxSlug)
+      .replace(/-+$/g, '') || 'clip';
+    return `${prefix}${slug}${suffix}`.slice(0, 30);
+  }
+
+  function getCsvRows() {
+    try {
+      const raw = lsGet('klorix_video_csv_v1', '[]');
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+  function updateCsvCount() {
+    const el = $('csvCount');
+    if (el) el.textContent = String(getCsvRows().length);
+  }
+  function addCsvRow(row) {
+    const rows = getCsvRows().filter((r) => r.Filename !== row.Filename);
+    rows.push(row);
+    lsSet('klorix_video_csv_v1', JSON.stringify(rows.slice(-500)));
+    updateCsvCount();
+  }
+  function csvCell(val) {
+    const s = String(val == null ? '' : val);
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function exportSessionCsv() {
+    const rows = getCsvRows();
+    if (!rows.length) {
+      showToast('No exported videos in CSV queue yet. Download an MP4 first.', 'info');
+      return;
+    }
+    const header = 'Filename,Title,Keywords,Category,Releases';
+    const body = rows.map((r) =>
+      [csvCell(r.Filename), csvCell(sanitizeCsvTitle(r.Title)), csvCell(r.Keywords), r.Category, ''].join(',')
+    );
+    const csv = [header, ...body].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `klorix-stock-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+    showToast(`Exported Adobe Stock CSV (${rows.length} rows)`, 'ok');
+  }
+  if ($('csvExportBtn')) $('csvExportBtn').onclick = exportSessionCsv;
+  if ($('csvClearBtn')) {
+    $('csvClearBtn').onclick = () => {
+      lsSet('klorix_video_csv_v1', '[]');
+      updateCsvCount();
+      showToast('Session CSV queue cleared.', 'info');
+    };
   }
 
   function updateStockGuideAndFileName() {
@@ -1282,7 +1630,8 @@ Return JSON only: {"topicName":"...","recommendedBg":"black","primaryColor":"#0f
     const title = $('seoTitle').value.trim();
     const fnEl = $('fileNamePreview');
     if (fnEl) {
-      fnEl.textContent = 'File: ' + buildVideoFileName(catId, catName, title, state.width, state.fps, state.duration);
+      const fn = buildVideoFileName(catId, catName, title);
+      fnEl.textContent = `File (${fn.length}/30): ${fn}`;
     }
     const gCat = $('guideCat');
     if (gCat) gCat.textContent = `#${catId} — ${catName}`;
@@ -1837,13 +2186,40 @@ ${kwItems}
 
       $('rStatus').textContent = 'Embedding XMP title, keywords & category…';
       await enc.flush();
-      enc.close();
+      if (encErr) throw encErr;
+      try { enc.close(); } catch { /* already closed */ }
       muxer.finalize();
 
       const out = injectAdobeStockMetadata(muxer.target.buffer, title, kws, catName, catId);
       verifyMp4(out);
 
-      const name = buildVideoFileName(catId, catName, title, W, fps, dur);
+      const seqNum = nextExportSeq();
+      const name = buildVideoFileName(catId, catName, title, seqNum);
+      const cleanTitle = sanitizeCsvTitle(title);
+
+      // Pre-download QC checks
+      const qcIssues = [];
+      if (W < 1920 || H < 1080) qcIssues.push('Low resolution');
+      if (dur < 5 || dur > 20) qcIssues.push(`Duration ${dur}s outside 5–20s`);
+      if (total !== fps * dur) qcIssues.push('Frame count mismatch');
+      if (name.length > 30) qcIssues.push(`Filename ${name.length} > 30 chars`);
+      if (kws.length > 49) qcIssues.push(`Keywords ${kws.length} > 49`);
+      const qcBox = $('verifyReportBox');
+      if (qcBox) {
+        const qcLine = qcIssues.length
+          ? `<div class="am">⚠ QC: ${qcIssues.join(' · ')}</div>`
+          : `<div class="ok">✓ QC Passed: ${W}×${H} · ${dur}s (${total}f) · ${name.length}/30 chars · ${kws.length} kw · kfi=${kfi}f</div>`;
+        qcBox.innerHTML += qcLine;
+      }
+
+      // Append exact matching row to Adobe Stock CSV session manifest
+      addCsvRow({
+        Filename: name,
+        Title: cleanTitle,
+        Keywords: kws.slice(0, 49).join(', '),
+        Category: parseInt(catId, 10) || 19,
+        Releases: '',
+      });
 
       const url = URL.createObjectURL(new Blob([out], { type: 'video/mp4' }));
       const a = document.createElement('a');
@@ -1856,11 +2232,11 @@ ${kwItems}
 
       const sec = ((performance.now() - t0) / 1000).toFixed(1);
       $('rStatus').textContent = `✓ Done in ${sec}s`;
-      showToast(`Downloaded ${W === 3840 ? '4K' : '1080p'} MP4 (Cat #${catId}: ${catName})`, 'ok');
+      showToast(`Downloaded ${name} (${W === 3840 ? '4K' : '1080p'}) + CSV row saved`, 'ok');
       return true;
     } catch (e) {
-      $('rStatus').textContent = 'Render failed';
-      showToast('Render error: ' + e.message, 'bad');
+      $('rStatus').textContent = 'Render failed: ' + (e && e.message ? e.message : 'Encoder error');
+      showToast('Render error: ' + (e && e.message ? e.message : 'Encoder error'), 'bad');
       return false;
     } finally {
       $('renderBtn').disabled = false;
@@ -1903,6 +2279,7 @@ ${kwItems}
   fillModels(FREE_FLASH_MODELS);
   nextCatLabel();
   renderUsed();
+  updateCsvCount();
   updateKeyBadges();
   applySpec(localSpec('19', 'icon', getUsed()), true);
   setEngineBadge('demo', getKeys().length ? 'Demo — Click Generate' : 'Demo — Connect API Key');

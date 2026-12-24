@@ -48,6 +48,7 @@
   <!-- SLIM STATUS STRIP (NO DUPLICATE BRANDING) -->
   <header class="topbar slim">
     <div class="top-status">
+      <div class="stat-chip">Calls: <span id="apiCallsBadge" class="mono cy">0</span></div>
       <div class="stat-chip">Encoder: <span id="encChip" class="mono cy">Checking…</span></div>
       <div class="stat-chip">API Key: <span id="activeKeyBadge" class="mono am">None</span></div>
     </div>
@@ -71,9 +72,12 @@
         </div>
 
         <div class="field">
-          <label class="fld" for="modelSelect">AI Model (Free Tier Auto-Scan)</label>
+          <div class="fld-row">
+            <label class="fld" for="modelSelect" style="margin:0;">AI Model (Free Tier Auto-Scan)</label>
+            <button id="loadModelsBtn" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:9.5px;">Load Models</button>
+          </div>
           <select id="modelSelect" class="mono ok">
-            <option value="AUTO">Auto (Best Free: 3.5-lite → 3.1-lite → 3-flash)</option>
+            <option value="AUTO">Auto (Fast Free: 3.5-lite → Helium → 3.1-lite)</option>
             <option value="CUSTOM">Custom model name...</option>
           </select>
           <input id="customModelInput" type="text" class="hidden mono" style="margin-top:5px;" placeholder="e.g. gemini-3.5-flash-lite" />
@@ -157,8 +161,16 @@
           </select>
         </div>
 
+        <!-- Optional 6-frame AI Self-Review (OFF by default to save quota) -->
+        <label class="inline-check" title="Renders 6 frames and asks Gemini to score composition, readability, motion and defects (regenerates if below 7/10)">
+          <input id="selfReviewChk" type="checkbox" />
+          <span>AI 6-Frame Self-Review (uses extra API quota)</span>
+        </label>
+
+        <div id="reviewBox" class="review-box hidden"></div>
+
         <!-- Primary Generate CTA -->
-        <button id="genBtn" type="button" class="btn gen-cta full">
+        <button id="genBtn" type="button" class="btn gen-cta full" style="margin-top:7px;">
           Generate New AI Video
         </button>
 
@@ -178,7 +190,7 @@
           </div>
         </div>
 
-        <!-- Collapsible Batch & Used History (keeps screen clean) -->
+        <!-- Collapsible Batch, Originality Guard & History (keeps screen clean) -->
         <details class="studio-fold">
           <summary><span>Batch Render &amp; Used Topics (<span id="usedCount" class="mono">0</span>)</span></summary>
           <div class="studio-fold-body">
@@ -192,8 +204,15 @@
               </div>
             </div>
             <div class="fld-row" style="margin-top:10px; margin-bottom:4px;">
-              <span class="card-title slate" style="font-size:10px;">Used Video Topics</span>
-              <button id="clearHist" type="button" class="btn sm ghost" style="padding:2px 7px; font-size:10px; color:#fb7185;">Reset</button>
+              <span class="card-title slate" style="font-size:10px;">Originality History</span>
+              <div class="row" style="gap:4px;">
+                <button id="exportHistBtn" type="button" class="btn sm ghost" style="padding:2px 6px; font-size:9.5px;">Export JSON</button>
+                <label class="btn sm ghost" style="padding:2px 6px; font-size:9.5px; cursor:pointer;">
+                  Import
+                  <input id="importHistInput" type="file" accept="application/json,.json" class="hidden" />
+                </label>
+                <button id="clearHist" type="button" class="btn sm ghost" style="padding:2px 6px; font-size:9.5px; color:#fb7185;">Reset</button>
+              </div>
             </div>
             <div id="usedList" class="used-list"></div>
           </div>
@@ -230,7 +249,7 @@
           <button id="stepBackBtn" type="button" class="btn sm ghost mono" title="Previous frame">-1f</button>
           <button id="stepFwdBtn" type="button" class="btn sm ghost mono" title="Next frame">+1f</button>
           <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline scrubber" />
-          <span id="timeLbl" class="time-lbl mono">0.00s / 8.00s</span>
+          <span id="timeLbl" class="time-lbl mono">0.00s / 10.00s</span>
         </div>
 
         <!-- Collapsible Stage Adjustments (clean by default!) -->
@@ -324,10 +343,13 @@
           <div>
             <label class="fld" for="durSel">Loop</label>
             <select id="durSel">
+              <option value="5">5 sec</option>
               <option value="6">6 sec</option>
-              <option value="8" selected>8 sec</option>
-              <option value="10">10 sec</option>
+              <option value="8">8 sec</option>
+              <option value="10" selected>10 sec</option>
               <option value="12">12 sec</option>
+              <option value="15">15 sec</option>
+              <option value="20">20 sec</option>
             </select>
           </div>
         </div>
@@ -363,6 +385,13 @@
         <button id="renderBtn" type="button" class="btn export-cta full">
           Download 4K MP4 (XMP Ready)
         </button>
+
+        <div class="btn-row-tight">
+          <button id="csvExportBtn" type="button" class="btn sm cyan-outline">
+            Export CSV (<span id="csvCount" class="mono">0</span>)
+          </button>
+          <button id="csvClearBtn" type="button" class="btn sm ghost" style="flex:0 0 auto; color:#fb7185;" title="Clear session CSV queue">Clear</button>
+        </div>
 
         <!-- Render Progress HUD -->
         <div id="hud" class="prog-box hidden">
