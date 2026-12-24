@@ -38,6 +38,12 @@ export default defineConfig(() => {
             if (fs.existsSync(indexHtml)) {
               fs.copyFileSync(indexHtml, notFoundHtml);
             }
+            // Preserve custom domain CNAME in built output
+            const rootCname = path.resolve(__dirname, 'CNAME');
+            const distCname = path.resolve(distDir, 'CNAME');
+            if (fs.existsSync(rootCname)) {
+              fs.copyFileSync(rootCname, distCname);
+            }
           }
         },
       },

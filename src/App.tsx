@@ -55,14 +55,35 @@ export default function App() {
     []
   );
 
+  // Parse optional #/ hash routes without hijacking #tools / #features / #pricing anchors
+  useEffect(() => {
+    const syncFromHash = () => {
+      const h = window.location.hash || '';
+      if (!h.startsWith('#/')) return;
+      const route = h.slice(2).split('?')[0].toLowerCase();
+      if (route === '' || route === 'home' || route === 'landing') {
+        setView('landing');
+      } else if (route === 'login' || route === 'register' || route === 'dashboard' || route === 'checkout' || route === 'admin') {
+        setView(route);
+      }
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
+
   // Check if redirected from direct tool HTML access attempt
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('access') === 'restricted') {
-      setAccessNotice(
-        'সরাসরি Studio টুল অ্যাক্সেস ব্লক করা হয়েছে। অনুগ্রহ করে লগইন করে অ্যাক্টিভ সাবস্ক্রিপশনের মাধ্যমে ড্যাশবোর্ড থেকে টুলটি ওপেন করুন।'
-      );
-      window.history.replaceState({}, document.title, window.location.pathname);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('access') === 'restricted') {
+        setAccessNotice(
+          'সরাসরি Studio টুল অ্যাক্সেস ব্লক করা হয়েছে। অনুগ্রহ করে লগইন করে অ্যাক্টিভ সাবস্ক্রিপশনের মাধ্যমে ড্যাশবোর্ড থেকে টুলটি ওপেন করুন।'
+        );
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+      }
+    } catch {
+      // Ignore history API errors in restricted contexts
     }
   }, []);
 
@@ -166,46 +187,65 @@ export default function App() {
 
   // Real-time listener for siteMedia collection (custom images for Tools & Services)
   useEffect(() => {
-    const unsub = onSnapshot(
-      collection(db, 'siteMedia'),
-      (snap) => {
-        const next: SiteMediaMap = {};
-        snap.docs.forEach((d) => {
-          const data = d.data();
-          if (typeof data.imageUrl === 'string' && data.imageUrl.trim()) {
-            next[d.id] = {
-              id: d.id,
-              imageUrl: data.imageUrl.trim(),
-              sourceType: data.sourceType === 'upload' ? 'upload' : 'url',
-              updatedAt: Number(data.updatedAt || 0),
-              updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
-            };
-          }
-        });
-        setSiteMedia(next);
-      },
-      () => {
-        setSiteMedia({});
-      }
-    );
+    try {
+      const unsub = onSnapshot(
+        collection(db, 'siteMedia'),
+        (snap) => {
+          const next: SiteMediaMap = {};
+          snap.docs.forEach((d) => {
+            const data = d.data();
+            if (typeof data.imageUrl === 'string' && data.imageUrl.trim()) {
+              next[d.id] = {
+                id: d.id,
+                imageUrl: data.imageUrl.trim(),
+                sourceType: data.sourceType === 'upload' ? 'upload' : 'url',
+                updatedAt: Number(data.updatedAt || 0),
+                updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
+              };
+            }
+          });
+          setSiteMedia(next);
+        },
+        () => {
+          setSiteMedia({});
+        }
+      );
 
-    return () => unsub();
+      return () => unsub();
+    } catch (err) {
+      console.error('siteMedia listener init error:', err);
+      setSiteMedia({});
+      return undefined;
+    }
   }, []);
 
   // Firebase Auth state observer
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
-      setUser(firebaseUser);
-      setAuthReady(true);
+    try {
+      const unsub = onAuthStateChanged(
+        auth,
+        (firebaseUser) => {
+          setUser(firebaseUser);
+          setAuthReady(true);
 
-      if (!firebaseUser) {
-        clearStudioGrant();
-        setUserProfile(null);
-        setProfileLoading(false);
-        setView((prev) => (prev === 'login' || prev === 'register' ? prev : 'landing'));
-      }
-    });
-    return () => unsub();
+          if (!firebaseUser) {
+            clearStudioGrant();
+            setUserProfile(null);
+            setProfileLoading(false);
+            setView((prev) => (prev === 'login' || prev === 'register' ? prev : 'landing'));
+          }
+        },
+        (err) => {
+          console.error('onAuthStateChanged error:', err);
+          setAuthReady(true);
+        }
+      );
+      return () => unsub();
+    } catch (err) {
+      console.error('Auth listener init error:', err);
+      setAuthReady(true);
+      return undefined;
+    }
   }, []);
 
   // Ensure users/{uid} exists & subscribe to real-time role & subscription changes
