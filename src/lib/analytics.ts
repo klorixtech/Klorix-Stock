@@ -1,7 +1,7 @@
 import { addDoc, collection } from 'firebase/firestore';
 import { db } from './firebase';
 
-const VISIT_SESSION_KEY = 'klorix_visit_logged_v1';
+const VISIT_DAY_KEY = 'klorix_visit_day_v2';
 
 const TZ_COUNTRY_MAP: Record<string, string> = {
   'Asia/Dhaka': 'Bangladesh',
@@ -142,14 +142,22 @@ async function resolveVisitorLocation(timezone: string): Promise<{ country: stri
 export async function logSiteVisit(): Promise<void> {
   try {
     if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
-    if (sessionStorage.getItem(VISIT_SESSION_KEY) === '1') return;
+    const now = Date.now();
+    const todayKey = getDayKey(now);
+    try {
+      if (localStorage.getItem(VISIT_DAY_KEY) === todayKey) return;
+    } catch {
+      // ignore storage read error
+    }
 
     const ua = navigator.userAgent || '';
     if (/bot|crawl|spider|slurp|lighthouse|headlesschrome/i.test(ua)) return;
 
-    sessionStorage.setItem(VISIT_SESSION_KEY, '1');
-
-    const now = Date.now();
+    try {
+      localStorage.setItem(VISIT_DAY_KEY, todayKey);
+    } catch {
+      // ignore storage write error
+    }
     const timezone =
       (() => {
         try {

@@ -166,11 +166,11 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   mainAdminTitle: 'Founder & Lead Administrator',
   mainAdminBio: 'Klorix Stock Creator Suite — Platform Owner & Operations Lead',
   mainAdminAvatarUrl: '',
-  seoTitle: 'Klorix Stock – Adobe Stock 4K Video & Vector AI Studio',
+  seoTitle: 'Klorix Stock – Adobe Stock 4K Video & Vector Studio',
   seoDescription:
-    'Create 4K Adobe Stock videos, commercial vector images, and auto-injected XMP/IPTC keywords across all 21 official categories with Klorix Stock Creator Suite.',
+    'Generate 4K Adobe Stock videos, commercial vector images, icon sets, and XMP/IPTC metadata across all 21 categories with Klorix Stock by Klorix Tech.',
   seoKeywords:
-    'Klorix Stock, Klorix Tech, Adobe Stock, Adobe Stock contributor tools, 4K AI video generator, Adobe Stock vector generator, XMP metadata injector, IPTC metadata',
+    'Klorix Stock, Klorix Tech, ক্লোরিক্স স্টক, Adobe Stock, Adobe Stock video generator, Adobe Stock 4K video maker, Adobe Stock vector generator, icon set maker SVG, Adobe Stock keyword tagger, XMP metadata injector, IPTC metadata, Adobe Stock CSV export',
   seoOgImageUrl: 'https://stock.klorixtech.com/logo.png',
   googleSiteVerification: '',
   aiFastModel: 'gemini-3.5-flash-lite',

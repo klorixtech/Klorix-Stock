@@ -776,6 +776,7 @@ export function AdminDashboard({
       } catch {
         // ignore storage errors
       }
+      window.dispatchEvent(new CustomEvent('klorix:config-updated'));
       onToast('সাইট, AI মডেল, রেফারেল সেটিংস এবং SEO লাইভ আপডেট হয়েছে!', 'success');
     } catch (err) {
       console.error('Site content save error:', err);
@@ -798,6 +799,7 @@ export function AdminDashboard({
         { mainAdminAvatarUrl: dataUrl, updatedAt: Date.now() },
         { merge: true }
       );
+      window.dispatchEvent(new CustomEvent('klorix:config-updated'));
       onToast('Main Admin প্রোফাইল ছবি আপলোড ও সেভ হয়েছে!', 'success');
     } catch (err) {
       onToast((err as Error)?.message || 'ছবি আপলোড করতে সমস্যা হয়েছে।', 'error');
@@ -821,6 +823,7 @@ export function AdminDashboard({
         updatedAt: Date.now(),
         updatedBy: user.email || ADMIN_EMAIL,
       });
+      window.dispatchEvent(new CustomEvent('klorix:config-updated'));
       onToast(`${label}-এর ইমেজ লিংক লাইভ আপডেট হয়েছে!`, 'success');
     } catch (err) {
       console.error('Save media URL error:', err);
@@ -850,6 +853,7 @@ export function AdminDashboard({
         updatedBy: user.email || ADMIN_EMAIL,
       });
       setMediaUrlDrafts((prev) => ({ ...prev, [itemId]: '' }));
+      window.dispatchEvent(new CustomEvent('klorix:config-updated'));
       onToast(`${label}-এর ইমেজ সফলভাবে আপলোড হয়েছে!`, 'success');
     } catch (err) {
       console.error('Upload media error:', err);
@@ -864,6 +868,7 @@ export function AdminDashboard({
     try {
       await deleteDoc(doc(db, 'siteMedia', itemId));
       setMediaUrlDrafts((prev) => ({ ...prev, [itemId]: '' }));
+      window.dispatchEvent(new CustomEvent('klorix:config-updated'));
       onToast(`${label}-এর কাস্টম ইমেজ রিমুভ করে ডিফল্ট ভিউ ফিরিয়ে আনা হয়েছে।`, 'info');
     } catch (err) {
       console.error('Reset media error:', err);
@@ -901,6 +906,7 @@ export function AdminDashboard({
         },
         { merge: true }
       );
+      window.dispatchEvent(new CustomEvent('klorix:config-updated'));
       onToast('নতুন প্রাইসিং ও পেমেন্ট নাম্বার পুরো ওয়েবসাইটে লাইভ আপডেট হয়েছে!', 'success');
     } catch (err) {
       console.error('Settings save error:', err);

@@ -561,6 +561,14 @@
             if (!r.ok) {
               const t = await r.text();
               if (r.status === 401 || r.status === 403) throw new Error('AUTH_' + r.status + ': ' + t.slice(0, 90));
+              if (r.status === 400 && parts.some((p) => p && p.file_data)) {
+                const stripped = parts.filter((p) => !(p && p.file_data));
+                if (stripped.length) {
+                  parts = stripped;
+                  last = new Error('Retried without video URI');
+                  continue;
+                }
+              }
               throw new Error(`HTTP ${r.status} on ${m}`);
             }
             const d = await r.json();
@@ -863,6 +871,57 @@
     }
   }
 
+  async function scanReferenceUrlWithAI(urlStr, isYouTube, fallbackClue, extraFrames = []) {
+    const keys = getKeys();
+    if (!keys.length) return '';
+    const cands = modelCandidates('fast').slice(0, 3);
+    const key = keys[currentKeyIndex % keys.length];
+    const promptTxt = isYouTube
+      ? `Watch this video carefully and describe ONLY its visual design so a 2D vector motion animator can recreate an ORIGINAL video with the same vibe:
+1) Main subject & objects
+2) Visual style (flat/gradient/line/HUD/outline)
+3) Dominant colors & background type
+4) Exact motion/animation behavior & looping rhythm.
+Keep it concise (max 80 words, plain English, no markdown, no brands/logos).`
+      : `Inspect this webpage URL (${urlStr}) and extract the exact visual concept, subject, objects, color palette, background type, style, and motion described on the page${fallbackClue ? ` (URL hint: "${fallbackClue}")` : ''}.
+Keep it concise (max 80 words, plain English, no markdown, no brands/logos/watermarks). If you cannot inspect the page directly, reply with: NONE`;
+
+    for (const m of cands) {
+      try {
+        const parts = [{ text: promptTxt }];
+        if (isYouTube) {
+          parts.push({ file_data: { file_uri: urlStr } });
+        }
+        extraFrames.slice(0, 3).forEach((b64) => {
+          parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
+        });
+        const body = {
+          contents: [{ role: 'user', parts }],
+          generationConfig: { maxOutputTokens: 280 },
+        };
+        if (!isYouTube) {
+          body.tools = [{ url_context: {} }];
+        }
+        bumpApiCalls();
+        const r = await gfetch(m, key, body, 22000);
+        if (!r.ok) continue;
+        const d = await r.json();
+        const out = (d.candidates?.[0]?.content?.parts || [])
+          .filter((p) => !p.thought && p.text)
+          .map((p) => p.text.trim())
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (out && !/^NONE\b/i.test(out) && out.length > 12) {
+          return out.slice(0, 420);
+        }
+      } catch {
+        // try next model cleanly
+      }
+    }
+    return '';
+  }
+
   async function addRefFromUrl(rawUrl) {
     const urlStr = safeHttpUrl(rawUrl);
     if (!urlStr) {
@@ -883,51 +942,66 @@
       let label = site + (clue ? ' · ' + clue.slice(0, 34) : ' reference');
       if (label.length > 46) label = label.slice(0, 43) + '…';
       let captured = 0;
+      const newFrames = [];
 
       if (ytId) {
         label = 'YouTube: ' + ytId;
         try {
           const b64 = await imageUrlToJpegB64(`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`);
+          newFrames.push(b64);
           state.refs.push(b64);
           captured = 1;
         } catch {}
       } else if (isDirectImg) {
         try {
           const b64 = await imageUrlToJpegB64(urlStr);
+          newFrames.push(b64);
           state.refs.push(b64);
           captured = 1;
         } catch {}
       } else if (isDirectVid) {
         try {
           const frames = await videoUrlFrames(urlStr, 6);
+          newFrames.push(...frames);
           state.refs.push(...frames);
           captured = frames.length;
         } catch {}
       } else {
         try {
           const b64 = await imageUrlToJpegB64(urlStr);
+          newFrames.push(b64);
           state.refs.push(b64);
           captured = 1;
         } catch {}
       }
 
-      if (clue && $('refTitleInput') && !$('refTitleInput').value.trim()) {
-        $('refTitleInput').value = clue;
+      // Deep AI link scan (native YouTube video watch OR server-side url_context page read bypassing CORS)
+      let aiSummary = '';
+      if (getKeys().length && (ytId || (!isDirectImg && !isDirectVid))) {
+        if (btn) btn.textContent = ytId ? 'Analyzing Video…' : 'AI Scanning…';
+        aiSummary = await scanReferenceUrlWithAI(urlStr, !!ytId, clue, newFrames);
+      }
+
+      const bestTitle = aiSummary ? aiSummary.slice(0, 180) : clue;
+      if (bestTitle && $('refTitleInput') && !$('refTitleInput').value.trim()) {
+        $('refTitleInput').value = bestTitle;
       }
 
       if (!state.refUrls.some((x) => x.url === urlStr)) {
-        state.refUrls.push({ url: urlStr, label, site, clue });
+        state.refUrls.push({ url: urlStr, label, site, clue, aiSummary, isYouTube: !!ytId });
         state.refUrls = state.refUrls.slice(-4);
       }
       state.refs = state.refs.slice(-8);
       renderRefMedia();
       if (input) input.value = '';
-      if (captured > 0) {
+      if (aiSummary) {
+        showToast(`AI scanned ${site}${captured ? ` + ${captured} frame(s)` : ''} — ready to generate!`, 'ok');
+      } else if (captured > 0) {
         showToast(`Scanned ${site} (${captured} frame${captured > 1 ? 's' : ''} captured${clue ? ' + title' : ''})`, 'ok');
       } else if (clue) {
-        showToast(`Scanned ${site} title: "${clue}" — upload a screenshot too for exact visual matching`, 'info');
+        showToast(`Scanned ${site} title: "${clue}" — add a screenshot too for exact pixel matching`, 'info');
       } else {
-        showToast('Link saved — add a screenshot or title note for an even closer match', 'info');
+        showToast('Link saved — add a screenshot or description for an even closer match', 'info');
       }
     } finally {
       if (btn) {
@@ -1009,11 +1083,14 @@ bg: green | blue | black | white (isolated overlay for keying) | scene (full env
     if (state.src !== 'ref') return '';
     const refTitle = ($('refTitleInput')?.value || '').trim();
     const clueLines = state.refUrls
-      .map((x) => (x.clue ? `${x.site}: "${x.clue}" (${x.url})` : x.url))
-      .join('; ');
+      .map((x) => {
+        if (x.aiSummary) return `${x.site} AI SCAN: ${x.aiSummary} (${x.url})`;
+        return x.clue ? `${x.site}: "${x.clue}" (${x.url})` : x.url;
+      })
+      .join('\n');
     const parts = [];
     if (refTitle) parts.push(`PRIMARY REFERENCE CONCEPT / STYLE: "${refTitle}"`);
-    if (clueLines) parts.push(`REFERENCE SOURCE LINKS: ${clueLines}`);
+    if (clueLines) parts.push(`REFERENCE SOURCE ANALYSIS:\n${clueLines}`);
     if (state.refs.length > 0) {
       parts.push(`ATTACHED REFERENCE FRAMES (${state.refs.length} image(s)): Study the EXACT subject, silhouette, layout balance, focal composition, color mood, and motion style shown in these frames and build a high-craft vector recreation inspired directly by it.`);
     }
@@ -1700,7 +1777,13 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     let usedAiMode = 'demo';
 
     try {
-      const refParts = state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : [];
+      const ytRef = state.src === 'ref' ? state.refUrls.find((x) => x.isYouTube) : null;
+      const refParts = state.src === 'ref'
+        ? [
+            ...state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })),
+            ...(ytRef ? [{ file_data: { file_uri: ytRef.url } }] : []),
+          ]
+        : [];
       const doReview = !!($('selfReviewChk') && $('selfReviewChk').checked);
       showReviewBox(null);
 

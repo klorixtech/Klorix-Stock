@@ -301,10 +301,24 @@
     if (foundImg.length) IMAGE_MODEL_LIST = foundImg;
   };
 
+  function getAdminFastModel() {
+    try {
+      const raw = lsGet('klorix_admin_ai_config_v1', '') || sessionStorage.getItem('klorix_admin_ai_config_v1') || '';
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.fastModel === 'string' && parsed.fastModel.trim() && !PAID_OR_BLOCKED_RE.test(parsed.fastModel)) {
+          return parsed.fastModel.trim();
+        }
+      }
+    } catch {}
+    return '';
+  }
+
   function modelCandidates() {
     const v = $('modelSelect').value;
     if (v === 'CUSTOM') return [$('customModelInput').value.trim() || 'gemini-3.5-flash-lite'];
-    const auto = [...new Set([...VERIFIED_FAST_MODELS, ...FAST_TEXT_MODELS])].slice(0, 5);
+    const adminFast = getAdminFastModel();
+    const auto = [...new Set([...(adminFast ? [adminFast] : []), ...VERIFIED_FAST_MODELS, ...FAST_TEXT_MODELS])].slice(0, 5);
     return v === 'AUTO' ? auto : [v, ...auto.filter((m) => m !== v)];
   }
 
@@ -343,6 +357,13 @@
           if (!r.ok) {
             const t = await r.text();
             if (r.status === 401 || r.status === 403) throw new Error('AUTH_' + r.status + ': ' + t.slice(0, 90));
+            if (r.status === 400 && parts.some((p) => p && p.file_data)) {
+              const stripped = parts.filter((p) => !(p && p.file_data));
+              if (stripped.length) {
+                parts = stripped;
+                continue;
+              }
+            }
             throw new Error(`HTTP ${r.status} on ${m}`);
           }
           const d = await r.json();
@@ -614,6 +635,7 @@
         clr.onclick = () => {
           state.refs = [];
           state.refUrls = [];
+          if ($('refTitleInput')) $('refTitleInput').value = '';
           renderRefMedia();
         };
         thumbs.appendChild(clr);
@@ -621,69 +643,161 @@
     }
   }
 
+  function parseUrlTopicClues(urlStr) {
+    try {
+      const u = new URL(urlStr);
+      const host = u.hostname.replace(/^www\./, '').toLowerCase();
+      let site = host;
+      if (host.includes('stock.adobe.com')) site = 'Adobe Stock';
+      else if (host.includes('shutterstock.com')) site = 'Shutterstock';
+      else if (host.includes('freepik.com')) site = 'Freepik';
+      else if (host.includes('vecteezy.com')) site = 'Vecteezy';
+      else if (host.includes('youtube.com') || host.includes('youtu.be')) site = 'YouTube';
+      else if (host.includes('pinterest.')) site = 'Pinterest';
+
+      const segs = u.pathname
+        .split('/')
+        .map((s) => decodeURIComponent(s).trim())
+        .filter((s) => s && !/^\d+$/.test(s) && !/^(video|images|image|photo|illustration|vector|clip|watch|pin|shorts|free-vector|premium-vector|en|stock-photo)$/i.test(s));
+      const longest = segs.sort((a, b) => b.length - a.length)[0] || '';
+      const clue = longest
+        .replace(/\.[a-z0-9]{2,5}$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\d{5,}\b/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120);
+      return { site, clue };
+    } catch {
+      return { site: 'Reference', clue: '' };
+    }
+  }
+
+  async function scanReferenceUrlWithAI(urlStr, isYouTube, fallbackClue, extraFrames = []) {
+    const keys = getKeys();
+    if (!keys.length) return '';
+    const cands = modelCandidates().slice(0, 3);
+    const key = keys[currentKeyIndex % keys.length];
+    const promptTxt = isYouTube
+      ? `Watch this video and summarize its visual design for an ORIGINAL commercial 2D vector illustration:
+1) Main subject & objects
+2) Visual style (flat/line/badge/infographic/landscape)
+3) Dominant colors & background.
+Keep it concise (max 70 words, plain English, no markdown, no brands/logos).`
+      : `Inspect this webpage URL (${urlStr}) and summarize the exact subject, visual style, dominant colors, composition, and background${fallbackClue ? ` (URL hint: "${fallbackClue}")` : ''}.
+Keep it concise (max 70 words, plain English, no markdown, no brands/logos/watermarks). If unreadable, reply: NONE`;
+
+    for (const m of cands) {
+      try {
+        const parts = [{ text: promptTxt }];
+        if (isYouTube) parts.push({ file_data: { file_uri: urlStr } });
+        extraFrames.slice(0, 3).forEach((b64) => {
+          parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
+        });
+        const body = {
+          contents: [{ role: 'user', parts }],
+          generationConfig: { maxOutputTokens: 260 },
+        };
+        if (!isYouTube) body.tools = [{ url_context: {} }];
+        const r = await gfetch(m, key, body, 22000);
+        if (!r.ok) continue;
+        const d = await r.json();
+        const out = (d.candidates?.[0]?.content?.parts || [])
+          .filter((p) => !p.thought && p.text)
+          .map((p) => p.text.trim())
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (out && !/^NONE\b/i.test(out) && out.length > 12) return out.slice(0, 380);
+      } catch {}
+    }
+    return '';
+  }
+
   async function addRefFromUrl(rawUrl) {
     const urlStr = safeHttpUrl(rawUrl);
     if (!urlStr) {
-      showToast('Enter a valid http(s) video or image URL', 'bad');
+      showToast('Enter a valid http(s) Adobe Stock, YouTube, MP4, or image URL', 'bad');
       return;
     }
     const btn = $('refUrlBtn');
     const input = $('refUrlInput');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Loading…';
+      btn.textContent = 'Scanning…';
     }
     try {
       const ytId = extractYouTubeId(urlStr);
+      const { site, clue } = parseUrlTopicClues(urlStr);
       const isDirectImg = /\.(png|jpe?g|webp|gif|avif|bmp)(\?|$)/i.test(urlStr);
       const isDirectVid = /\.(mp4|webm|mov|m4v|ogv)(\?|$)/i.test(urlStr);
-      let label = urlStr.replace(/^https?:\/\/(www\.)?/i, '');
-      if (label.length > 42) label = label.slice(0, 39) + '…';
+      let label = site + (clue ? ' · ' + clue.slice(0, 34) : ' reference');
+      if (label.length > 46) label = label.slice(0, 43) + '…';
       let captured = 0;
+      const newFrames = [];
 
       if (ytId) {
         label = 'YouTube: ' + ytId;
         try {
           const b64 = await imageUrlToJpegB64(`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`);
+          newFrames.push(b64);
           state.refs.push(b64);
           captured = 1;
         } catch {}
       } else if (isDirectImg) {
         try {
           const b64 = await imageUrlToJpegB64(urlStr);
+          newFrames.push(b64);
           state.refs.push(b64);
           captured = 1;
         } catch {}
       } else if (isDirectVid) {
         try {
           const frames = await videoUrlFrames(urlStr, 4);
+          newFrames.push(...frames);
           state.refs.push(...frames);
           captured = frames.length;
         } catch {}
       } else {
         try {
           const b64 = await imageUrlToJpegB64(urlStr);
+          newFrames.push(b64);
           state.refs.push(b64);
           captured = 1;
         } catch {}
       }
 
+      let aiSummary = '';
+      if (getKeys().length && (ytId || (!isDirectImg && !isDirectVid))) {
+        if (btn) btn.textContent = ytId ? 'Analyzing…' : 'AI Scanning…';
+        aiSummary = await scanReferenceUrlWithAI(urlStr, !!ytId, clue, newFrames);
+      }
+
+      const bestTitle = aiSummary ? aiSummary.slice(0, 180) : clue;
+      if (bestTitle && $('refTitleInput') && !$('refTitleInput').value.trim()) {
+        $('refTitleInput').value = bestTitle;
+      }
+
       if (!state.refUrls.some((x) => x.url === urlStr)) {
-        state.refUrls.push({ url: urlStr, label });
+        state.refUrls.push({ url: urlStr, label, site, clue, aiSummary, isYouTube: !!ytId });
         state.refUrls = state.refUrls.slice(-4);
       }
       state.refs = state.refs.slice(-8);
       renderRefMedia();
       if (input) input.value = '';
-      if (captured > 0) {
+      if (aiSummary) {
+        showToast(`AI scanned ${site}${captured ? ` + ${captured} frame(s)` : ''} — ready!`, 'ok');
+      } else if (captured > 0) {
         showToast(`Added URL reference (${captured} frame${captured > 1 ? 's' : ''} captured)`, 'ok');
+      } else if (clue) {
+        showToast(`Scanned ${site} title: "${clue}" — add a screenshot too for exact visual matching`, 'info');
       } else {
-        showToast('URL saved as reference context (preview blocked by site CORS)', 'info');
+        showToast('URL saved as reference context (add screenshot for closer visual match)', 'info');
       }
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = 'Add URL';
+        btn.textContent = 'Scan URL';
       }
     }
   }
@@ -753,18 +867,29 @@ ICON STYLES: flat, glossy, line, badge.
 bg: white | soft | dark | green (isolated commercial stock graphic) | scene (full environment).`;
   }
 
+  function getRefContextText() {
+    if (state.src !== 'ref') return '';
+    const refTitle = ($('refTitleInput')?.value || '').trim();
+    const lines = state.refUrls
+      .map((x) => (x.aiSummary ? `${x.site} AI SCAN: ${x.aiSummary} (${x.url})` : x.clue ? `${x.site}: "${x.clue}" (${x.url})` : x.url))
+      .join('\n');
+    const out = [];
+    if (refTitle) out.push(`REFERENCE CONCEPT / STYLE NOTE: "${refTitle}"`);
+    if (lines) out.push(`REFERENCE URL ANALYSIS:\n${lines}`);
+    if (state.refs.length > 0) out.push(`ATTACHED REFERENCE IMAGES/FRAMES (${state.refs.length}): match subject, colors, mood & layout closely while keeping artwork 100% original.`);
+    return out.join('\n');
+  }
+
   function imageSpecPrompt(cat, famPref) {
     const used = getUsed().slice(-60).join('; ');
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
-    const hasRefMedia = state.src === 'ref' && state.refs.length > 0;
-    const refUrlList = state.src === 'ref' && state.refUrls.length ? state.refUrls.map((x) => x.url).join(', ') : '';
+    const refCtx = getRefContextText();
     return `You are an Adobe Stock commercial vector illustration art director. Design ONE high-demand, genuinely useful 2D vector stock image for Adobe Stock category #${cat[0]} "${cat[1]}".
 The illustration is rendered natively at 16MP by a deterministic commercial vector engine, so choose ONLY from this catalog:
 ${imageCatalogText()}
 ${famPref && famPref !== 'AUTO' ? `REQUIRED family: ${famPref}.` : 'Choose the most sellable commercial illustration family for this category.'}
 ${topic ? `USER TOPIC: "${topic}" — pick the closest commercial match from the catalog.` : ''}
-${hasRefMedia ? 'REFERENCE MEDIA IS ATTACHED: analyze its subject, commercial buyer need, visual style and colors, then design a NEW original commercial stock vector for the same buyer need. Never copy brands, logos or exact compositions.' : ''}
-${refUrlList ? `REFERENCE VIDEO/IMAGE URLS: ${refUrlList} — use these links (and any attached preview frames) as inspiration for subject, style, and buyer need, then design an original catalog asset.` : ''}
+${refCtx}
 RULES:
 - Practical, high-utility commercial concept buyers actually purchase on Adobe Stock (icons, icon packs, business charts, UI elements, flat landscapes). NEVER include human faces or cartoon people.
 - Do NOT repeat these already-used concepts: [${used}]
@@ -781,10 +906,9 @@ Return JSON only:
   function rasterPlanPrompt(cat) {
     const used = getUsed().slice(-40).join('; ');
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
-    const hasRefMedia = state.src === 'ref' && state.refs.length > 0;
-    const refUrlList = state.src === 'ref' && state.refUrls.length ? state.refUrls.map((x) => x.url).join(', ') : '';
+    const refCtx = getRefContextText();
     return `You are an Adobe Stock commercial vector art director. Plan ONE ultra-clean, flat/3D-flat commercial vector stock illustration for category #${cat[0]} "${cat[1]}".
-Avoid used topics: [${used}]. ${topic ? `User topic: "${topic}".` : ''} ${hasRefMedia ? 'Reference media is attached: create a NEW original commercial vector illustration for the same buyer need without copying brands/logos/text.' : ''} ${refUrlList ? `Reference URLs: ${refUrlList}.` : ''}
+Avoid used topics: [${used}]. ${topic ? `User topic: "${topic}".` : ''} ${refCtx}
 STRICT RULE: NEVER depict human faces, recognizable people, or brand logos — focus on crisp commercial objects, icons, nature, or flat scenes.
 Return JSON only:
 {"topicName":"...","imagePrompt":"Detailed commercial Adobe Stock vector illustration prompt on clean solid pure white background, no human faces, no text, no watermark, crisp vector edges, balanced studio lighting","titleBase":"32-48 char English title","keywords":["44 lowercase english keywords"]}`;
@@ -905,11 +1029,13 @@ Return JSON only:
     let okResult = null;
     try {
       if (engine === 'ai_raster') {
-        const refParts = state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : [];
-        const plan = await callGeminiJson([{ text: rasterPlanPrompt(cat) }, ...refParts], (m) => setProgress(Math.max(currentProg, 0.35), m));
+        const ytRef = state.src === 'ref' ? state.refUrls.find((x) => x.isYouTube) : null;
+        const imgRefParts = state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : [];
+        const planParts = [...imgRefParts, ...(ytRef ? [{ file_data: { file_uri: ytRef.url } }] : [])];
+        const plan = await callGeminiJson([{ text: rasterPlanPrompt(cat) }, ...planParts], (m) => setProgress(Math.max(currentProg, 0.35), m));
         const dataUrl = await callGeminiImageGen(
           (plan.imagePrompt || plan.topicName) + ', clean commercial flat-3D vector stock illustration, pure white background, no text, no watermarks, crisp vector artwork',
-          refParts,
+          imgRefParts,
           (m) => setProgress(Math.max(currentProg, 0.68), m)
         );
         const img = new Image();
@@ -934,9 +1060,11 @@ Return JSON only:
         okResult = state.spec;
       } else if (engine === 'ai' && getKeys().length) {
         try {
+          const ytRef = state.src === 'ref' ? state.refUrls.find((x) => x.isYouTube) : null;
           const parts = [
             { text: imageSpecPrompt(cat, famPref) },
             ...(state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : []),
+            ...(ytRef ? [{ file_data: { file_uri: ytRef.url } }] : []),
           ];
           const res = await callGeminiJson(parts, (m) => setProgress(Math.max(currentProg, 0.42), m));
           if (famPref !== 'AUTO' && IMG_FAMS.includes(famPref)) res.family = famPref;

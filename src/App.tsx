@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { collection, doc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, onSnapshot } from 'firebase/firestore';
 import { CheckCircle2, Info, Loader2, X, XCircle } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AuthView } from './components/AuthView';
@@ -14,6 +14,7 @@ import {
   DEFAULT_PAYMENT_CONFIG,
   DEFAULT_SITE_CONTENT,
   clearStudioGrant,
+  buildReferralCode,
   isSubscriptionActive,
   type AppView,
   type PaymentConfig,
@@ -21,6 +22,9 @@ import {
   type SiteMediaMap,
   type UserProfile,
 } from './types/klorix';
+
+const PUBLIC_CACHE_KEY = 'klorix_public_config_cache_v1';
+const PUBLIC_CACHE_TTL_MS = 15 * 60 * 1000; // 15 min cache dramatically saves Firestore free-tier reads
 
 interface ToastItem {
   id: number;
@@ -111,151 +115,222 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Real-time listener for settings/paymentConfig
+  // Load public paymentConfig, siteContent & siteMedia with a 15-minute localStorage cache
+  // (avoids 3 permanent onSnapshot listeners & cuts Firestore reads by ~90% for repeat visits)
   useEffect(() => {
-    const configRef = doc(db, 'settings', 'paymentConfig');
-    const unsub = onSnapshot(
-      configRef,
-      (snap) => {
-        if (!snap.exists()) {
-          setPaymentConfig(DEFAULT_PAYMENT_CONFIG);
-          return;
-        }
-        const d = snap.data();
-        setPaymentConfig({
-          baseMonthlyPrice:
-            typeof d.baseMonthlyPrice === 'number' && !Number.isNaN(d.baseMonthlyPrice)
-              ? d.baseMonthlyPrice
-              : DEFAULT_PAYMENT_CONFIG.baseMonthlyPrice,
-          extraMonthDiscount:
-            typeof d.extraMonthDiscount === 'number' && !Number.isNaN(d.extraMonthDiscount)
-              ? d.extraMonthDiscount
-              : DEFAULT_PAYMENT_CONFIG.extraMonthDiscount,
-          bkashNumber:
-            typeof d.bkashNumber === 'string' && d.bkashNumber.trim()
-              ? d.bkashNumber.trim()
-              : DEFAULT_PAYMENT_CONFIG.bkashNumber,
-          nagadNumber:
-            typeof d.nagadNumber === 'string' && d.nagadNumber.trim()
-              ? d.nagadNumber.trim()
-              : DEFAULT_PAYMENT_CONFIG.nagadNumber,
-          paymentNote:
-            typeof d.paymentNote === 'string' && d.paymentNote.trim()
-              ? d.paymentNote.trim()
-              : DEFAULT_PAYMENT_CONFIG.paymentNote,
-          updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : undefined,
-        });
-      },
-      () => {
-        setPaymentConfig(DEFAULT_PAYMENT_CONFIG);
+    let cancelled = false;
+
+    const applySiteContentData = (d: Record<string, unknown>) => {
+      const fastModel =
+        typeof d.aiFastModel === 'string' && d.aiFastModel.trim()
+          ? d.aiFastModel.trim()
+          : DEFAULT_SITE_CONTENT.aiFastModel;
+      const codeModel =
+        typeof d.aiCodeModel === 'string' && d.aiCodeModel.trim()
+          ? d.aiCodeModel.trim()
+          : DEFAULT_SITE_CONTENT.aiCodeModel;
+
+      setSiteContent({
+        whatsappEnabled:
+          typeof d.whatsappEnabled === 'boolean'
+            ? d.whatsappEnabled
+            : DEFAULT_SITE_CONTENT.whatsappEnabled,
+        whatsappNumber:
+          typeof d.whatsappNumber === 'string'
+            ? d.whatsappNumber.trim()
+            : DEFAULT_SITE_CONTENT.whatsappNumber,
+        whatsappLabel:
+          typeof d.whatsappLabel === 'string' && d.whatsappLabel.trim()
+            ? d.whatsappLabel.trim()
+            : DEFAULT_SITE_CONTENT.whatsappLabel,
+        whatsappMessage:
+          typeof d.whatsappMessage === 'string'
+            ? d.whatsappMessage
+            : DEFAULT_SITE_CONTENT.whatsappMessage,
+        announcementEnabled: Boolean(d.announcementEnabled),
+        announcementText: typeof d.announcementText === 'string' ? d.announcementText : '',
+        supportEmail:
+          typeof d.supportEmail === 'string'
+            ? d.supportEmail.trim()
+            : DEFAULT_SITE_CONTENT.supportEmail,
+        mainAdminTitle:
+          typeof d.mainAdminTitle === 'string' && d.mainAdminTitle.trim()
+            ? d.mainAdminTitle.trim()
+            : DEFAULT_SITE_CONTENT.mainAdminTitle,
+        mainAdminBio:
+          typeof d.mainAdminBio === 'string'
+            ? d.mainAdminBio
+            : DEFAULT_SITE_CONTENT.mainAdminBio,
+        mainAdminAvatarUrl:
+          typeof d.mainAdminAvatarUrl === 'string' ? d.mainAdminAvatarUrl.trim() : '',
+        seoTitle: typeof d.seoTitle === 'string' ? d.seoTitle.trim() : DEFAULT_SITE_CONTENT.seoTitle,
+        seoDescription:
+          typeof d.seoDescription === 'string'
+            ? d.seoDescription.trim()
+            : DEFAULT_SITE_CONTENT.seoDescription,
+        seoKeywords:
+          typeof d.seoKeywords === 'string'
+            ? d.seoKeywords.trim()
+            : DEFAULT_SITE_CONTENT.seoKeywords,
+        seoOgImageUrl:
+          typeof d.seoOgImageUrl === 'string'
+            ? d.seoOgImageUrl.trim()
+            : DEFAULT_SITE_CONTENT.seoOgImageUrl,
+        googleSiteVerification:
+          typeof d.googleSiteVerification === 'string'
+            ? d.googleSiteVerification.trim()
+            : '',
+        aiFastModel: fastModel,
+        aiCodeModel: codeModel,
+        referralBonusDays:
+          typeof d.referralBonusDays === 'number' &&
+          Number.isFinite(d.referralBonusDays) &&
+          d.referralBonusDays >= 0
+            ? Math.min(365, Math.round(d.referralBonusDays))
+            : DEFAULT_SITE_CONTENT.referralBonusDays,
+        updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : undefined,
+      });
+      try {
+        localStorage.setItem(
+          'klorix_admin_ai_config_v1',
+          JSON.stringify({ fastModel, codeModel, updatedAt: Date.now() })
+        );
+      } catch {
+        // ignore storage errors
       }
-    );
+    };
 
-    return () => unsub();
-  }, []);
+    const applyPaymentConfigData = (d: Record<string, unknown>) => {
+      setPaymentConfig({
+        baseMonthlyPrice:
+          typeof d.baseMonthlyPrice === 'number' && !Number.isNaN(d.baseMonthlyPrice)
+            ? d.baseMonthlyPrice
+            : DEFAULT_PAYMENT_CONFIG.baseMonthlyPrice,
+        extraMonthDiscount:
+          typeof d.extraMonthDiscount === 'number' && !Number.isNaN(d.extraMonthDiscount)
+            ? d.extraMonthDiscount
+            : DEFAULT_PAYMENT_CONFIG.extraMonthDiscount,
+        bkashNumber:
+          typeof d.bkashNumber === 'string' && d.bkashNumber.trim()
+            ? d.bkashNumber.trim()
+            : DEFAULT_PAYMENT_CONFIG.bkashNumber,
+        nagadNumber:
+          typeof d.nagadNumber === 'string' && d.nagadNumber.trim()
+            ? d.nagadNumber.trim()
+            : DEFAULT_PAYMENT_CONFIG.nagadNumber,
+        paymentNote:
+          typeof d.paymentNote === 'string' && d.paymentNote.trim()
+            ? d.paymentNote.trim()
+            : DEFAULT_PAYMENT_CONFIG.paymentNote,
+        updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : undefined,
+      });
+    };
 
-  // Real-time listener for settings/siteContent (WhatsApp button, banner, main admin spotlight)
-  useEffect(() => {
-    const ref = doc(db, 'settings', 'siteContent');
-    const unsub = onSnapshot(
-      ref,
-      (snap) => {
-        if (!snap.exists()) {
-          setSiteContent(DEFAULT_SITE_CONTENT);
-          return;
-        }
-        const d = snap.data();
-        setSiteContent({
-          whatsappEnabled:
-            typeof d.whatsappEnabled === 'boolean'
-              ? d.whatsappEnabled
-              : DEFAULT_SITE_CONTENT.whatsappEnabled,
-          whatsappNumber:
-            typeof d.whatsappNumber === 'string'
-              ? d.whatsappNumber.trim()
-              : DEFAULT_SITE_CONTENT.whatsappNumber,
-          whatsappLabel:
-            typeof d.whatsappLabel === 'string' && d.whatsappLabel.trim()
-              ? d.whatsappLabel.trim()
-              : DEFAULT_SITE_CONTENT.whatsappLabel,
-          whatsappMessage:
-            typeof d.whatsappMessage === 'string'
-              ? d.whatsappMessage
-              : DEFAULT_SITE_CONTENT.whatsappMessage,
-          announcementEnabled: Boolean(d.announcementEnabled),
-          announcementText: typeof d.announcementText === 'string' ? d.announcementText : '',
-          supportEmail:
-            typeof d.supportEmail === 'string'
-              ? d.supportEmail.trim()
-              : DEFAULT_SITE_CONTENT.supportEmail,
-          mainAdminTitle:
-            typeof d.mainAdminTitle === 'string' && d.mainAdminTitle.trim()
-              ? d.mainAdminTitle.trim()
-              : DEFAULT_SITE_CONTENT.mainAdminTitle,
-          mainAdminBio:
-            typeof d.mainAdminBio === 'string'
-              ? d.mainAdminBio
-              : DEFAULT_SITE_CONTENT.mainAdminBio,
-          mainAdminAvatarUrl:
-            typeof d.mainAdminAvatarUrl === 'string' ? d.mainAdminAvatarUrl.trim() : '',
-          seoTitle: typeof d.seoTitle === 'string' ? d.seoTitle.trim() : DEFAULT_SITE_CONTENT.seoTitle,
-          seoDescription:
-            typeof d.seoDescription === 'string'
-              ? d.seoDescription.trim()
-              : DEFAULT_SITE_CONTENT.seoDescription,
-          seoKeywords:
-            typeof d.seoKeywords === 'string'
-              ? d.seoKeywords.trim()
-              : DEFAULT_SITE_CONTENT.seoKeywords,
-          seoOgImageUrl:
-            typeof d.seoOgImageUrl === 'string'
-              ? d.seoOgImageUrl.trim()
-              : DEFAULT_SITE_CONTENT.seoOgImageUrl,
-          googleSiteVerification:
-            typeof d.googleSiteVerification === 'string'
-              ? d.googleSiteVerification.trim()
-              : '',
-          aiFastModel:
-            typeof d.aiFastModel === 'string' && d.aiFastModel.trim()
-              ? d.aiFastModel.trim()
-              : DEFAULT_SITE_CONTENT.aiFastModel,
-          aiCodeModel:
-            typeof d.aiCodeModel === 'string' && d.aiCodeModel.trim()
-              ? d.aiCodeModel.trim()
-              : DEFAULT_SITE_CONTENT.aiCodeModel,
-          referralBonusDays:
-            typeof d.referralBonusDays === 'number' &&
-            Number.isFinite(d.referralBonusDays) &&
-            d.referralBonusDays >= 0
-              ? Math.min(365, Math.round(d.referralBonusDays))
-              : DEFAULT_SITE_CONTENT.referralBonusDays,
-          updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : undefined,
-        });
+    async function loadPublicConfig(force = false) {
+      if (!force) {
         try {
+          const raw = localStorage.getItem(PUBLIC_CACHE_KEY);
+          if (raw) {
+            const cached = JSON.parse(raw) as {
+              ts?: number;
+              payment?: Record<string, unknown> | null;
+              site?: Record<string, unknown> | null;
+              media?: SiteMediaMap | null;
+            };
+            if (cached.ts && Date.now() - cached.ts < PUBLIC_CACHE_TTL_MS) {
+              if (!cancelled) {
+                if (cached.payment) applyPaymentConfigData(cached.payment);
+                if (cached.site) applySiteContentData(cached.site);
+                if (cached.media) setSiteMedia(cached.media);
+              }
+              return;
+            }
+          }
+        } catch {
+          // ignore cache parse errors
+        }
+      }
+
+      const [payRes, siteRes, mediaRes] = await Promise.allSettled([
+        getDoc(doc(db, 'settings', 'paymentConfig')),
+        getDoc(doc(db, 'settings', 'siteContent')),
+        getDocs(collection(db, 'siteMedia')),
+      ]);
+
+      if (cancelled) return;
+
+      let payData: Record<string, unknown> | null = null;
+      let siteData: Record<string, unknown> | null = null;
+      let mediaMap: SiteMediaMap | null = null;
+
+      if (payRes.status === 'fulfilled' && payRes.value.exists()) {
+        payData = payRes.value.data() as Record<string, unknown>;
+        applyPaymentConfigData(payData);
+      }
+      if (siteRes.status === 'fulfilled' && siteRes.value.exists()) {
+        siteData = siteRes.value.data() as Record<string, unknown>;
+        applySiteContentData(siteData);
+      }
+      if (mediaRes.status === 'fulfilled') {
+        const next: SiteMediaMap = {};
+        mediaRes.value.docs.forEach((d) => {
+          const data = d.data();
+          if (typeof data.imageUrl === 'string' && data.imageUrl.trim()) {
+            next[d.id] = {
+              id: d.id,
+              imageUrl: data.imageUrl.trim(),
+              sourceType: data.sourceType === 'upload' ? 'upload' : 'url',
+              updatedAt: Number(data.updatedAt || 0),
+              updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
+            };
+          }
+        });
+        mediaMap = next;
+        setSiteMedia(next);
+      }
+
+      if (payData || siteData || mediaMap) {
+        try {
+          // Exclude oversized base64 data URLs from localStorage cache to avoid quota errors
+          const lightMedia: SiteMediaMap = {};
+          if (mediaMap) {
+            Object.entries(mediaMap).forEach(([k, v]) => {
+              if (v.sourceType === 'url' || v.imageUrl.length < 40_000) {
+                lightMedia[k] = v;
+              }
+            });
+          }
           localStorage.setItem(
-            'klorix_admin_ai_config_v1',
+            PUBLIC_CACHE_KEY,
             JSON.stringify({
-              fastModel:
-                typeof d.aiFastModel === 'string' && d.aiFastModel.trim()
-                  ? d.aiFastModel.trim()
-                  : DEFAULT_SITE_CONTENT.aiFastModel,
-              codeModel:
-                typeof d.aiCodeModel === 'string' && d.aiCodeModel.trim()
-                  ? d.aiCodeModel.trim()
-                  : DEFAULT_SITE_CONTENT.aiCodeModel,
-              updatedAt: Date.now(),
+              ts: Date.now(),
+              payment: payData,
+              site: siteData,
+              media: Object.keys(lightMedia).length ? lightMedia : null,
             })
           );
         } catch {
-          // ignore storage errors
+          // ignore localStorage quota errors
         }
-      },
-      () => {
-        setSiteContent(DEFAULT_SITE_CONTENT);
       }
-    );
+    }
 
-    return () => unsub();
+    void loadPublicConfig(false);
+
+    const onConfigUpdated = () => {
+      try {
+        localStorage.removeItem(PUBLIC_CACHE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      void loadPublicConfig(true);
+    };
+    window.addEventListener('klorix:config-updated', onConfigUpdated);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('klorix:config-updated', onConfigUpdated);
+    };
   }, []);
 
   // Sync Admin-editable SEO & Google Search Console verification tags into <head>
@@ -304,39 +379,7 @@ export default function App() {
     siteContent.googleSiteVerification,
   ]);
 
-  // Real-time listener for siteMedia collection (custom images for Tools & Services)
-  useEffect(() => {
-    try {
-      const unsub = onSnapshot(
-        collection(db, 'siteMedia'),
-        (snap) => {
-          const next: SiteMediaMap = {};
-          snap.docs.forEach((d) => {
-            const data = d.data();
-            if (typeof data.imageUrl === 'string' && data.imageUrl.trim()) {
-              next[d.id] = {
-                id: d.id,
-                imageUrl: data.imageUrl.trim(),
-                sourceType: data.sourceType === 'upload' ? 'upload' : 'url',
-                updatedAt: Number(data.updatedAt || 0),
-                updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
-              };
-            }
-          });
-          setSiteMedia(next);
-        },
-        () => {
-          setSiteMedia({});
-        }
-      );
-
-      return () => unsub();
-    } catch (err) {
-      console.error('siteMedia listener init error:', err);
-      setSiteMedia({});
-      return undefined;
-    }
-  }, []);
+  // siteMedia is now fetched once via cached loadPublicConfig() above (zero persistent collection listener)
 
   // Firebase Auth state observer
   useEffect(() => {
@@ -367,22 +410,12 @@ export default function App() {
     }
   }, []);
 
-  // Ensure users/{uid} exists & subscribe to real-time role & subscription changes
+  // Subscribe to users/{uid} (only create document when missing — eliminates duplicate getDoc read)
   useEffect(() => {
     if (!user) return;
     let active = true;
+    let creatingDoc = false;
     setProfileLoading(true);
-
-    ensureUserDocument(user)
-      .then((profile) => {
-        if (!active) return;
-        setUserProfile((prev) => prev ?? profile);
-        setProfileLoading(false);
-      })
-      .catch((err) => {
-        console.error('ensureUserDocument error:', err);
-        if (active) setProfileLoading(false);
-      });
 
     const userRef = doc(db, 'users', user.uid);
     const unsub = onSnapshot(
@@ -408,23 +441,31 @@ export default function App() {
             expiresAt: Number(data.expiresAt || 0),
             createdAt: Number(data.createdAt || Date.now()),
             allowedTools: Array.isArray(data.allowedTools) ? data.allowedTools : undefined,
+            referralCode:
+              typeof data.referralCode === 'string' && data.referralCode.trim()
+                ? data.referralCode.trim().toUpperCase()
+                : buildReferralCode(String(data.uid || user.uid)),
+            referredBy:
+              typeof data.referredBy === 'string' && data.referredBy.trim()
+                ? data.referredBy.trim().toUpperCase()
+                : undefined,
           });
-        } else {
-          setUserProfile({
-            uid: user.uid,
-            name: user.displayName || user.email?.split('@')[0] || 'Contributor',
-            email: user.email || '',
-            role: 'user',
-            subscriptionStatus: 'none',
-            planMonths: 0,
-            expiresAt: 0,
-            createdAt: Date.now(),
-          });
+          setProfileLoading(false);
+        } else if (!creatingDoc) {
+          creatingDoc = true;
+          ensureUserDocument(user)
+            .then((profile) => {
+              if (!active) return;
+              setUserProfile(profile);
+              setProfileLoading(false);
+            })
+            .catch(() => {
+              creatingDoc = false;
+              if (active) setProfileLoading(false);
+            });
         }
-        setProfileLoading(false);
       },
-      (err) => {
-        console.error('User profile snapshot error:', err);
+      () => {
         if (active) setProfileLoading(false);
       }
     );

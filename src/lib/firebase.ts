@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, type User } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+  type User,
+} from 'firebase/auth';
 import { doc, getDoc, getFirestore, initializeFirestore, setDoc, type Firestore } from 'firebase/firestore';
 import {
   buildReferralCode,
@@ -22,11 +28,14 @@ export const ADMIN_EMAIL = 'klorixtech@gmail.com';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+setPersistence(auth, browserLocalPersistence).catch(() => {
+  // Fallback safely if browser blocks persistent storage (e.g. strict private mode)
+});
 
 function createFirestoreClient(): Firestore {
   try {
     return initializeFirestore(app, {
-      experimentalForceLongPolling: true,
+      experimentalAutoDetectLongPolling: true,
       ignoreUndefinedProperties: true,
     });
   } catch {

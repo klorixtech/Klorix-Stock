@@ -682,7 +682,7 @@ export function LandingPage({
                     <div className="mt-5 pt-4 border-t border-white/[0.08] space-y-2.5 text-xs sm:text-sm text-slate-300">
                       <div className="flex items-center gap-2.5">
                         <Check className="w-4 h-4 text-[#ff4d94] shrink-0" />
-                        <span>All 4 Creator Suite Tools Included</span>
+                        <span>All 5 Creator Suite Tools Included</span>
                       </div>
                       <div className="flex items-center gap-2.5">
                         <Check className="w-4 h-4 text-[#ff4d94] shrink-0" />
@@ -725,7 +725,7 @@ export function LandingPage({
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
             <BrandLogo size="sm" />
             <span aria-hidden="true" className="text-slate-600">·</span>
-            <span>© {new Date().getFullYear()} Klorix Stock. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} Klorix Stock by <strong className="font-semibold text-slate-200">Klorix Tech</strong>. All rights reserved.</span>
             {siteContent.supportEmail && (
               <>
                 <span aria-hidden="true" className="text-slate-600">·</span>

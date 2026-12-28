@@ -106,17 +106,21 @@
           <input id="manualTopic" type="text" placeholder="e.g. coffee cup, office team, growth chart, landscape..." />
         </div>
 
-        <!-- Reference Image/Video Dropzone + Video URL Input -->
+        <!-- Reference Image/Video Dropzone + Smart AI URL Scanner -->
         <div id="refBox" class="field hidden">
-          <label class="fld">Upload Reference Image/Video or Paste Video URL (ফাইল বা লিংক দিন)</label>
-          <div id="refDrop" class="dropzone">
+          <label class="fld">Reference Image / Video URL বা ফাইল</label>
+          <div class="ref-url-row" style="margin-top:0;">
+            <input id="refUrlInput" type="url" placeholder="Paste Adobe Stock / YouTube / MP4 / Image URL" />
+            <button id="refUrlBtn" type="button" class="btn sm cyan-outline">Scan URL</button>
+          </div>
+          <input id="refTitleInput" type="text" class="ref-title-input" placeholder="Reference style / visual note (auto-filled after Scan URL)" />
+          <div id="refDrop" class="dropzone" style="margin-top:6px;">
             <div>Drop PNG/JPG/MP4 here or click to upload</div>
           </div>
-          <input id="refFile" type="file" accept="image/*,video/*" multiple class="hidden" />
-          <div class="ref-url-row">
-            <input id="refUrlInput" type="url" placeholder="https://... MP4 / WebM / YouTube / Image URL" />
-            <button id="refUrlBtn" type="button" class="btn sm cyan-outline">Add URL</button>
+          <div style="font-size:10px; color:#94a3b8; margin-top:5px; line-height:1.35;">
+            টিপস: API Key সেভ থাকলে <strong>Scan URL</strong> দিলে AI লিংকটি পড়ে স্টাইল/রঙ বের করে নেবে। হুবহু মিলের জন্য চাইলে ১টি স্ক্রিনশটও আপলোড করুন।
           </div>
+          <input id="refFile" type="file" accept="image/*,video/*" multiple class="hidden" />
           <div id="refUrlList" class="ref-url-list"></div>
           <div id="refThumbs" class="ref-thumbs"></div>
         </div>
