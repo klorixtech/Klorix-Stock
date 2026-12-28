@@ -23,6 +23,9 @@ export interface SiteContentConfig {
   seoKeywords?: string;
   seoOgImageUrl?: string;
   googleSiteVerification?: string;
+  aiFastModel?: string;
+  aiCodeModel?: string;
+  referralBonusDays?: number;
   updatedAt?: number;
 }
 
@@ -46,6 +49,8 @@ export interface UserProfile {
   expiresAt: number;
   createdAt: number;
   allowedTools?: string[];
+  referralCode?: string;
+  referredBy?: string;
 }
 
 export interface VisitorRecord {
@@ -168,7 +173,31 @@ export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
     'Klorix Stock, Klorix Tech, Adobe Stock, Adobe Stock contributor tools, 4K AI video generator, Adobe Stock vector generator, XMP metadata injector, IPTC metadata',
   seoOgImageUrl: 'https://stock.klorixtech.com/logo.png',
   googleSiteVerification: '',
+  aiFastModel: 'gemini-3.5-flash-lite',
+  aiCodeModel: 'gemini-3.6-flash',
+  referralBonusDays: 7,
 };
+
+export const ADMIN_FAST_MODEL_OPTIONS = [
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Default · Fastest Free)' },
+  { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (Fast Fallback)' },
+  { id: 'gemini-flash-lite-latest', label: 'Gemini Flash-Lite Latest (Auto Alias)' },
+  { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview (Balanced)' },
+  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (Higher Quality)' },
+] as const;
+
+export const ADMIN_CODE_MODEL_OPTIONS = [
+  { id: 'gemini-3.6-flash', label: 'Gemini 3.6 Flash (Default · Best Vector Code)' },
+  { id: 'gemini-3.7-flash', label: 'Gemini 3.7 Flash (Detailed Scenes)' },
+  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (Stable Fallback)' },
+  { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview (Light Fallback)' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Quota Saver)' },
+] as const;
+
+export function buildReferralCode(uid: string): string {
+  const clean = (uid || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
+  return `KLX-${clean || 'USER'}`;
+}
 
 export function buildWhatsAppHref(number: string, message?: string): string {
   const digits = (number || '').replace(/[^0-9]/g, '');

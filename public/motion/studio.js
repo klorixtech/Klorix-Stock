@@ -23,6 +23,8 @@
     conceptTitleBase: '',
     baseKeywords: [],
     src: 'auto',
+    layout: 'center',
+    genMode: lsGet('as_gen_mode_v1', 'simple') === 'advanced' ? 'advanced' : 'simple',
     refs: [],
     refUrls: [],
     batchRunning: false,
@@ -216,39 +218,56 @@
     updateKeyBadges();
     showToast(`Saved ${getKeys().length} Gemini API key(s). Shared across all tools.`, 'ok');
   };
-  $('modelSelect').onchange = () => {
-    $('customModelInput').classList.toggle('hidden', $('modelSelect').value !== 'CUSTOM');
-    lsSet('sms_model', $('modelSelect').value);
-  };
+  if ($('modelSelect')) {
+    $('modelSelect').onchange = () => {
+      if ($('customModelInput')) $('customModelInput').classList.toggle('hidden', $('modelSelect').value !== 'CUSTOM');
+      lsSet('sms_model', $('modelSelect').value);
+    };
+  }
 
-  // Task-smart model routing using the user's real free-tier Gemini models:
-  // - Heavy vector video coding & reference screenshot matching -> 3.7-flash > 3.6-flash > 3.5-flash > 3-flash-preview > 3.5-lite
-  // - Fast planning, catalog specs & 6-frame review -> 3.5-lite > 3.1-lite > flash-lite-latest > 3.5-flash
-  // Excluded (wrong modality / deprecated / paid-only): TTS, embeddings, image, live, 1.5/2.0/2.5, pro, gemini-4-*
+  // Clean video/code-capable free-tier Gemini models (Admin selects backend defaults in Admin Panel)
+  // Excluded (wrong modality / deprecated / paid-only): TTS (incl. 3.8-tts), embeddings (text-embedding-004), image, live, 1.5/2.0/2.5, pro, gemini-4-*
   const CODE_PRIORITY_MODELS = [
-    'gemini-3.7-flash',
     'gemini-3.6-flash',
+    'gemini-3.7-flash',
     'gemini-3.5-flash',
     'gemini-3-flash-preview',
     'gemini-3.5-flash-lite',
-    'gemini-3.1-flash-lite',
   ];
   const FREE_FLASH_MODELS = [
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
     'gemini-flash-lite-latest',
-    'gemini-3.5-flash',
     'gemini-3-flash-preview',
-    'gemini-3.1-flash-lite-preview',
+    'gemini-3.5-flash',
   ];
   const EXTRA_FREE_SELECTABLE = [
-    'gemini-3.7-flash',
     'gemini-3.6-flash',
+    'gemini-3.7-flash',
     'gemini-3.5-flash',
   ];
   const PAID_OR_BLOCKED_RE =
     /(gemini-4|argon|hydrogen|neon|carbon|pro|thinking|tts|image|embedding|live|audio|omni|1\.5|2\.0|2\.5|exp|robotics|computer-use)/i;
   const NO_TEMPERATURE_RE = /(helium|3\.[6-9]|gemini-4|argon|hydrogen|neon|carbon)/i;
+
+  function getAdminAiConfig() {
+    let fastModel = 'gemini-3.5-flash-lite';
+    let codeModel = 'gemini-3.6-flash';
+    try {
+      const raw = lsGet('klorix_admin_ai_config_v1', '') || sessionStorage.getItem('klorix_admin_ai_config_v1') || '';
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.fastModel === 'string' && parsed.fastModel.trim() && !PAID_OR_BLOCKED_RE.test(parsed.fastModel)) {
+          fastModel = parsed.fastModel.trim();
+        }
+        if (parsed && typeof parsed.codeModel === 'string' && parsed.codeModel.trim() && !PAID_OR_BLOCKED_RE.test(parsed.codeModel)) {
+          codeModel = parsed.codeModel.trim();
+        }
+      }
+    } catch { /* ignore storage parse issues */ }
+    return { fastModel, codeModel };
+  }
+
   let VERIFIED_FAST_MODELS = [];
   const MODEL_LATENCY_MS = {};
   let apiCallsCount = 0;
@@ -332,22 +351,30 @@
 
   function fillModels(list) {
     const sel = $('modelSelect');
+    const engineChip = $('engineReadyText');
+    if (engineChip) {
+      const kCount = getKeys().length;
+      const activeCount = VERIFIED_FAST_MODELS.length;
+      engineChip.textContent = !kCount
+        ? 'API Key Required'
+        : activeCount > 0
+          ? 'Ready · Optimized'
+          : 'Ready · Auto Routing';
+      engineChip.className = !kCount ? 'mono am' : 'mono ok';
+    }
+    if (!sel) return;
     const keep = lsGet('sms_model', 'AUTO');
     const cleanList = [
       ...new Set([...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS, ...EXTRA_FREE_SELECTABLE, ...(list || [])]),
     ].filter((m) => !PAID_OR_BLOCKED_RE.test(m));
-    sel.innerHTML = '<option value="AUTO">Auto (Smart: 3.7/3.6 Code · 3.5-lite Fast)</option>';
+    sel.innerHTML = '<option value="AUTO">Auto (Smart Backend)</option>';
     for (const m of cleanList) {
       const o = document.createElement('option');
       o.value = m;
       const ms = MODEL_LATENCY_MS[m];
-      o.textContent = ms ? `✓ ${m} (${ms}ms — Free Active)` : m;
+      o.textContent = ms ? `${m} (${ms}ms)` : m;
       sel.appendChild(o);
     }
-    const c = document.createElement('option');
-    c.value = 'CUSTOM';
-    c.textContent = 'Custom model name...';
-    sel.appendChild(c);
     if (!PAID_OR_BLOCKED_RE.test(keep) && [...sel.options].some((o) => o.value === keep)) {
       sel.value = keep;
     } else {
@@ -431,30 +458,70 @@
   }
 
   function modelCandidates(taskType = 'fast') {
-    const v = $('modelSelect').value;
-    if (v === 'CUSTOM') return [$('customModelInput').value.trim() || 'gemini-3.5-flash-lite'];
+    const adminCfg = getAdminAiConfig();
+    const sel = $('modelSelect');
+    const v = sel ? sel.value : 'AUTO';
+    if (v === 'CUSTOM' && $('customModelInput')) {
+      const cm = $('customModelInput').value.trim();
+      if (cm && !PAID_OR_BLOCKED_RE.test(cm)) return [cm];
+    }
     const basePool =
       taskType === 'code'
-        ? [...CODE_PRIORITY_MODELS, ...VERIFIED_FAST_MODELS]
-        : [...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS];
-    const auto = [...new Set(basePool)].filter((m) => !PAID_OR_BLOCKED_RE.test(m)).slice(0, 6);
+        ? [adminCfg.codeModel, ...CODE_PRIORITY_MODELS, adminCfg.fastModel, ...VERIFIED_FAST_MODELS]
+        : [adminCfg.fastModel, ...VERIFIED_FAST_MODELS, ...FREE_FLASH_MODELS, adminCfg.codeModel];
+    const auto = [...new Set(basePool)].filter((m) => m && !PAID_OR_BLOCKED_RE.test(m)).slice(0, 6);
     return v === 'AUTO' ? auto : [v, ...auto.filter((m) => m !== v)];
   }
 
-  function parseJSON(text) {
-    const t = text.replace(/```json/gi, '').replace(/```/g, '').trim();
+  function extractJsonStrict(rawText) {
+    if (!rawText || !rawText.trim()) throw new Error('Empty model output');
+    const t = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
     const a = t.indexOf('{');
     const b = t.lastIndexOf('}');
     if (a < 0 || b < 0) throw new Error('No JSON object in model output');
     return JSON.parse(t.slice(a, b + 1));
   }
 
-  async function callGemini(parts, onStatus, taskType = 'fast') {
+  function lenientJson(raw) {
+    try {
+      return extractJsonStrict(raw);
+    } catch (e1) {
+      const cleaned = String(raw || '').replace(/```json/gi, '').replace(/```/g, '');
+      const a = cleaned.indexOf('{');
+      const b = cleaned.lastIndexOf('}');
+      if (a === -1 || b === -1) throw e1;
+      const s = cleaned.slice(a, b + 1);
+      let out = '';
+      let inStr = false;
+      let esc = false;
+      for (const ch of s) {
+        if (inStr) {
+          if (esc) { out += ch; esc = false; }
+          else if (ch === '\\') { out += ch; esc = true; }
+          else if (ch === '"') { out += ch; inStr = false; }
+          else if (ch === '\n') out += '\\n';
+          else if (ch === '\r') { /* drop */ }
+          else if (ch === '\t') out += '\\t';
+          else out += ch;
+        } else {
+          if (ch === '"') inStr = true;
+          out += ch;
+        }
+      }
+      return JSON.parse(out);
+    }
+  }
+
+  async function callGemini(parts, onStatus, taskType = 'fast', opts = {}) {
     const keys = getKeys();
-    if (!keys.length) throw new Error('Add a Gemini API key first (or switch Engine to Offline Random).');
+    if (!keys.length) throw new Error('Add a Gemini API key first (or switch Engine to Offline Template).');
     let last = null;
     const maxKeyTries = Math.min(keys.length, 4);
     const cands = modelCandidates(taskType).slice(0, 6);
+    const timeoutMs = opts.timeoutMs || (taskType === 'code' ? 120000 : 90000);
+    const maxTokens = opts.maxTokens || 32768;
+    const temp = opts.temperature != null ? opts.temperature : (taskType === 'code' ? 0.7 : 0.8);
+
     for (let ka = 0; ka < maxKeyTries; ka++) {
       const ki = (currentKeyIndex + ka) % keys.length;
       const key = keys[ki];
@@ -462,14 +529,15 @@
       updateKeyBadges();
       for (const m of cands) {
         // Omit deprecated temperature for helium / 3.6+ / gemini-4 models
-        const genCfg = { responseMimeType: 'application/json', maxOutputTokens: 3200 };
-        if (!NO_TEMPERATURE_RE.test(m)) genCfg.temperature = 0.85;
+        const genCfg = { maxOutputTokens: maxTokens };
+        if (opts.jsonMime !== false) genCfg.responseMimeType = 'application/json';
+        if (!NO_TEMPERATURE_RE.test(m)) genCfg.temperature = temp;
 
         // 429 exponential backoff retry before moving to the next model
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             if (onStatus) {
-              onStatus(attempt > 0 ? `Rate limit — retrying ${m}…` : `Key #${ki + 1} → ${m}`);
+              onStatus(attempt > 0 ? `Retrying (${m})…` : `Generating…`);
             }
             bumpApiCalls();
             const r = await gfetch(
@@ -479,16 +547,16 @@
                 contents: [{ role: 'user', parts }],
                 generationConfig: genCfg,
               },
-              22000
+              timeoutMs
             );
             if (r.status === 429) {
-              const waitMs = attempt === 0 ? 1200 : 2500;
+              const waitMs = attempt === 0 ? 1500 : 3000;
               last = new Error(`Rate limited (429) on ${m}`);
               if (attempt === 0) {
                 await new Promise((res) => setTimeout(res, waitMs));
                 continue;
               }
-              break; // switch to next model after backoff retry
+              break;
             }
             if (!r.ok) {
               const t = await r.text();
@@ -499,10 +567,10 @@
             const txtOut = (d.candidates?.[0]?.content?.parts || [])
               .filter((p) => !p.thought)
               .map((p) => p.text || '')
-              .join('')
+              .join('\n')
               .trim();
             if (!txtOut) throw new Error('Empty output from ' + m);
-            return parseJSON(txtOut);
+            return lenientJson(txtOut);
           } catch (e) {
             last = e;
             if (String(e.message).startsWith('AUTH_')) break;
@@ -975,29 +1043,120 @@ Return JSON only:
 {"topicName":"...","family":"icon","variant":"single","icons":["rocket","gear","chip"],"style":"glossy","anim":"pop","bg":"green","palette":["#1e293b","#f59e0b","#ec4899","#38bdf8"],"titleBase":"...","keywords":["..."]}`;
   }
 
-  function codePrompt(cat) {
-    const used = getUsed().slice(-80).join('; ');
+  function effectiveBg(result, catId) {
+    const rec = result && result.recommendedBg;
+    if (rec && ['green', 'blue', 'black', 'white'].includes(rec)) return rec;
+    return ['5', '14', '11'].includes(String(catId)) ? 'blue' : 'green';
+  }
+
+  function buildCommonRules(cat) {
+    const used = getUsed().slice(-60).join('; ');
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
     const refCtx = getRefContextText();
     const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
-    return `You are an elite Adobe Stock motion graphics director & Canvas 2D engineer (Session #${freshSeed}). Invent ONE brand-new, commercially useful 2D vector motion graphic animation for Adobe Stock category #${cat[0]} "${cat[1]}" (duration: ${state.duration}s).
-${refCtx ? `${refCtx}\n` : `Avoid ALL already-used concepts (do NOT just change color, bg, or speed): [${used}].\n${topic ? `USER TOPIC: "${topic}" — design an original, visually rich animated graphic specifically for this topic.` : 'Pick a fresh, high-demand commercial concept buyers actually license on Adobe Stock (fintech widgets, analytics charts, medical icons, sustainability visuals, logistics, cybersecurity shields, ecommerce badges, abstract geometric loops, UI progress meters, etc.).'}`}` + `
-ART DIRECTION:
-- One clear hero subject, one clear buyer use case, harmonious 3–4 color palette, generous empty negative space (keep hero spanning ~55–70% of frame).
-MOTION DESIGN:
-- Apply anticipation, gentle overshoot, follow-through, and staggered timing for secondary elements around one clear hero action.
-- SEAMLESS LOOP RULE: ALL periodic motion MUST use whole-integer cycles of (Math.PI * 2 * k * t) where k is an integer (1, 2, 3...) so frame t=0 matches t=1 identically with ZERO jump!
-DRAWING & HELPERS:
-- Include compact local helper functions (roundedRect, sparkle, groundShadow, drawRing) scaled by u = Math.min(W, H) / 1080.
-- Frame t=0 MUST already look complete, balanced, and full-scale.
-- COORDINATE SYSTEM: Standard 16:9 Canvas 2D coordinates where (0, 0) is TOP-LEFT, width is W, height is H, and EXACT CENTER is (W / 2, H / 2). Always center your main hero symmetrically around (W / 2, H / 2)!
-CHROMA KEY & ADOBE STOCK SAFETY:
-- If recommendedBg is "green" or "blue": draw crisp SOLID opaque vector shapes, NO alpha glow halos bleeding onto the key color, and NEVER use the key color anywhere inside the artwork!
-- NO shadowBlur, ZERO text (NEVER call fillText or strokeText), ZERO logos, brands, watermarks, faces, people, characters, or named artist styles.
-- Write 140–240+ lines of clean, bug-free Canvas 2D JavaScript (BODY only of: function(ctx, W, H, t, duration, palette, Easing)).
-- keywords: 30–45 strictly relevant English lowercase keywords (NO filler like "video asset", NO brands), ordered most important first.
-- titleBase: 32–50 chars, English, alphanumeric and spaces ONLY (no commas or special punctuation).
-Return JSON only: {"topicName":"...","subject":"short 2-3 word noun","layout":"center|split|grid|orbit","motion":"pulse|rotate|wave|pop|reveal","recommendedBg":"black","primaryColor":"#0f172a","secondaryColor":"#38bdf8","accentColor":"#f59e0b","titleBase":"Clean English Commercial Title","keywords":["relevant lowercase keywords"],"drawCode":"..."}`;
+    return `OFFICIAL ADOBE STOCK CATEGORY #${cat[0]}: "${cat[1]}" (Session #${freshSeed})
+${refCtx ? `${refCtx}\n` : `ANTI-REPETITION BLACKLIST (NEVER CREATE ANY OF THESE): [${used || 'none'}]`}
+USER TOPIC OVERRIDE (if empty, invent a fresh best-selling concept for "${cat[1]}"): "${topic}"
+DURATION: ${state.duration} seconds (normalized t in 0..1).
+
+ADOBE STOCK COMPLIANCE RULES:
+1. NO BRAND LOGOS: never draw overlapping red/orange circles, Apple, YouTube, Netflix, Visa, or copyrighted icons.
+2. NO TEXT OR LETTERS: never call fillText or strokeText. Use clean rounded geometric pill bars for UI lines.
+3. NO REALISTIC HUMAN FACES: use stylized faceless geometric symbols or commercial objects only.
+4. NEVER START EMPTY: frame t=0 must already show the complete crisp artwork (minimum scale 0.78).
+5. RAZOR-SHARP CHROMA EDGES: NO ctx.shadowBlur, NO semi-transparent outer glows bleeding onto key colors. Every outer silhouette has a crisp dark stroke (#0f172a, lineWidth >= 5*u) at 100% opacity.
+6. ANTI-SPILL: if recommendedBg is "green", NEVER use green (#00ff00, #22c55e, #10b981 or green-ish) anywhere in the artwork. If artwork needs green (Plants, Environment, Food, Animals), set recommendedBg to "blue" and avoid blue-ish colors instead.
+
+CODE CONTRACT: write ONLY the body of a pure JS function with parameters (ctx, W, H, t, duration, palette, Easing).
+- Origin (0, 0) is ALREADY translated to the EXACT CENTER of the stage! Unit scale: const u = Math.min(W, H) / 1080;
+- t is real normalized time in [0, 1). palette = { primary, secondary, accent }.
+- Easing ONLY has: clamp(v, min, max), easeOutBack(x), easeInBack(x), easeInOutCubic(x). Define easeOutCubic locally if needed.
+- NEVER use Math.random, Date.now, performance.now, fillText, strokeText, shadowBlur, images, or external URLs. Every ctx.save() needs a matching ctx.restore().
+- Clamp radii/widths >= 0.01 so nothing turns negative or NaN.
+- Use single quotes for JS strings inside drawCode so JSON stays clean.`;
+  }
+
+  const ADVANCED_CRAFT = `ADVANCED CRAFT RULES (professional 2D flat explainer quality):
+- 140-260 lines of clean code. Define small helpers at the top (rr for rounded rects, star(r) for 4/8-pt sparkles, shadowOval, easeOutCubic).
+- 12-18 layered parts, back-to-front. Two-tone flat shading on major parts: lighter face + darker side/bottom + subtle white rounded highlight stripe. Solid crisp colors (no soft gradients bleeding out).
+- Hero object large (500u-700u). Whole composition within ±420u vertically and ±760u horizontally. Reacting flat ground-shadow oval under floating objects.
+- Motion feels crafted: anticipation + gentle overshoot (easeOutBack), staggered entrances of sub-parts, secondary motion (floating, wobble, twinkling sparkles, white speed lines), ONE clear hero action.
+- SEAMLESS LOOP: every periodic motion uses integer cycles over t in [0, 1) (Math.sin(t * Math.PI * 2 * k) or (t * k) % 1 with integer k) so frame t=0 matches t=0.999 identically!`;
+
+  function buildSimplePrompt(cat) {
+    const rules = buildCommonRules(cat);
+    return `You are an Elite Adobe Stock Motion Graphics Engineer. Create ONE 100% UNIQUE, high-demand, commercial 2D flat vector looping video overlay.
+${rules}
+
+SIMPLE MODE STYLE (fast & reliable): Clean 2D flat style with 6-12 bold layered shapes, two-tone flat shading, solid colors, rounded corners, optional white speed lines, 4-point sparkles, ground-shadow oval, ONE clear looping motion (slide, bounce, spin, pop-in badge, checkmark wipe). Keep drawCode SHORT & CLEAN: 45-95 lines. Seamless loop with integer cycles of t.
+- keywords: 30-45 strictly relevant English lowercase keywords (NO filler like "video asset", NO brands), most important first.
+- titleBase: 30-50 chars, English alphanumeric and spaces ONLY (no bg color or "4K").
+
+Return ONLY a valid raw JSON object:
+{"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"center|split|grid|orbit","motion":"pulse|rotate|wave|pop|reveal","recommendedBg":"green","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#ec4899","titleBase":"Clean English Commercial Title","keywords":["relevant","lowercase","keywords"],"drawCode":"const u = Math.min(W, H) / 1080; ..."}`;
+  }
+
+  function buildPlanPrompt(cat) {
+    const rules = buildCommonRules(cat);
+    return `You are an elite Adobe Stock motion-graphics art director. Create a DETAILED DESIGN PLAN (no code yet) for ONE 100% unique, high-demand, commercial 2D flat vector looping video overlay.
+${rules}
+
+- keywords: 30-45 strictly relevant English lowercase keywords (NO filler like "video asset", NO brands), most important first.
+- titleBase: 30-50 chars, English alphanumeric and spaces ONLY (no bg color or "4K").
+
+Return ONLY a valid raw JSON object:
+{"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"center|split|grid|orbit","motion":"pulse|rotate|wave|pop|reveal","recommendedBg":"green","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#ec4899","titleBase":"Clean English Commercial Title","keywords":["relevant","lowercase","keywords"],"layers":["12-16 strings back-to-front: name | shape | size & pos in u | color role | shading"],"motionPlan":["5-7 strings: what moves, t-range, easing, integer seamless loop"],"composition":"hero size in u, bounding box in u, ground-shadow, sparkle positions"}`;
+  }
+
+  function buildCodePrompt(cat, planJson) {
+    return `You are an Elite Adobe Stock Motion Graphics Engineer. Implement this DESIGN PLAN faithfully as complete, bug-free Canvas 2D drawing code using palette.primary, palette.secondary, palette.accent plus neutrals (#0f172a, #ffffff, light/dark tints).
+
+DESIGN PLAN:
+${planJson}
+
+${buildCommonRules(cat)}
+
+${ADVANCED_CRAFT}
+
+Return ONLY a valid raw JSON object: {"drawCode":"full function body here"}`;
+  }
+
+  function buildRepairPrompt(cat, planJson, badCode, errMsg) {
+    return `Your canvas animation code FAILED automatic testing. Fix it completely and return the corrected function body.
+
+TEST FAILURE: ${errMsg}
+
+DESIGN PLAN:
+${planJson}
+
+${buildCommonRules(cat)}
+
+${ADVANCED_CRAFT}
+
+BROKEN CODE:
+${badCode}
+
+Return ONLY a valid raw JSON object: {"drawCode":"full corrected function body"}`;
+  }
+
+  function buildRefinePrompt(cat, planJson, goodCode) {
+    return `This canvas animation code PASSED all tests. Upgrade its visual craft (finer two-tone shading, crisp highlight stripes, staggered timing, twinkling sparkles) WITHOUT breaking loop seamlessness, framing, or compliance rules. No text, no shadowBlur, no Math.random.
+
+${buildCommonRules(cat)}
+
+${ADVANCED_CRAFT}
+
+DESIGN PLAN:
+${planJson}
+
+WORKING CODE:
+${goodCode}
+
+Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`;
+  }
+
+  function codePrompt(cat) {
+    return buildSimplePrompt(cat);
   }
 
   function analyzeFrameCenter(x, w, h) {
@@ -1039,15 +1198,17 @@ Return JSON only: {"topicName":"...","subject":"short 2-3 word noun","layout":"c
         }
       }
     }
-    if (count === 0) return { count: 0, cx: w / 2, cy: h / 2, dist: 1, edgeRatio: 1, span: 0 };
+    if (count === 0) return { count: 0, cx: w / 2, cy: h / 2, dist: 1, edgeRatio: 1, span: 0, bw: 0, bh: 0 };
     const cx = sumX / count;
     const cy = sumY / count;
     const dx = (cx - w / 2) / (w / 2);
     const dy = (cy - h / 2) / (h / 2);
     const dist = Math.hypot(dx, dy);
     const edgeRatio = edgeHits / count;
-    const span = ((maxX - minX) / w + (maxY - minY) / h) / 2;
-    return { count, cx, cy, dist, edgeRatio, span };
+    const bw = (maxX - minX + 1) / w;
+    const bh = (maxY - minY + 1) / h;
+    const span = (bw + bh) / 2;
+    return { count, cx, cy, dist, edgeRatio, span, bw, bh };
   }
 
   function frameDiffScore(dataA, dataB) {
@@ -1060,17 +1221,22 @@ Return JSON only: {"topicName":"...","subject":"short 2-3 word noun","layout":"c
     return samples ? diffSum / samples : 0;
   }
 
-  function validateDrawCode(code, recBg, palObj, durationSec) {
-    if (!code || typeof code !== 'string') throw new Error('No drawCode');
-    if (/fillText|strokeText/.test(code)) throw new Error('Text not allowed in freeform vector code');
+  function validateDrawCode(code, recBg, palObj, durationSec, level = 'simple') {
+    const adv = level === 'advanced';
+    if (!code || typeof code !== 'string') throw new Error('No drawCode returned');
+    if (/fillText|strokeText/.test(code)) throw new Error('Text not allowed (fillText/strokeText)');
     if (/shadowBlur\s*=\s*[1-9]/.test(code)) throw new Error('shadowBlur not allowed');
+    if (/Math\.random|Date\.now|performance\.now|new Date/.test(code)) {
+      throw new Error('Non-deterministic code (Math.random/Date) causes flicker');
+    }
+    if (code.split('\n').length > 720) throw new Error('drawCode too long (>720 lines)');
     const fn = new Function('ctx', 'W', 'H', 't', 'duration', 'palette', 'Easing', code);
     const dur = Number(durationSec) || state.duration || 10;
     const c = document.createElement('canvas');
     c.width = 480;
     c.height = 270;
     const x = c.getContext('2d', { willReadFrequently: true });
-    const testTimes = [0, 0.25, 0.5, 0.75, 0.999];
+    const testTimes = adv ? [0, 0.16, 0.33, 0.5, 0.67, 0.84, 0.999] : [0, 0.25, 0.5, 0.75, 0.999];
     const testBg = (typeof BG_HEX === 'object' && recBg && BG_HEX[recBg]) ? BG_HEX[recBg] : '#00FF00';
     const testPal = palObj || { primary: '#1e293b', secondary: '#f59e0b', accent: '#ec4899' };
 
@@ -1080,9 +1246,15 @@ Return JSON only: {"topicName":"...","subject":"short 2-3 word noun","layout":"c
       let avgDist = 0;
       let avgEdge = 0;
       let avgCount = 0;
+      let maxMotion = 0;
+      let maxBw = 0;
+      let maxBh = 0;
       let img0 = null;
+      let imgPrev = null;
       let imgEnd = null;
+      let totalMs = 0;
       for (const t of testTimes) {
+        const tStart = performance.now();
         x.save();
         x.setTransform(1, 0, 0, 1, 0, 0);
         x.fillStyle = testBg;
@@ -1090,11 +1262,19 @@ Return JSON only: {"topicName":"...","subject":"short 2-3 word noun","layout":"c
         if (mode === 'center') x.translate(240, 135);
         fn(x, 480, 270, t, dur, testPal, Easing);
         x.restore();
+        totalMs += performance.now() - tStart;
         const m = analyzeFrameCenter(x, 480, 270);
-        if (t === 0) img0 = x.getImageData(0, 0, 480, 270).data;
-        if (t === 0.999) imgEnd = x.getImageData(0, 0, 480, 270).data;
+        const data = x.getImageData(0, 0, 480, 270).data;
+        if (t === 0) img0 = data;
+        if (t === 0.999) imgEnd = data;
+        if (imgPrev && t !== 0.999) {
+          maxMotion = Math.max(maxMotion, frameDiffScore(imgPrev, data));
+        }
+        imgPrev = data;
         minCount = Math.min(minCount, m.count);
         maxDist = Math.max(maxDist, m.dist);
+        maxBw = Math.max(maxBw, m.bw || 0);
+        maxBh = Math.max(maxBh, m.bh || 0);
         avgDist += m.dist;
         avgEdge += m.edgeRatio;
         avgCount += m.count;
@@ -1103,23 +1283,71 @@ Return JSON only: {"topicName":"...","subject":"short 2-3 word noun","layout":"c
       avgEdge /= testTimes.length;
       avgCount /= testTimes.length;
       const loopDiff = img0 && imgEnd ? frameDiffScore(img0, imgEnd) : 0;
+      const avgMs = totalMs / testTimes.length;
       const score = minCount < 140 ? -1000 : avgCount * Math.max(0.08, 1 - avgDist * 1.15) * (1 - avgEdge * 0.45);
-      return { mode, minCount, maxDist, avgDist, avgEdge, avgCount, loopDiff, score };
+      return { mode, minCount, maxDist, avgDist, avgEdge, avgCount, maxMotion, maxBw, maxBh, loopDiff, avgMs, score };
     };
 
-    const resTop = evalMode('topleft');
     const resCenter = evalMode('center');
-    const best = resCenter.score > resTop.score * 1.05 ? resCenter : resTop;
+    const resTop = evalMode('topleft');
+    // Prefer center when scores are close since our prompt specifies origin (0,0) center
+    const best = resTop.score > resCenter.score * 1.15 ? resTop : resCenter;
 
-    if (best.minCount < 140) {
-      throw new Error('Empty or low-contrast frame');
+    if (best.minCount < (adv ? 500 : 140)) {
+      throw new Error('Empty or low-contrast frame (hero must be visible at t=0)');
     }
     if (best.avgDist > 0.36) {
       throw new Error('Off-center composition (stuck near corner)');
     }
-    if (best.loopDiff > 24) {
-      throw new Error(`Loop jump detected (seam diff ${best.loopDiff.toFixed(1)})`);
+    if (best.avgMs > 260) {
+      throw new Error('Drawing code is too slow (>260ms/frame)');
     }
+    if (best.maxMotion < 0.25) {
+      throw new Error('Animation looks almost static — add clear looping motion');
+    }
+    if (best.loopDiff > (adv ? 18 : 26)) {
+      throw new Error(`Loop jump detected (seam diff ${best.loopDiff.toFixed(1)}). Use integer cycles of Math.PI*2*k*t`);
+    }
+    if (adv && (best.maxBw > 0.94 || best.maxBh > 0.94)) {
+      throw new Error(`Artwork too large/cropped (${Math.round(best.maxBw * 100)}%x${Math.round(best.maxBh * 100)}%). Keep within ±420u vertically`);
+    }
+
+    // Chroma-key spill + color variety check on black backdrop (green/blue only)
+    if (recBg === 'green' || recBg === 'blue') {
+      x.save();
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.fillStyle = '#000000';
+      x.fillRect(0, 0, 480, 270);
+      if (best.mode === 'center') x.translate(240, 135);
+      fn(x, 480, 270, 0.5, dur, testPal, Easing);
+      x.restore();
+      const d2 = x.getImageData(0, 0, 480, 270).data;
+      let nb = 0;
+      let spill = 0;
+      const hist = new Map();
+      for (let i = 0; i < d2.length; i += 4) {
+        const r = d2[i], g = d2[i + 1], b = d2[i + 2];
+        if (r | g | b) {
+          nb++;
+          if (recBg === 'blue' ? (b > 150 && b > r * 1.35 && b > g * 1.25) : (g > 150 && g > r * 1.35 && g > b * 1.35)) {
+            spill++;
+          }
+          if (adv) {
+            const k = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+            hist.set(k, (hist.get(k) || 0) + 1);
+          }
+        }
+      }
+      if (nb > 0 && spill / nb > (adv ? 0.03 : 0.05)) {
+        throw new Error(`Chroma clash: ${(spill / nb * 100).toFixed(1)}% ${recBg} pixels inside artwork`);
+      }
+      if (adv && nb > 0) {
+        let sig = 0;
+        hist.forEach((v) => { if (v / nb > 0.006) sig++; });
+        if (sig < 3) throw new Error('Too few distinct colors — add two-tone shading and accent details');
+      }
+    }
+
     return { fn, mode: best.mode, loopDiff: best.loopDiff };
   }
 
@@ -1210,6 +1438,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
   }
 
   let progTicker = null;
+  let timerInterval = null;
   let currentProg = 0;
 
   function setProgress(p, txtStr) {
@@ -1224,19 +1453,44 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
 
   function startProgressTicker(targetCap = 0.88) {
     stopProgressTicker();
-    progTicker = setInterval(() => {
-      if (currentProg < targetCap) {
-        setProgress(Math.min(targetCap, currentProg + 0.04));
+    const t0 = Date.now();
+    const timerEl = $('aiTimerText');
+    if (timerEl) timerEl.textContent = '0s';
+    timerInterval = setInterval(() => {
+      const s = (Date.now() - t0) / 1000;
+      if (timerEl) timerEl.textContent = s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
+      if (state.genMode === 'simple' && currentProg < targetCap) {
+        setProgress(Math.min(targetCap, targetCap * (1 - Math.exp(-s / 24))));
       }
-    }, 320);
+    }, 300);
   }
 
   function stopProgressTicker() {
-    if (progTicker) {
-      clearInterval(progTicker);
-      progTicker = null;
+    if (progTicker) { clearInterval(progTicker); progTicker = null; }
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  }
+
+  function setGenMode(m) {
+    state.genMode = m === 'advanced' ? 'advanced' : 'simple';
+    lsSet('as_gen_mode_v1', state.genMode);
+    const adv = state.genMode === 'advanced';
+    if ($('genModeSimple')) $('genModeSimple').classList.toggle('on', !adv);
+    if ($('genModeAdvanced')) $('genModeAdvanced').classList.toggle('on', adv);
+    if ($('genModeTimeHint')) {
+      $('genModeTimeHint').textContent = adv ? '~1–3 min' : '~15–40s';
+      $('genModeTimeHint').className = 'mono ' + (adv ? 'am' : 'ok');
+    }
+    if ($('genModeDesc')) {
+      $('genModeDesc').textContent = adv
+        ? 'Plan → detailed code → strict auto-test & repair → polish.'
+        : 'Single fast pass with clean flat 2D shapes and smooth loop.';
+    }
+    if ($('genBtn') && !state.batchRunning) {
+      $('genBtn').textContent = adv ? 'Generate Video (Advanced)' : 'Generate Video (Simple)';
     }
   }
+  if ($('genModeSimple')) $('genModeSimple').onclick = () => setGenMode('simple');
+  if ($('genModeAdvanced')) $('genModeAdvanced').onclick = () => setGenMode('advanced');
 
   function setEngineBadge(mode, text) {
     const el = $('engineBadge');
@@ -1264,13 +1518,172 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     if (alertBox) alertBox.classList.add('hidden');
   }
 
+  async function runSimplePipeline(cat, refParts, doReview) {
+    const parts = [{ text: buildSimplePrompt(cat) }, ...refParts];
+    let lastBad = null;
+    let lastRev = null;
+    for (let a = 1; a <= 3; a++) {
+      const res = await callGemini(
+        parts,
+        (m) => setProgress(Math.max(currentProg, 0.16 + a * 0.2), `Simple Try ${a}/3 · ${m}`),
+        'code',
+        { timeoutMs: 90000, maxTokens: 32768, temperature: 0.72 }
+      );
+      try {
+        if (state.src !== 'ref') {
+          const origCheck = checkOriginality({
+            subject: res.subject || res.topicName,
+            topicName: res.topicName,
+            layout: res.layout || 'center',
+            motion: res.motion || 'loop',
+          });
+          if (!origCheck.ok) throw new Error(origCheck.reason);
+        }
+        const recBg = effectiveBg(res, cat[0]);
+        const palObj = {
+          primary: res.primaryColor || '#1e293b',
+          secondary: res.secondaryColor || '#f59e0b',
+          accent: res.accentColor || '#ec4899',
+        };
+        setProgress(Math.max(currentProg, 0.85), 'Validating loop & framing…');
+        const v = validateDrawCode(res.drawCode, recBg, palObj, state.duration, 'simple');
+        if (doReview) {
+          const rev = await runSelfReview(v.fn, v.mode, recBg, palObj, state.duration, (m) =>
+            setProgress(Math.max(currentProg, 0.88), `Review · ${m}`)
+          );
+          lastRev = rev;
+          showReviewBox(rev);
+          if (!rev.passed && a < 3) {
+            lastBad = new Error(`Self-review score low (${rev.note || 'retry'})`);
+            continue;
+          }
+        }
+        return { res, validated: v, recBg, review: lastRev };
+      } catch (e) {
+        lastBad = e;
+      }
+    }
+    throw lastBad || new Error('Simple mode could not generate valid animation.');
+  }
+
+  async function runAdvancedPipeline(cat, refParts, doReview) {
+    setProgress(0.05, 'Step 1/4 · Planning concept & layers…');
+    let plan = null;
+    for (let a = 1; a <= 2 && !plan; a++) {
+      try {
+        const p = await callGemini(
+          [{ text: buildPlanPrompt(cat) }, ...refParts],
+          (m) => setProgress(Math.max(currentProg, 0.08 + a * 0.05), `Step 1/4 · Plan (${a}/2) · ${m}`),
+          'code',
+          { timeoutMs: 120000, maxTokens: 32768, temperature: 0.85 }
+        );
+        if (p && (p.topicName || p.titleBase)) {
+          if (state.src !== 'ref') {
+            const origCheck = checkOriginality({
+              subject: p.subject || p.topicName,
+              topicName: p.topicName,
+              layout: p.layout || 'center',
+              motion: p.motion || 'loop',
+            });
+            if (!origCheck.ok && a === 1) continue;
+          }
+          plan = p;
+        }
+      } catch (e) {
+        if (a === 2) throw e;
+      }
+    }
+    if (!plan) throw new Error('Design plan could not be created.');
+    setProgress(0.22, 'Step 2/4 · Writing detailed animation code…');
+
+    const recBg = effectiveBg(plan, cat[0]);
+    const palObj = {
+      primary: plan.primaryColor || '#1e293b',
+      secondary: plan.secondaryColor || '#f59e0b',
+      accent: plan.accentColor || '#ec4899',
+    };
+    const planJson = JSON.stringify(plan);
+    let code = null;
+    let validated = null;
+    let lastErr = null;
+
+    for (let attempt = 1; attempt <= 2 && !validated; attempt++) {
+      try {
+        const r = await callGemini(
+          [{ text: buildCodePrompt(cat, planJson) }, ...refParts],
+          (m) => setProgress(Math.max(currentProg, attempt === 1 ? 0.34 : 0.56), `Step 2/4 · Coding (${attempt}/2) · ${m}`),
+          'code',
+          { timeoutMs: 180000, maxTokens: 32768, temperature: 0.6 }
+        );
+        if (r && r.drawCode) code = r.drawCode;
+      } catch (e) {
+        lastErr = e;
+        continue;
+      }
+      if (!code) continue;
+
+      for (let rep = 0; rep <= 3; rep++) {
+        try {
+          setProgress(Math.max(currentProg, 0.52 + rep * 0.06), `Step 3/4 · Strict test${rep ? ` (fix ${rep}/3)` : ''}…`);
+          validated = validateDrawCode(code, recBg, palObj, state.duration, 'advanced');
+          break;
+        } catch (ve) {
+          lastErr = ve;
+          if (rep === 3) break;
+          try {
+            setProgress(Math.max(currentProg, 0.54 + rep * 0.06), `Step 3/4 · Auto-repair (${rep + 1}/3)…`);
+            const fx = await callGemini(
+              [{ text: buildRepairPrompt(cat, planJson, code, ve.message) }],
+              (m) => setProgress(Math.max(currentProg, 0.56 + rep * 0.06), `Repair ${rep + 1}/3 · ${m}`),
+              'code',
+              { timeoutMs: 180000, maxTokens: 32768, temperature: 0.3 }
+            );
+            if (fx && fx.drawCode) code = fx.drawCode;
+          } catch (e2) {
+            lastErr = e2;
+            break;
+          }
+        }
+      }
+    }
+    if (!validated) throw lastErr || new Error('Advanced mode validation failed.');
+
+    // Step 4: Polish pass (kept ONLY if it passes strict validation)
+    try {
+      setProgress(0.84, 'Step 4/4 · Polishing motion & shading…');
+      const pr = await callGemini(
+        [{ text: buildRefinePrompt(cat, planJson, code) }],
+        (m) => setProgress(0.88, `Step 4/4 · Polish · ${m}`),
+        'code',
+        { timeoutMs: 180000, maxTokens: 32768, temperature: 0.45 }
+      );
+      if (pr && pr.drawCode) {
+        const refined = validateDrawCode(pr.drawCode, recBg, palObj, state.duration, 'advanced');
+        code = pr.drawCode;
+        validated = refined;
+      }
+    } catch {
+      /* keep validated version if polish fails */
+    }
+
+    let lastRev = null;
+    if (doReview) {
+      try {
+        lastRev = await runSelfReview(validated.fn, validated.mode, recBg, palObj, state.duration, (m) =>
+          setProgress(0.92, `Review · ${m}`)
+        );
+        showReviewBox(lastRev);
+      } catch { /* non-fatal */ }
+    }
+    return { res: Object.assign({}, plan, { drawCode: code }), validated, recBg, review: lastRev };
+  }
+
   async function generate() {
     const famPref = $('famMode').value;
     const engine = $('engineMode').value;
     const keys = getKeys();
 
-    // STOP silently faking AI videos with offline templates when API key is missing!
-    if ((engine === 'ai' || famPref === 'ai_code' || famPref === 'AI_BEST') && engine === 'ai' && !keys.length) {
+    if (engine === 'ai' && !keys.length) {
       highlightKeyRequired('Gemini API key কানেক্ট করা নেই। নতুন ও ইউনিক AI ভিডিও জেনারেট করতে উপরে আপনার API key পেস্ট করে Save Keys করুন।');
       $('genStatus').textContent = 'Key Needed';
       showToast('Connect your Gemini API key first to generate fresh AI videos.', 'bad');
@@ -1281,98 +1694,66 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     const cat = pickCat();
     $('genStatus').textContent = `Cat #${cat[0]}…`;
     $('genBtn').disabled = true;
-    setProgress(0.1, 'Choosing a fresh Adobe Stock concept…');
-    startProgressTicker(0.84);
+    setProgress(0.06, state.genMode === 'advanced' ? 'Starting Advanced 4-step studio…' : 'Generating fresh concept…');
+    startProgressTicker(0.86);
     let spec = null;
     let usedAiMode = 'demo';
 
     try {
       const refParts = state.src === 'ref' ? state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })) : [];
+      const doReview = !!($('selfReviewChk') && $('selfReviewChk').checked);
+      showReviewBox(null);
 
       if (engine === 'local') {
         setProgress(0.65, 'Building offline quick template…');
         spec = localSpec(cat[0], famPref === 'AI_BEST' || famPref === 'ai_code' ? 'AUTO' : famPref, getUsed());
         usedAiMode = 'local';
       } else if (famPref === 'ai_code' || famPref === 'AI_BEST') {
-        const parts = [{ text: codePrompt(cat) }, ...refParts];
-        const doReview = !!($('selfReviewChk') && $('selfReviewChk').checked);
-        let validated = null;
-        let res = null;
+        let out = null;
         let lastBad = null;
-        let lastRev = null;
-        const tries = famPref === 'ai_code' ? 3 : 2;
-        showReviewBox(null);
-        for (let a = 1; a <= tries && !validated; a++) {
-          res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.20 + a * 0.18), `AI Custom Try ${a}/${tries} · ${m}`), 'code');
-          try {
-            // Phase 6: Originality guard rejects color/bg/speed clones & >3 variations (skip when iterating on user's own Reference)
-            if (state.src !== 'ref') {
-              const origCheck = checkOriginality({
-                subject: res.subject || res.topicName,
-                topicName: res.topicName,
-                layout: res.layout || 'center',
-                motion: res.motion || 'loop',
-              });
-              if (!origCheck.ok) {
-                throw new Error(origCheck.reason);
-              }
-            }
-            const palObj = {
-              primary: res.primaryColor || '#1e293b',
-              secondary: res.secondaryColor || '#38bdf8',
-              accent: res.accentColor || '#f59e0b',
-            };
-            const v = validateDrawCode(res.drawCode, res.recommendedBg, palObj, state.duration);
-            if (doReview) {
-              setProgress(Math.max(currentProg, 0.65), `AI 6-Frame Self-Review (${a}/${tries})…`);
-              const rev = await runSelfReview(v.fn, v.mode, res.recommendedBg, palObj, state.duration, (m) =>
-                setProgress(Math.max(currentProg, 0.72), `Self-Review · ${m}`)
-              );
-              lastRev = rev;
-              showReviewBox(rev);
-              if (!rev.passed && a < tries) {
-                lastBad = new Error(`Self-review score below 7 (${rev.note || 'low quality'})`);
-                continue;
-              }
-            }
-            validated = v;
-          } catch (e) {
-            lastBad = e;
-          }
+        try {
+          out = state.genMode === 'advanced'
+            ? await runAdvancedPipeline(cat, refParts, doReview)
+            : await runSimplePipeline(cat, refParts, doReview);
+        } catch (e) {
+          lastBad = e;
         }
-        if (validated && res) {
-          customDrawFunction = validated.fn;
-          customDrawMode = validated.mode;
-          const recBg = ['green', 'blue', 'black', 'white'].includes(res.recommendedBg) ? res.recommendedBg : 'black';
+        if (out && out.validated && out.res) {
+          customDrawFunction = out.validated.fn;
+          customDrawMode = out.validated.mode;
           spec = normSpec(
             {
               family: 'ai_code',
               variant: 'custom',
-              bg: recBg,
-              palette: [res.primaryColor, res.secondaryColor, res.accentColor, '#38bdf8'],
-              titleBase: res.titleBase,
-              keywords: res.keywords,
-              topicName: res.topicName,
+              bg: out.recBg,
+              palette: [
+                out.res.primaryColor || '#1e293b',
+                out.res.secondaryColor || '#f59e0b',
+                out.res.accentColor || '#ec4899',
+                '#38bdf8',
+              ],
+              titleBase: out.res.titleBase,
+              keywords: out.res.keywords,
+              topicName: out.res.topicName,
             },
             cat[0]
           );
           spec._meta = {
-            subject: res.subject || res.topicName,
-            layout: res.layout || 'center',
-            motion: res.motion || 'loop',
-            loopDiff: validated.loopDiff,
-            review: lastRev,
+            subject: out.res.subject || out.res.topicName,
+            layout: out.res.layout || 'center',
+            motion: out.res.motion || 'loop',
+            loopDiff: out.validated.loopDiff,
+            review: out.review,
           };
           usedAiMode = 'ai_custom';
         } else if (famPref === 'AI_BEST') {
-          // Real Gemini AI Art-Directed fallback (still 100% live AI, NOT offline preset!)
-          setProgress(0.72, 'Refining with AI Art-Directed Vector Engine…');
+          setProgress(0.76, 'Refining with Art-Directed Vector Engine…');
           const specParts = [{ text: specPrompt(cat, 'AUTO') }, ...refParts];
-          const specRes = await callGemini(specParts, (m) => setProgress(Math.max(currentProg, 0.78), m), 'fast');
+          const specRes = await callGemini(specParts, (m) => setProgress(Math.max(currentProg, 0.8), m), 'fast');
           spec = normSpec(specRes, cat[0]);
           usedAiMode = 'ai_catalog';
         } else {
-          throw new Error('Custom AI animation validation failed (' + (lastBad && lastBad.message) + ')');
+          throw new Error('Custom AI animation failed (' + (lastBad && lastBad.message) + ')');
         }
       } else {
         const parts = [{ text: specPrompt(cat, famPref) }, ...refParts];
@@ -1383,7 +1764,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       }
 
       stopProgressTicker();
-      setProgress(0.92, 'Rendering live stage & Adobe Stock SEO…');
+      setProgress(0.95, 'Preparing preview & Adobe Stock SEO…');
       applySpec(spec, true);
       addUsed(`${spec.topicName} [${signature(spec)}]`);
       if (engine !== 'local') {
@@ -1399,7 +1780,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       }
       if (usedAiMode === 'ai_custom') {
         const ld = spec._meta && typeof spec._meta.loopDiff === 'number' ? ` · Seam ${spec._meta.loopDiff.toFixed(1)}` : '';
-        setEngineBadge('ai', `AI Custom${ld}`);
+        setEngineBadge('ai', `${state.genMode === 'advanced' ? 'AI Pro' : 'AI Custom'}${ld}`);
       } else if (usedAiMode === 'ai_catalog') {
         setEngineBadge('ai', 'AI Art-Directed');
       } else {
@@ -1410,11 +1791,11 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       showToast(`Generated: ${spec.topicName}`, 'ok');
     } catch (e) {
       stopProgressTicker();
-      $('genStatus').textContent = 'AI Error';
-      showToast('AI generation failed: ' + (e.message || 'Check API key or retry'), 'bad');
+      $('genStatus').textContent = 'Error';
+      showToast('Generation error: ' + (e.message || 'Check API key or retry'), 'bad');
     }
     $('genBtn').disabled = false;
-    setTimeout(() => $('aiBox').classList.add('hidden'), 1400);
+    setTimeout(() => $('aiBox').classList.add('hidden'), 1600);
     return spec;
   }
 
@@ -1467,6 +1848,371 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
   }
 
   /* ================================================================
+     12 INSTANT SAMPLE PRESETS (Clean 2D Flat Explainer Style)
+  ================================================================ */
+  const FlatEasing = {
+    clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+    easeOutBack: (x) => { x = Math.max(0, Math.min(1, x)); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); },
+    easeOutCubic: (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3),
+    easeInOutCubic: (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2,
+  };
+  function presetShadowColor() {
+    return ({ green: '#059669', blue: '#0030b8', black: '#1c1c1c', white: '#d4d4d8' })[state.bg] || '#059669';
+  }
+  function presetStar(c, r, k) {
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const rad = i % 2 === 0 ? r : r * (k || 0.28);
+      const a = (i * Math.PI) / 4;
+      if (i) c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else c.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    c.closePath();
+  }
+  function presetShadow(c, x, y, rx, ry) {
+    c.fillStyle = presetShadowColor();
+    c.beginPath();
+    c.ellipse(x, y, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  const SAMPLE_PRESETS = {
+    parcel_box: {
+      cat: '20', bg: 'green', title: 'Express Delivery Parcel Box Checkmark Animation',
+      pri: '#e09f5a', sec: '#f59e0b', acc: '#2563eb',
+      kws: ['parcel', 'delivery', 'cardboard box', 'shipping', 'package', 'courier', 'express', 'logistics', 'order', 'checkmark', 'verified', 'ecommerce'],
+      fn(c, W, H, t, d, pal, E) {
+        const u = Math.min(W, H) / 1080, cy = (t * 2) % 1;
+        let sx = 0;
+        if (cy < 0.18) sx = -650 * u * (1 - E.easeOutCubic(cy / 0.18));
+        else if (cy > 0.85) sx = 650 * u * E.easeInOutCubic((cy - 0.85) / 0.15);
+        const fy = Math.sin(cy * Math.PI * 4) * 16 * u;
+        c.save(); c.translate(sx, 0);
+        const ss = 1 - fy / (120 * u); presetShadow(c, 0, 210 * u, 185 * u * ss, 22 * u * ss);
+        if (cy < 0.25 || cy > 0.8) {
+          c.strokeStyle = '#fff'; c.lineWidth = 10 * u; c.lineCap = 'round';
+          [-90, -25, 40].forEach((ly, i) => { const lx = (-260 - (i % 2) * 55) * u; c.beginPath(); c.moveTo(lx - 130 * u, ly * u); c.lineTo(lx, ly * u); c.stroke(); });
+        }
+        c.translate(0, fy);
+        const bw = 370 * u, bh = 270 * u;
+        c.fillStyle = pal.primary; c.beginPath(); c.roundRect(-bw / 2, -bh / 2, bw, bh, 26 * u); c.fill();
+        c.fillStyle = '#c8823b'; c.beginPath(); c.roundRect(-bw / 2, bh / 2 - 42 * u, bw, 42 * u, [0, 0, 26 * u, 26 * u]); c.fill();
+        c.fillStyle = '#f8fafc'; c.fillRect(-26 * u, -bh / 2, 52 * u, bh);
+        c.fillStyle = pal.secondary; c.beginPath(); c.roundRect(-203 * u, -bh / 2 - 18 * u, 406 * u, 76 * u, 22 * u); c.fill();
+        c.fillStyle = '#fff'; c.fillRect(-26 * u, -bh / 2 - 18 * u, 52 * u, 76 * u);
+        c.beginPath(); c.roundRect(48 * u, 18 * u, 105 * u, 66 * u, 12 * u); c.fill();
+        c.fillStyle = '#1e293b'; c.beginPath(); c.roundRect(62 * u, 34 * u, 52 * u, 10 * u, 5 * u); c.roundRect(62 * u, 54 * u, 76 * u, 10 * u, 5 * u); c.fill();
+        const bs = cy > 0.22 && cy < 0.82 ? E.easeOutBack((cy - 0.22) / 0.14) : 0;
+        if (bs > 0.01) {
+          c.save(); c.translate(-105 * u, 42 * u); c.scale(bs, bs);
+          c.fillStyle = pal.accent; c.beginPath(); c.arc(0, 0, 74 * u, 0, 6.2832); c.fill();
+          c.strokeStyle = '#fff'; c.lineWidth = 16 * u; c.lineCap = c.lineJoin = 'round';
+          c.beginPath(); c.moveTo(-28 * u, 2 * u); c.lineTo(-7 * u, 23 * u); c.lineTo(32 * u, -20 * u); c.stroke(); c.restore();
+          c.save(); c.translate(215 * u, -155 * u); c.scale(bs, bs); c.fillStyle = '#facc15'; presetStar(c, 44 * u, 0.27); c.fill(); c.restore();
+        }
+        c.restore();
+      },
+    },
+    books_laptop: {
+      cat: '13', bg: 'green', title: 'Online Education Books Laptop Graduation Cap',
+      pri: '#1e293b', sec: '#f59e0b', acc: '#ef4444',
+      kws: ['education', 'online learning', 'books', 'laptop', 'graduation cap', 'study', 'university', 'school', 'e-learning', 'degree', 'student', 'knowledge'],
+      fn(c, W, H, t, d, pal, E) {
+        const u = Math.min(W, H) / 1080, cy = (t * 2) % 1;
+        presetShadow(c, 0, 210 * u, 440 * u, 22 * u);
+        const cols = ['#1e293b', '#ef4444', '#0f172a', '#1e293b'];
+        for (let b = 0; b < 4; b++) {
+          const p = E.clamp((cy - b * 0.04) / 0.14, 0, 1), by = 145 * u - b * 62 * u - (1 - E.easeOutCubic(p)) * 180 * u, bx = -380 * u;
+          c.fillStyle = cols[b]; c.beginPath(); c.roundRect(bx, by, 310 * u, 56 * u, 14 * u); c.fill();
+          c.fillStyle = '#f1f5f9'; c.beginPath(); c.roundRect(bx + 26 * u, by + 8 * u, 276 * u, 40 * u, 8 * u); c.fill();
+          c.fillStyle = '#f59e0b'; c.fillRect(bx + (85 + b * 45) * u, by + 8 * u, 18 * u, 52 * u);
+        }
+        const ls = E.easeOutBack((cy - 0.12) / 0.16);
+        c.save(); c.translate(185 * u, 195 * u); c.scale(ls, ls);
+        const sw = 360 * u, sh = 235 * u;
+        c.fillStyle = '#e2e8f0'; c.beginPath(); c.roundRect(-sw / 2, -sh - 16 * u, sw, sh, 18 * u); c.fill();
+        c.fillStyle = '#38bdf8'; c.beginPath(); c.roundRect(-sw / 2 + 16 * u, -sh, sw - 32 * u, sh - 32 * u, 10 * u); c.fill();
+        c.fillStyle = '#7dd3fc'; c.beginPath(); c.moveTo(-60 * u, -sh); c.lineTo(40 * u, -sh); c.lineTo(-40 * u, -32 * u); c.lineTo(-140 * u, -32 * u); c.closePath(); c.fill();
+        c.fillStyle = '#94a3b8'; c.beginPath(); c.roundRect(-sw * 0.58, -18 * u, sw * 1.16, 22 * u, 10 * u); c.fill();
+        c.restore();
+        const cp = E.clamp((cy - 0.24) / 0.2, 0, 1);
+        if (cp > 0) {
+          const sc = E.easeOutBack(cp);
+          c.save(); c.translate(295 * u, -155 * u + Math.sin(cy * Math.PI * 4) * 18 * u); c.rotate(-0.22 + Math.sin(cy * Math.PI * 2) * 0.08); c.scale(sc, sc);
+          c.fillStyle = '#1e293b'; c.beginPath(); c.roundRect(-62 * u, 8 * u, 124 * u, 42 * u, [0, 0, 22 * u, 22 * u]); c.fill();
+          c.fillStyle = '#0f172a'; c.beginPath(); c.moveTo(0, -45 * u); c.lineTo(135 * u, 0); c.lineTo(0, 45 * u); c.lineTo(-135 * u, 0); c.closePath(); c.fill();
+          c.strokeStyle = '#f59e0b'; c.lineWidth = 6 * u; c.beginPath(); c.moveTo(0, 0); c.lineTo(45 * u, 25 * u); c.lineTo(45 * u, 85 * u); c.stroke();
+          c.fillStyle = '#f59e0b'; c.beginPath(); c.arc(45 * u, 85 * u, 10 * u, 0, 6.2832); c.fill(); c.restore();
+        }
+      },
+    },
+    delivery_truck: {
+      cat: '20', bg: 'green', title: 'Express Cargo Delivery Truck Driving Animation',
+      pri: '#f8fafc', sec: '#3b82f6', acc: '#1e293b',
+      kws: ['delivery truck', 'cargo truck', 'van', 'shipping', 'transport', 'logistics', 'driving', 'courier', 'freight', 'vehicle', 'speed', 'road'],
+      fn(c, W, H, t) {
+        const u = Math.min(W, H) / 1080, by = Math.sin(t * Math.PI * 16) * 6 * u, wr = t * Math.PI * 16;
+        presetShadow(c, 0, 175 * u, 360 * u, 24 * u);
+        c.strokeStyle = '#fff'; c.lineWidth = 8 * u; c.lineCap = 'round';
+        for (let i = 0; i < 3; i++) { const lx = -390 * u - ((t * 600 + i * 80) % 160) * u, ly = (-70 + i * 55) * u; c.beginPath(); c.moveTo(lx - 90 * u, ly); c.lineTo(lx, ly); c.stroke(); }
+        c.save(); c.translate(0, by);
+        c.fillStyle = '#f8fafc'; c.beginPath(); c.roundRect(-310 * u, -165 * u, 390 * u, 265 * u, 14 * u); c.fill();
+        c.fillStyle = '#cbd5e1'; c.beginPath(); c.roundRect(-240 * u, -45 * u, 180 * u, 14 * u, 7 * u); c.roundRect(-240 * u, -15 * u, 240 * u, 14 * u, 7 * u); c.fill();
+        c.fillStyle = '#3b82f6'; c.beginPath(); c.moveTo(80 * u, -95 * u); c.lineTo(205 * u, -95 * u); c.quadraticCurveTo(275 * u, -95 * u, 295 * u, 10 * u); c.lineTo(295 * u, 100 * u); c.lineTo(80 * u, 100 * u); c.closePath(); c.fill();
+        c.fillStyle = '#93c5fd'; c.beginPath(); c.moveTo(145 * u, -72 * u); c.lineTo(205 * u, -72 * u); c.quadraticCurveTo(255 * u, -72 * u, 270 * u, 5 * u); c.lineTo(145 * u, 5 * u); c.closePath(); c.fill();
+        c.fillStyle = '#1e293b'; c.fillRect(-310 * u, 86 * u, 605 * u, 22 * u);
+        for (const wx of [-155 * u, 185 * u]) {
+          c.save(); c.translate(wx, 110 * u); c.rotate(wr);
+          c.fillStyle = '#0f172a'; c.beginPath(); c.arc(0, 0, 62 * u, 0, 6.2832); c.fill();
+          c.fillStyle = '#94a3b8'; c.beginPath(); c.arc(0, 0, 32 * u, 0, 6.2832); c.fill();
+          c.strokeStyle = '#1e293b'; c.lineWidth = 6 * u;
+          for (let s = 0; s < 3; s++) { c.beginPath(); c.moveTo(Math.cos(s * 1.05) * -30 * u, Math.sin(s * 1.05) * -30 * u); c.lineTo(Math.cos(s * 1.05) * 30 * u, Math.sin(s * 1.05) * 30 * u); c.stroke(); }
+          c.restore();
+        }
+        c.restore();
+      },
+    },
+    blue_shield: {
+      cat: '19', bg: 'green', title: 'Cybersecurity Shield Checkmark Verified Animation',
+      pri: '#1e3a8a', sec: '#3b82f6', acc: '#facc15',
+      kws: ['security', 'shield', 'checkmark', 'verified', 'protection', 'antivirus', 'cybersecurity', 'safe', 'guard', 'privacy', 'trust', 'secure'],
+      fn(c, W, H, t, d, pal, E) {
+        const u = Math.min(W, H) / 1080, cy = (t * 2) % 1;
+        c.save(); c.translate(0, Math.sin(t * Math.PI * 4) * 12 * u);
+        const shield = (k) => { const s = k * u; c.beginPath(); c.moveTo(0, -310 * s); c.lineTo(240 * s, -220 * s); c.bezierCurveTo(240 * s, 40 * s, 155 * s, 215 * s, 0, 310 * s); c.bezierCurveTo(-155 * s, 215 * s, -240 * s, 40 * s, -240 * s, -220 * s); c.closePath(); };
+        c.fillStyle = '#172554'; shield(1); c.fill();
+        c.save(); shield(0.86); c.clip();
+        c.fillStyle = '#3b82f6'; c.fillRect(-300 * u, -350 * u, 300 * u, 700 * u);
+        c.fillStyle = '#2563eb'; c.fillRect(0, -350 * u, 300 * u, 700 * u); c.restore();
+        const cp = E.clamp((cy - 0.12) / 0.25, 0, 1);
+        if (cp > 0) {
+          c.strokeStyle = '#fff'; c.lineWidth = 42 * u; c.lineCap = c.lineJoin = 'round';
+          c.beginPath(); c.moveTo(-95 * u, 10 * u);
+          if (cp < 0.4) { const p = cp / 0.4; c.lineTo((-95 + 70 * p) * u, (10 + 70 * p) * u); }
+          else { c.lineTo(-25 * u, 80 * u); const p = (cp - 0.4) / 0.6; c.lineTo((-25 + 135 * p) * u, (80 - 150 * p) * u); }
+          c.stroke();
+        }
+        [{ x: -295, y: -120, r: 42, col: '#fff' }, { x: 295, y: -115, r: 30, col: '#facc15' }].forEach((s) => {
+          const sp = Math.max(0, Math.sin(cy * Math.PI * 2)); if (sp < 0.02) return;
+          c.save(); c.translate(s.x * u, s.y * u); c.scale(sp, sp); c.fillStyle = s.col; presetStar(c, s.r * u, 0.25); c.fill(); c.restore();
+        });
+        c.restore();
+      },
+    },
+    phone_bell: {
+      cat: '19', bg: 'green', title: 'Smartphone Notification Bell Heart Message',
+      pri: '#1e293b', sec: '#facc15', acc: '#3b82f6',
+      kws: ['smartphone', 'notification', 'bell', 'alert', 'message', 'like', 'heart', 'social media', 'mobile app', 'ringing', 'phone', 'reminder'],
+      fn(c, W, H, t) {
+        const u = Math.min(W, H) / 1080, K = '#0f172a', pw = 320 * u, ph = 580 * u;
+        c.strokeStyle = K; c.lineJoin = 'round';
+        c.fillStyle = '#1e293b'; c.lineWidth = 8 * u; c.beginPath(); c.roundRect(-pw / 2, -ph / 2, pw, ph, 44 * u); c.fill(); c.stroke();
+        c.fillStyle = '#38bdf8'; c.lineWidth = 6 * u; c.beginPath(); c.roundRect(-pw / 2 + 20 * u, -ph / 2 + 52 * u, pw - 40 * u, ph - 115 * u, 20 * u); c.fill(); c.stroke();
+        c.fillStyle = K; c.beginPath(); c.roundRect(-35 * u, ph / 2 - 38 * u, 70 * u, 12 * u, 6 * u); c.fill();
+        const hb = 0.92 + 0.1 * Math.sin(t * Math.PI * 8);
+        c.save(); c.translate(-10 * u, -155 * u); c.scale(hb, hb);
+        c.fillStyle = '#3b82f6'; c.lineWidth = 7 * u; c.beginPath(); c.roundRect(-80 * u, -62 * u, 160 * u, 115 * u, 28 * u); c.fill(); c.stroke();
+        c.fillStyle = '#fff'; c.lineWidth = 5 * u; c.beginPath(); c.moveTo(0, 26 * u);
+        c.bezierCurveTo(-45 * u, -5 * u, -45 * u, -42 * u, -18 * u, -42 * u); c.bezierCurveTo(-5 * u, -42 * u, 0, -30 * u, 0, -26 * u);
+        c.bezierCurveTo(0, -30 * u, 5 * u, -42 * u, 18 * u, -42 * u); c.bezierCurveTo(45 * u, -42 * u, 45 * u, -5 * u, 0, 26 * u); c.closePath(); c.fill(); c.stroke(); c.restore();
+        c.save(); c.translate(15 * u, 45 * u); c.rotate(Math.sin(t * Math.PI * 12) * 0.25);
+        c.fillStyle = '#facc15'; c.lineWidth = 7 * u; c.beginPath(); c.arc(0, -30 * u, 82 * u, Math.PI, 0); c.lineTo(105 * u, 75 * u); c.lineTo(-105 * u, 75 * u); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#f59e0b'; c.beginPath(); c.arc(0, 82 * u, 24 * u, 0, 6.2832); c.fill(); c.stroke();
+        c.fillStyle = '#ef4444'; c.beginPath(); c.arc(68 * u, -55 * u, 30 * u, 0, 6.2832); c.fill(); c.stroke(); c.restore();
+        [[-245, -195, 32], [255, -155, 28], [-255, 135, 30], [245, 145, 34]].forEach((s, i) => {
+          const sc = 0.75 + 0.35 * Math.sin(t * Math.PI * 8 + i);
+          c.save(); c.translate(s[0] * u, s[1] * u); c.scale(sc, sc); c.fillStyle = '#facc15'; c.lineWidth = 5 * u; presetStar(c, s[2] * u, 0.3); c.fill(); c.stroke(); c.restore();
+        });
+      },
+    },
+    monitor_code: {
+      cat: '19', bg: 'green', title: 'Computer Monitor Software Coding Lines Animation',
+      pri: '#1e293b', sec: '#38bdf8', acc: '#f43f5e',
+      kws: ['computer', 'monitor', 'coding', 'programming', 'software', 'developer', 'code', 'screen', 'display', 'technology', 'desktop', 'app development'],
+      fn(c, W, H, t, d, pal, E) {
+        const u = Math.min(W, H) / 1080, mw = 680 * u, mh = 430 * u;
+        c.fillStyle = '#1e293b'; c.fillRect(-55 * u, 140 * u, 110 * u, 95 * u);
+        c.fillStyle = '#0f172a'; c.beginPath(); c.roundRect(-165 * u, 225 * u, 330 * u, 34 * u, 16 * u); c.fill();
+        c.fillStyle = '#1e293b'; c.beginPath(); c.roundRect(-mw / 2, -265 * u, mw, mh, 32 * u); c.fill();
+        c.fillStyle = '#090d16'; c.beginPath(); c.roundRect(-mw / 2 + 24 * u, -241 * u, mw - 48 * u, mh - 48 * u, 18 * u); c.fill();
+        const cols = ['#38bdf8', '#fb7185', '#cbd5e1', '#facc15'];
+        for (let r = 0; r < 9; r++) {
+          const ry = -205 * u + r * 38 * u;
+          c.fillStyle = '#475569'; c.beginPath(); c.roundRect(-285 * u, ry, 18 * u, 12 * u, 6 * u); c.fill();
+          let x = -240 * u + (r % 3) * 35 * u;
+          for (let s = 0; s < 3; s++) {
+            const ap = (t * 3 + r * 0.08 + s * 0.1) % 1, w = (45 + ((r * 37 + s * 53) % 95)) * u * E.clamp(ap * 2.5, 0, 1);
+            if (w > 1) { c.fillStyle = cols[(r + s) % 4]; c.beginPath(); c.roundRect(x, ry, w, 12 * u, 6 * u); c.fill(); }
+            x += w + 16 * u;
+          }
+        }
+      },
+    },
+    gold_bars: {
+      cat: '3', bg: 'green', title: 'Golden Bullion Bars Wealth Pyramid Animation',
+      pri: '#f59e0b', sec: '#fbbf24', acc: '#d97706',
+      kws: ['gold bars', 'bullion', 'wealth', 'finance', 'investment', 'gold', 'treasure', 'money', 'banking', 'economy', 'ingot', 'rich'],
+      fn(c, W, H, t, d, pal, E) {
+        const u = Math.min(W, H) / 1080, cy = (t * 2) % 1;
+        const ingot = (x, y, s) => {
+          if (s <= 0.02) return; c.save(); c.translate(x, y); c.scale(s, s);
+          const bw = 210 * u, tw = 150 * u, h = 88 * u;
+          c.fillStyle = '#fbbf24'; c.beginPath(); c.moveTo(-tw / 2, -h / 2); c.lineTo(25 * u, -h / 2); c.lineTo(45 * u, h / 2); c.lineTo(-bw / 2, h / 2); c.closePath(); c.fill();
+          c.fillStyle = '#f59e0b'; c.beginPath(); c.moveTo(25 * u, -h / 2); c.lineTo(tw / 2, -h / 2); c.lineTo(bw / 2, h / 2); c.lineTo(45 * u, h / 2); c.closePath(); c.fill();
+          c.fillStyle = '#d97706'; c.fillRect(-bw / 2, h / 2 - 12 * u, bw, 12 * u); c.restore();
+        };
+        [[-195, 120, 0], [0, 120, 0.05], [195, 120, 0.1], [-98, 32, 0.16], [98, 32, 0.22], [0, -56, 0.28]].forEach((b) => ingot(b[0] * u, b[1] * u, 0.6 + 0.4 * E.easeOutBack((cy - b[2]) / 0.14)));
+        const sp = E.clamp((cy - 0.36) / 0.15, 0, 1);
+        if (sp > 0) { c.save(); c.translate(78 * u, -52 * u); c.scale(sp, sp); c.fillStyle = '#fff'; presetStar(c, 48 * u, 0.29); c.fill(); c.restore(); }
+      },
+    },
+    radar_dish: {
+      cat: '16', bg: 'green', title: 'Satellite Radar Dish Wireless Signal Animation',
+      pri: '#38bdf8', sec: '#f8fafc', acc: '#facc15',
+      kws: ['satellite dish', 'radar', 'antenna', 'wireless', 'signal', 'communication', 'broadcast', 'space', 'radio', 'technology', 'receiver', 'transmission'],
+      fn(c, W, H, t) {
+        const u = Math.min(W, H) / 1080;
+        c.fillStyle = '#f8fafc'; c.beginPath(); c.roundRect(-185 * u, 185 * u, 370 * u, 36 * u, 18 * u); c.fill();
+        c.fillStyle = '#0284c7'; c.beginPath(); c.arc(0, 185 * u, 115 * u, Math.PI, 0); c.fill();
+        c.save(); c.translate(0, 85 * u); c.rotate(-0.65 + Math.sin(t * Math.PI * 4) * 0.12);
+        c.fillStyle = '#cbd5e1'; c.beginPath(); c.roundRect(-52 * u, -65 * u, 104 * u, 70 * u, 20 * u); c.fill();
+        c.fillStyle = '#38bdf8'; c.beginPath(); c.arc(0, -75 * u, 210 * u, 0, Math.PI); c.closePath(); c.fill();
+        c.fillStyle = '#f8fafc'; c.beginPath(); c.ellipse(0, -75 * u, 210 * u, 36 * u, 0, 0, 6.2832); c.fill();
+        c.strokeStyle = '#f8fafc'; c.lineWidth = 7 * u; c.beginPath(); c.moveTo(-165 * u, -75 * u); c.lineTo(0, -235 * u); c.lineTo(165 * u, -75 * u); c.stroke();
+        c.fillStyle = '#facc15'; c.beginPath(); c.arc(0, -235 * u, 22 * u, 0, 6.2832); c.fill();
+        c.strokeStyle = '#facc15'; c.lineWidth = 12 * u; c.lineCap = 'round';
+        for (let r = 1; r <= 3; r++) if (((t * 4) % 1) >= r * 0.22) { c.beginPath(); c.arc(0, -245 * u, r * 55 * u, -Math.PI * 0.78, -Math.PI * 0.22); c.stroke(); }
+        c.restore();
+      },
+    },
+    sunglasses: {
+      cat: '12', bg: 'green', title: 'Cool Black Sunglasses Lens Reflection Animation',
+      pri: '#0f172a', sec: '#ffffff', acc: '#1e293b',
+      kws: ['sunglasses', 'eyewear', 'glasses', 'cool', 'summer', 'fashion', 'shades', 'style', 'accessory', 'reflection', 'sun', 'vacation'],
+      fn(c, W, H, t) {
+        const u = Math.min(W, H) / 1080;
+        c.save(); c.translate(0, Math.sin(t * Math.PI * 4) * 10 * u);
+        c.fillStyle = '#090d16'; c.beginPath(); c.roundRect(-410 * u, -110 * u, 820 * u, 46 * u, 14 * u); c.fill();
+        [-205 * u, 205 * u].forEach((lx, i) => {
+          c.save(); c.translate(lx, -10 * u);
+          c.fillStyle = '#090d16'; c.beginPath(); c.roundRect(-175 * u, -95 * u, 350 * u, 225 * u, [24 * u, 24 * u, 130 * u, 130 * u]); c.fill();
+          c.beginPath(); c.roundRect(-152 * u, -74 * u, 304 * u, 184 * u, [18 * u, 18 * u, 110 * u, 110 * u]); c.clip();
+          const sw = -320 * u + ((t * 2 + i * 0.15) % 1) * 640 * u;
+          c.fillStyle = '#fff';
+          c.beginPath(); c.moveTo(sw, -120 * u); c.lineTo(sw + 46 * u, -120 * u); c.lineTo(sw + 135 * u, 140 * u); c.lineTo(sw + 89 * u, 140 * u); c.closePath(); c.fill();
+          c.beginPath(); c.moveTo(sw + 70 * u, -120 * u); c.lineTo(sw + 94 * u, -120 * u); c.lineTo(sw + 183 * u, 140 * u); c.lineTo(sw + 159 * u, 140 * u); c.closePath(); c.fill();
+          c.restore();
+        });
+        c.restore();
+      },
+    },
+    table_fan: {
+      cat: '8', bg: 'green', title: 'Spinning White Electric Cooling Fan Animation',
+      pri: '#ffffff', sec: '#e2e8f0', acc: '#cbd5e1',
+      kws: ['fan', 'electric fan', 'table fan', 'cooling', 'ventilator', 'air', 'propeller', 'blades', 'spinning', 'appliance', 'summer', 'breeze'],
+      fn(c, W, H, t) {
+        const u = Math.min(W, H) / 1080;
+        c.fillStyle = '#f8fafc'; c.beginPath(); c.moveTo(-45 * u, 120 * u); c.lineTo(45 * u, 120 * u); c.lineTo(75 * u, 490 * u); c.lineTo(-75 * u, 490 * u); c.closePath(); c.fill();
+        c.strokeStyle = '#fff'; c.lineWidth = 18 * u; c.beginPath(); c.arc(0, -20 * u, 330 * u, 0, 6.2832); c.stroke();
+        c.lineWidth = 8 * u; c.beginPath(); c.arc(0, -20 * u, 215 * u, 0, 6.2832); c.stroke();
+        for (let a = 0; a < 4; a++) { const g = (a * Math.PI) / 2; c.beginPath(); c.moveTo(-Math.cos(g) * 330 * u, -20 * u - Math.sin(g) * 330 * u); c.lineTo(Math.cos(g) * 330 * u, -20 * u + Math.sin(g) * 330 * u); c.stroke(); }
+        c.save(); c.translate(0, -20 * u); c.rotate(t * Math.PI * 16); c.fillStyle = '#fff';
+        for (let b = 0; b < 4; b++) { c.save(); c.rotate((b * Math.PI) / 2); c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(95 * u, -65 * u, 255 * u, -120 * u, 275 * u, -20 * u); c.bezierCurveTo(285 * u, 65 * u, 140 * u, 95 * u, 0, 0); c.closePath(); c.fill(); c.restore(); }
+        c.fillStyle = '#f8fafc'; c.strokeStyle = '#cbd5e1'; c.lineWidth = 10 * u; c.beginPath(); c.arc(0, 0, 82 * u, 0, 6.2832); c.fill(); c.stroke(); c.restore();
+      },
+    },
+    googly_eyes: {
+      cat: '9', bg: 'green', title: 'Cartoon Googly Eyes Looking Blinking Animation',
+      pri: '#ffffff', sec: '#0f172a', acc: '#1e293b',
+      kws: ['eyes', 'cartoon eyes', 'googly eyes', 'looking', 'funny', 'meme', 'expression', 'watching', 'comic', 'character', 'blinking', 'reaction'],
+      fn(c, W, H, t) {
+        const u = Math.min(W, H) / 1080, lx = Math.sin(t * Math.PI * 4) * 58 * u, ly = Math.cos(t * Math.PI * 2) * 18 * u;
+        const bp = (t * 3) % 1, blink = bp > 0.93 ? 1 - Math.sin(((bp - 0.93) / 0.07) * Math.PI) * 0.92 : 1;
+        [-195 * u, 195 * u].forEach((ex) => {
+          c.save(); c.translate(ex, 0); c.scale(1, blink);
+          c.fillStyle = '#fff'; c.strokeStyle = '#090d16'; c.lineWidth = 14 * u; c.beginPath(); c.ellipse(0, 0, 165 * u, 245 * u, 0, 0, 6.2832); c.fill(); c.stroke();
+          c.fillStyle = '#090d16'; c.beginPath(); c.arc(lx, 20 * u + ly, 72 * u, 0, 6.2832); c.fill();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(lx - 24 * u, -4 * u + ly, 22 * u, 0, 6.2832); c.fill(); c.restore();
+        });
+      },
+    },
+    comic_boom: {
+      cat: '8', bg: 'green', title: 'Cartoon Comic Explosion Smoke Cloud Animation',
+      pri: '#f97316', sec: '#facc15', acc: '#cbd5e1',
+      kws: ['explosion', 'comic explosion', 'boom', 'blast', 'smoke cloud', 'cartoon fx', 'vfx', 'burst', 'fire', 'impact', 'bang', 'effect'],
+      fn(c, W, H, t) {
+        const u = Math.min(W, H) / 1080, cy = (t * 2) % 1, K = '#1e1b4b';
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2, dist = (60 + cy * 210) * u, pr = (135 - cy * 95) * u;
+          if (pr > 8 * u) { c.fillStyle = i % 2 ? '#cbd5e1' : '#e2e8f0'; c.strokeStyle = K; c.lineWidth = 9 * u; c.beginPath(); c.arc(Math.cos(a) * dist, Math.sin(a) * dist, pr, 0, 6.2832); c.fill(); c.stroke(); }
+        }
+        if (cy < 0.68) {
+          const s = Math.max(0.05, Math.sin((cy / 0.68) * Math.PI)); c.save(); c.scale(s, s);
+          const burst = (R, r, rot) => { c.beginPath(); for (let k = 0; k < 32; k++) { const rad = (k % 2 ? r : R) * u, a = (k * Math.PI) / 16 + rot; if (k) c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); else c.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); } c.closePath(); };
+          c.fillStyle = '#f97316'; c.strokeStyle = K; c.lineWidth = 10 * u; burst(340, 165, 0); c.fill(); c.stroke();
+          c.fillStyle = '#facc15'; burst(210, 95, 0.12); c.fill(); c.restore();
+        }
+      },
+    },
+  };
+
+  function loadSamplePreset(key) {
+    const p = SAMPLE_PRESETS[key];
+    if (!p) return;
+    customDrawFunction = (c, W, H, t, d, pal) => p.fn(c, W, H, t, d, pal, FlatEasing);
+    customDrawMode = 'center';
+    const spec = normSpec(
+      {
+        family: 'ai_code',
+        variant: 'custom',
+        bg: p.bg || 'green',
+        palette: [p.pri, p.sec, p.acc, '#38bdf8'],
+        titleBase: p.title,
+        keywords: p.kws,
+        topicName: p.title,
+      },
+      p.cat
+    );
+    applySpec(spec, true);
+    setEngineBadge('ai', 'Sample Preset');
+    showToast(`Loaded preset: ${p.title}`, 'ok');
+  }
+  if ($('samplePresetSelect')) {
+    $('samplePresetSelect').addEventListener('change', (e) => loadSamplePreset(e.target.value));
+  }
+
+  /* ================================================================
+     CHROMA-SAFE MICRO-GRAIN (EXPORT ONLY — HOLDS 60/35 MBPS BITRATE)
+  ================================================================ */
+  let __exportFrameIdx = -1;
+  const __grainCache = {};
+  function getGrainTile(hex) {
+    if (__grainCache[hex]) return __grainCache[hex];
+    const n = parseInt(hex.replace('#', ''), 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    const adj = (v, dir) => Math.max(0, Math.min(255, v + dir));
+    const dr = r > 127 ? -2 : 2;
+    const dg = g > 127 ? -2 : 2;
+    const db = b > 127 ? -2 : 2;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const x = cv.getContext('2d');
+    const img = x.createImageData(128, 128);
+    let seed = 1337;
+    const nextBit = () => { seed = (seed * 16807) % 2147483647; return (seed & 1) === 1; };
+    for (let i = 0; i < 128 * 128; i++) {
+      const alt = nextBit();
+      img.data[i * 4] = alt ? adj(r, dr) : r;
+      img.data[i * 4 + 1] = alt ? adj(g, dg) : g;
+      img.data[i * 4 + 2] = alt ? adj(b, db) : b;
+      img.data[i * 4 + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    return (__grainCache[hex] = cv);
+  }
+
+  /* ================================================================
      FRAME RENDERING PIPELINE
   ================================================================ */
   function renderFrame(target, W, H, t01) {
@@ -1489,11 +2235,25 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     ctx.globalAlpha = 1;
     ctx.setLineDash([]);
     ctx.shadowBlur = 0;
-    ctx.fillStyle = state.bg === 'scene' ? '#000' : BG_HEX[state.bg];
+    const bgHex = state.bg === 'scene' ? '#000000' : (BG_HEX[state.bg] || '#00FF00');
+    ctx.fillStyle = bgHex;
     ctx.fillRect(0, 0, LW, LH);
+    if (__exportFrameIdx >= 0 && state.bg !== 'scene') {
+      const pat = ctx.createPattern(getGrainTile(bgHex), 'repeat');
+      if (pat) {
+        const ox = (__exportFrameIdx * 37) % 128;
+        const oy = (__exportFrameIdx * 53) % 128;
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.fillStyle = pat;
+        ctx.fillRect(-ox, -oy, LW, LH);
+        ctx.restore();
+      }
+    }
     ctx.save();
     if (!SCENE_FAMS.includes(spec.family) && spec.family !== 'transition' && !(spec.family === 'character' && state.bg === 'scene')) {
-      ctx.translate(LW / 2 + state.offX * LW, LH / 2 + state.offY * LH);
+      const baseY = state.layout === 'lowerThird' ? LH * 0.72 : LH / 2;
+      ctx.translate(LW / 2 + state.offX * LW, baseY + state.offY * LH);
       if (state.rotDeg !== 0) ctx.rotate((state.rotDeg * Math.PI) / 180);
       ctx.scale(state.scale, state.scale);
       ctx.translate(-LW / 2, -LH / 2);
@@ -1775,6 +2535,21 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     $('rotR').value = 0;
     updatePosLabels();
   };
+  document.querySelectorAll('.nudge-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      const [dx, dy] = (b.dataset.nudge || '0,0').split(',').map(Number);
+      $('xR').value = Math.max(-40, Math.min(40, Number($('xR').value) + dx));
+      $('yR').value = Math.max(-40, Math.min(40, Number($('yR').value) + dy));
+      state.offX = Number($('xR').value) / 100;
+      state.offY = Number($('yR').value) / 100;
+      updatePosLabels();
+    });
+  });
+  if ($('layoutSelect')) {
+    $('layoutSelect').addEventListener('change', (e) => {
+      state.layout = e.target.value === 'lowerThird' ? 'lowerThird' : 'center';
+    });
+  }
 
   $('remixBtn').onclick = () => {
     if (!state.spec) return;
@@ -2180,6 +2955,7 @@ ${kwItems}
 
       for (let i = 0; i < total; i++) {
         if (encErr) throw encErr;
+        __exportFrameIdx = i;
         renderFrame(cx, W, H, i / total);
         const fr_ = new VideoFrame(cv, {
           timestamp: Math.round((i * 1e6) / fps),
@@ -2187,7 +2963,7 @@ ${kwItems}
         });
         enc.encode(fr_, { keyFrame: i % kfi === 0 });
         fr_.close();
-        while (enc.encodeQueueSize > 16) await fastYield();
+        while (enc.encodeQueueSize > 24) await fastYield();
         if (i % 10 === 0 || i === total - 1) {
           const pct = Math.round(((i + 1) / total) * 100);
           const el = (performance.now() - t0) / 1000;
@@ -2255,6 +3031,7 @@ ${kwItems}
       showToast('Render error: ' + (e && e.message ? e.message : 'Encoder error'), 'bad');
       return false;
     } finally {
+      __exportFrameIdx = -1;
       $('renderBtn').disabled = false;
       state.playing = wasPlaying;
     }
@@ -2297,6 +3074,7 @@ ${kwItems}
   renderUsed();
   updateCsvCount();
   updateKeyBadges();
+  setGenMode(state.genMode);
   applySpec(localSpec('19', 'icon', getUsed()), true);
   setEngineBadge('demo', getKeys().length ? 'Demo — Click Generate' : 'Demo — Connect API Key');
   requestAnimationFrame(previewLoop);

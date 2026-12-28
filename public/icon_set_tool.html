@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      function blockAccess() {
+        try { document.documentElement.style.display = "none"; window.stop(); } catch (_) {}
+        try {
+          if (window.top && window.top !== window.self) window.top.location.replace("./?access=restricted");
+          else window.location.replace("./?access=restricted");
+        } catch (_) { window.location.replace("./?access=restricted"); }
+      }
+      function hasValidGrant() {
+        try {
+          if (window.self === window.top) return false;
+          var raw = sessionStorage.getItem("klorix_studio_grant");
+          if (!raw) return false;
+          var g = JSON.parse(raw);
+          if (!g || !g.uid) return false;
+          if (typeof g.issuedAt !== "number" || Date.now() - g.issuedAt > 12 * 60 * 60 * 1000) return false;
+          if (g.isAdmin === true) return true;
+          return typeof g.expiresAt === "number" && g.expiresAt > Date.now();
+        } catch (_) { return false; }
+      }
+      if (!hasValidGrant()) { blockAccess(); return; }
+      try {
+        var origSetItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          origSetItem.call(this, key, value);
+          if (key === "as_gemini_api_keys_v1" || key === "as_used_iconsets_v1") {
+            try { window.parent.postMessage({ type: "KLORIX_USAGE_SYNC" }, window.location.origin); } catch (_) {}
+          }
+        };
+      } catch (_) {}
+    })();
+  </script>
+  <title>Klorix Stock — AI Icon Set Maker Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./motion/studio-theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+</head>
+<body>
+
+  <!-- SLIM STATUS STRIP (NO DUPLICATE BRANDING) -->
+  <header class="topbar slim">
+    <div class="top-status">
+      <div class="stat-chip">Calls: <span id="apiCallsBadge" class="mono cy">0</span></div>
+      <div class="stat-chip">Artboard: <span id="artboardBadge" class="mono ok">6000×4000 · 24.0 MP</span></div>
+      <div class="stat-chip">API Key: <span id="activeKeyBadge" class="mono am">None</span></div>
+    </div>
+  </header>
+
+  <!-- 3-COLUMN STUDIO WORKSPACE -->
+  <main class="studio-grid">
+
+    <!-- LEFT COLUMN: API KEY + ICON SET GENERATOR -->
+    <aside class="col">
+
+      <!-- 1. GEMINI API KEY -->
+      <div id="apiKeyCard" class="card">
+        <div class="card-head">
+          <span class="card-title">1. Gemini API Key</span>
+          <span id="keyCountBadge" class="badge-sm mono">0 keys</span>
+        </div>
+
+        <div class="field">
+          <textarea id="apiKeysInput" rows="2" class="mono ok" placeholder="Paste Gemini API key(s), one per line — shared across all Klorix tools"></textarea>
+        </div>
+
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="modelSelect" style="margin:0;">AI Model (Free Tier Auto-Scan)</label>
+            <button id="loadModelsBtn" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:9.5px;">Load Models</button>
+          </div>
+          <select id="modelSelect" class="mono ok">
+            <option value="AUTO">Auto (Smart: 3.7/3.6 SVG · 3.5-lite Plan)</option>
+            <option value="CUSTOM">Custom model name...</option>
+          </select>
+          <input id="customModelInput" type="text" class="hidden mono" style="margin-top:5px;" placeholder="e.g. gemini-3.5-flash" />
+        </div>
+
+        <div class="grid-2">
+          <button id="saveKeysBtn" type="button" class="btn emerald">Save Keys</button>
+          <button id="testKeysBtn" type="button" class="btn cyan-outline">Test Key</button>
+        </div>
+
+        <div id="keyTestBox" class="log-box hidden"></div>
+      </div>
+
+      <!-- 2. CREATE ICON SET -->
+      <div class="card border-cyan">
+        <div class="card-head">
+          <span class="card-title cyan">2. Create Icon Set</span>
+          <span id="genStatus" class="badge-sm emerald mono">Ready</span>
+        </div>
+
+        <div id="srcTabs" class="seg" style="grid-template-columns: 1fr 1fr;" role="tablist">
+          <button type="button" class="on" data-src="topic">Topic Set</button>
+          <button type="button" data-src="auto">Auto Rotate (21 Cat)</button>
+        </div>
+
+        <div id="topicBox" class="field">
+          <label class="fld" for="topicInput">Icon Set Topic (যেই টপিকে আইকন সেট চান)</label>
+          <input id="topicInput" type="text" placeholder="e.g. Cloud Computing, Fintech Banking, Eco Energy..." value="Cloud Computing &amp; SaaS" />
+          <div id="topicChips" class="topic-chips">
+            <button type="button" class="topic-chip" data-topic="Business &amp; Strategy" data-cat="3">Business</button>
+            <button type="button" class="topic-chip" data-topic="Fintech &amp; Digital Banking" data-cat="3">Finance</button>
+            <button type="button" class="topic-chip" data-topic="Cloud Computing &amp; SaaS" data-cat="19">Cloud SaaS</button>
+            <button type="button" class="topic-chip" data-topic="Cybersecurity &amp; Privacy" data-cat="19">Security</button>
+            <button type="button" class="topic-chip" data-topic="Medical &amp; Healthcare" data-cat="16">Medical</button>
+            <button type="button" class="topic-chip" data-topic="E-commerce &amp; Online Shopping" data-cat="3">E-commerce</button>
+            <button type="button" class="topic-chip" data-topic="Green Energy &amp; Ecology" data-cat="5">Eco Energy</button>
+            <button type="button" class="topic-chip" data-topic="Logistics &amp; Delivery" data-cat="20">Logistics</button>
+            <button type="button" class="topic-chip" data-topic="Travel &amp; Vacation" data-cat="21">Travel</button>
+            <button type="button" class="topic-chip" data-topic="Smart Home &amp; IoT" data-cat="2">Smart Home</button>
+            <button type="button" class="topic-chip" data-topic="Education &amp; E-Learning" data-cat="13">Education</button>
+            <button type="button" class="topic-chip" data-topic="Food &amp; Restaurant" data-cat="7">Food</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="catMode" style="margin:0;">Adobe Stock Category</label>
+            <span id="nextCat" class="mono ok" style="font-size:10px;">#19 Tech</span>
+          </div>
+          <select id="catMode" class="select-emerald"></select>
+        </div>
+
+        <div class="grid-2 field">
+          <div>
+            <label class="fld" for="iconCountSel">Icon Count</label>
+            <select id="iconCountSel" class="mono">
+              <option value="12">12 Icons (4×3)</option>
+              <option value="16">16 Icons (4×4)</option>
+              <option value="20">20 Icons (5×4)</option>
+              <option value="24">24 Icons (6×4)</option>
+              <option value="30" selected>30 Icons (6×5)</option>
+              <option value="36">36 Icons (6×6)</option>
+              <option value="40">40 Icons (8×5)</option>
+              <option value="48">48 Icons (8×6)</option>
+              <option value="50">50 Icons (10×5)</option>
+            </select>
+          </div>
+          <div>
+            <label class="fld" for="styleSel">Icon Style</label>
+            <select id="styleSel">
+              <option value="outline" selected>Outline (Line)</option>
+              <option value="duotone">Duotone (Line + Tint)</option>
+              <option value="solid">Solid (Filled)</option>
+              <option value="twotone">Two-Tone Flat</option>
+              <option value="badge">Rounded Badge</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2 field">
+          <div>
+            <label class="fld" for="artboardSel">Artboard (Adobe 15–65 MP)</label>
+            <select id="artboardSel">
+              <option value="6000x4000" selected>6000×4000 (24 MP · 3:2)</option>
+              <option value="5000x5000">5000×5000 (25 MP · 1:1)</option>
+              <option value="5000x3000">5000×3000 (15 MP · 5:3)</option>
+              <option value="6400x3600">6400×3600 (23 MP · 16:9)</option>
+            </select>
+          </div>
+          <div>
+            <label class="fld" for="strokeSel">Stroke Weight</label>
+            <select id="strokeSel">
+              <option value="2">Thin (2.0)</option>
+              <option value="2.75" selected>Regular (2.75)</option>
+              <option value="3.5">Bold (3.5)</option>
+              <option value="4.25">Heavy (4.25)</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="genBtn" type="button" class="btn gen-cta full" style="margin-top:4px;">
+          Generate Unique Icon Set
+        </button>
+
+        <button id="stopBtn" type="button" class="btn ghost full hidden" style="margin-top:5px; color:#fda4af; border-color:rgba(244,63,94,0.45);">
+          Stop Generation
+        </button>
+
+        <div id="aiKeyAlert" class="key-alert hidden">
+          Gemini API key কানেক্ট করা নেই। ৩০–৫০টি ইউনিক ও ম্যাচিং ভেক্টর আইকন বানাতে উপরে আপনার API key পেস্ট করে <strong>Save Keys</strong> করুন।
+        </div>
+
+        <div id="progBox" class="prog-box hidden">
+          <div class="fld-row" style="margin-bottom:2px;">
+            <span id="progStep" class="mono cy" style="font-size:10.5px;">Planning…</span>
+            <span id="progPct" class="mono ok" style="font-size:11px; font-weight:800;">0%</span>
+          </div>
+          <div class="prog-track">
+            <div id="progBar" class="prog-fill"></div>
+          </div>
+        </div>
+
+        <details class="studio-fold">
+          <summary><span>Saved Icon Sets &amp; History (<span id="usedCount" class="mono">0</span>)</span></summary>
+          <div class="studio-fold-body">
+            <div class="fld-row" style="margin-bottom:4px;">
+              <span class="card-title slate" style="font-size:10px;">Generated Pack History</span>
+              <div class="row" style="gap:4px;">
+                <button id="exportHistBtn" type="button" class="btn sm ghost" style="padding:2px 6px; font-size:9.5px;">Export JSON</button>
+                <label class="btn sm ghost" style="padding:2px 6px; font-size:9.5px; cursor:pointer;">
+                  Import
+                  <input id="importHistInput" type="file" accept="application/json,.json" class="hidden" />
+                </label>
+                <button id="clearHistBtn" type="button" class="btn sm ghost" style="padding:2px 6px; font-size:9.5px; color:#fb7185;">Reset</button>
+              </div>
+            </div>
+            <div id="usedList" class="used-list"></div>
+          </div>
+        </details>
+      </div>
+
+    </aside>
+
+    <!-- CENTER COLUMN: LIVE INTERACTIVE ICON SHEET -->
+    <section class="col">
+
+      <div class="card">
+        <div class="stage-head">
+          <div style="min-width:0; flex:1;">
+            <div class="stage-pills">
+              <span id="catLabel" class="badge-sm cyan mono">Category #19 · Technology</span>
+              <span id="countBadge" class="badge-sm mono">0 / 30 Icons</span>
+              <span id="engineBadge" class="badge-sm demo-note mono">Ready to Generate</span>
+            </div>
+            <h2 id="conceptName" class="concept-title">Connect API Key &amp; Generate Your Icon Set</h2>
+          </div>
+          <div class="row" style="gap:5px; flex-shrink:0;">
+            <button id="toggleLabelsBtn" type="button" class="btn sm ghost" title="Show preview names (excluded automatically from SVG/EPS export)">Labels: On</button>
+            <button id="safePalBtn" type="button" class="btn sm purple" title="Cycle cohesive commercial palette">New Palette</button>
+          </div>
+        </div>
+
+        <div id="stageShell" class="iconset-stage-shell">
+          <div id="iconBoard" class="iconset-board">
+            <div class="iconset-empty">
+              <strong>আপনার টপিক লিখুন এবং আইকন সংখ্যা বেছে নিন (১২–৫০টি)</strong>
+              <span>Gemini AI প্রতিটি আইকন একদম ম্যাচিং স্ট্রোক ও স্টাইলে পিওর ভেক্টর SVG হিসেবে তৈরি করবে — যা সরাসরি Adobe Stock-এ আপলোড করতে পারবেন (SVG বা EPS)।</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline Selected Icon Inspector -->
+        <div id="iconInspector" class="icon-inspector hidden">
+          <div id="inspPreview" class="icon-inspector-prev"></div>
+          <div class="icon-inspector-meta">
+            <div class="fld-row" style="margin:0;">
+              <span class="mono am" style="font-size:10px; font-weight:700;" id="inspIndex">Icon #1</span>
+              <button id="inspCloseBtn" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:9.5px;">Close</button>
+            </div>
+            <input id="inspNameInput" type="text" placeholder="Icon name" />
+            <div class="row" style="gap:5px; flex-wrap:wrap;">
+              <button id="inspRegenBtn" type="button" class="btn sm cyan-outline">Regenerate Icon</button>
+              <button id="inspDlBtn" type="button" class="btn sm emerald">Download Single SVG</button>
+              <button id="inspDelBtn" type="button" class="btn sm ghost" style="color:#fb7185;">Remove</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Customization -->
+        <details class="studio-fold" open>
+          <summary>Customize Colors, Spacing &amp; Layout</summary>
+          <div class="studio-fold-body">
+            <div class="sliders-grid">
+              <div class="slider-card">
+                <div class="fld-row"><span>Icon Scale</span><span id="scaleVal" class="mono ok">70%</span></div>
+                <input id="scaleR" type="range" min="45" max="92" value="70" />
+              </div>
+              <div class="slider-card">
+                <div class="fld-row"><span>Outer Margin</span><span id="marginVal" class="mono cy">7%</span></div>
+                <input id="marginR" type="range" min="2" max="14" value="7" />
+              </div>
+              <div class="slider-card">
+                <div class="fld-row"><span>Cell Gap</span><span id="gapVal" class="mono cy">3%</span></div>
+                <input id="gapR" type="range" min="0" max="8" value="3" />
+              </div>
+              <div class="slider-card">
+                <div class="fld-row"><span>Corner Radius</span><span id="radVal" class="mono am">14px</span></div>
+                <input id="radR" type="range" min="0" max="32" value="14" />
+              </div>
+            </div>
+
+            <div class="bg-pal-grid" style="margin-top:8px;">
+              <div class="mini-box">
+                <div class="fld-row">
+                  <label class="fld" style="margin:0;">Vector Colors (RGB)</label>
+                  <button id="invertBgBtn" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:9.5px;">Dark / Light</button>
+                </div>
+                <div class="palette-row" style="margin-top:5px;">
+                  <label class="color-chip"><input id="colPrimary" type="color" value="#0f172a" /><span>Primary</span></label>
+                  <label class="color-chip"><input id="colAccent" type="color" value="#0ea5e9" /><span>Accent</span></label>
+                  <label class="color-chip"><input id="colBg" type="color" value="#ffffff" /><span>BG</span></label>
+                </div>
+              </div>
+
+              <div class="mini-box">
+                <label class="fld" style="margin-bottom:3px;">Quick Commercial Palettes</label>
+                <div id="palPresets" class="pal-presets">
+                  <button type="button" class="pal-preset-btn" data-p="#0f172a" data-a="#0ea5e9" data-b="#ffffff"><span class="pal-dot" style="background:#0f172a;"></span><span class="pal-dot" style="background:#0ea5e9;"></span>Ocean</button>
+                  <button type="button" class="pal-preset-btn" data-p="#1e293b" data-a="#10b981" data-b="#ffffff"><span class="pal-dot" style="background:#1e293b;"></span><span class="pal-dot" style="background:#10b981;"></span>Eco</button>
+                  <button type="button" class="pal-preset-btn" data-p="#1e1b4b" data-a="#6366f1" data-b="#ffffff"><span class="pal-dot" style="background:#1e1b4b;"></span><span class="pal-dot" style="background:#6366f1;"></span>SaaS</button>
+                  <button type="button" class="pal-preset-btn" data-p="#18181b" data-a="#f59e0b" data-b="#ffffff"><span class="pal-dot" style="background:#18181b;"></span><span class="pal-dot" style="background:#f59e0b;"></span>FinTech</button>
+                  <button type="button" class="pal-preset-btn" data-p="#1f2937" data-a="#ec4899" data-b="#ffffff"><span class="pal-dot" style="background:#1f2937;"></span><span class="pal-dot" style="background:#ec4899;"></span>Retail</button>
+                  <button type="button" class="pal-preset-btn" data-p="#f8fafc" data-a="#22d3ee" data-b="#0f172a"><span class="pal-dot" style="background:#22d3ee;"></span><span class="pal-dot" style="background:#0f172a;"></span>Dark UI</button>
+                  <button type="button" class="pal-preset-btn" data-p="#111827" data-a="#111827" data-b="#ffffff"><span class="pal-dot" style="background:#111827;"></span>Mono</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: ADOBE STOCK EXPORT & METADATA -->
+    <aside class="col">
+
+      <div class="card border-amber">
+        <div class="card-head">
+          <span class="card-title amber">3. Adobe Stock Export &amp; SEO</span>
+          <span id="validBadge" class="badge-sm emerald">SVG Ready ✓</span>
+        </div>
+
+        <!-- Live Compliance Checker -->
+        <div class="spec-grid">
+          <div id="specArtboard" class="spec-item">
+            <span>Artboard (15–65 MP)</span>
+            <strong>24.0 MP ✓</strong>
+          </div>
+          <div id="specSize" class="spec-item">
+            <span>SVG Size (&lt; 45 MB)</span>
+            <strong>0 KB</strong>
+          </div>
+          <div id="specText" class="spec-item">
+            <span>Text / Raster Tags</span>
+            <strong>0 ✓ Pure Vector</strong>
+          </div>
+          <div id="specIcons" class="spec-item">
+            <span>Valid Icons</span>
+            <strong>0 / 30</strong>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="catSel" style="margin:0;">Category (1–21)</label>
+            <span class="mono am" style="font-size:10px;">RGB · (0,0) Origin</span>
+          </div>
+          <select id="catSel" class="select-emerald"></select>
+          <div id="fileNamePreview" class="file-preview mono">File: c19-cloud-saas-icons-01.svg</div>
+        </div>
+
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="seoTitle" style="margin:0;">Adobe Stock Title</label>
+            <span id="titleCount" class="mono ok" style="font-size:10.5px;">0/70</span>
+          </div>
+          <input id="seoTitle" type="text" placeholder="Cloud Computing 30 Vector Icon Set" />
+        </div>
+
+        <div class="field">
+          <div class="fld-row">
+            <label class="fld" for="seoKw" style="margin:0;">Keywords (25–45, max 49)</label>
+            <div class="row" style="gap:6px;">
+              <span id="kwCount" class="mono ok" style="font-size:10.5px;">0/49</span>
+              <button id="copyMetaBtn" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:10px;">Copy</button>
+            </div>
+          </div>
+          <textarea id="seoKw" rows="4" placeholder="Keywords will auto-generate with your icon set..."></textarea>
+        </div>
+
+        <!-- Primary Adobe Stock Vector Export -->
+        <button id="dlSvgBtn" type="button" class="btn export-cta full">
+          Download Adobe Stock SVG (Direct Upload)
+        </button>
+
+        <div class="btn-row-tight">
+          <button id="dlEpsBtn" type="button" class="btn sm cyan-outline" title="Pure vector PostScript EPS with RGB color & exact artboard">
+            Download EPS Vector
+          </button>
+          <button id="dlZipBtn" type="button" class="btn sm purple" title="Download every icon as its own clean 64×64 SVG file in a ZIP">
+            Individual SVGs (.ZIP)
+          </button>
+        </div>
+
+        <div class="btn-row-tight">
+          <button id="dlPngBtn" type="button" class="btn sm ghost">24MP PNG</button>
+          <button id="dlJpgBtn" type="button" class="btn sm ghost">24MP JPEG (XMP)</button>
+        </div>
+
+        <div class="btn-row-tight">
+          <button id="csvExportBtn" type="button" class="btn sm cyan-outline">
+            Export CSV (<span id="csvCount" class="mono">0</span>)
+          </button>
+          <button id="csvClearBtn" type="button" class="btn sm ghost" style="flex:0 0 auto; color:#fb7185;">Clear</button>
+        </div>
+
+        <!-- Adobe Stock Upload Guide -->
+        <details class="studio-fold" open>
+          <summary>Adobe Stock Upload Checklist</summary>
+          <div class="studio-fold-body">
+            <div class="guide-box" style="margin-top:0;">
+              <div class="guide-row" style="border-top:0; padding-top:0;">
+                <span class="guide-k">1. File Format:</span>
+                <span class="guide-v ok mono">SVG বা EPS সরাসরি আপলোড ✓</span>
+              </div>
+              <div class="guide-row">
+                <span class="guide-k">2. Category:</span>
+                <span id="guideCat" class="guide-v ok mono">#19 — Technology</span>
+              </div>
+              <div class="guide-row">
+                <span class="guide-k">3. File Type:</span>
+                <span class="guide-v"><span class="guide-pill no">Vector</span></span>
+              </div>
+              <div class="guide-row">
+                <span class="guide-k">4. Generative AI tools:</span>
+                <span class="guide-v"><span class="guide-pill check">☑ AI দিয়ে তৈরি হলে টিক দিন</span></span>
+              </div>
+              <div class="guide-row">
+                <span class="guide-k">5. Recognizable people:</span>
+                <span class="guide-v"><span class="guide-pill no">No</span></span>
+              </div>
+            </div>
+            <div style="margin-top:6px; font-size:10px; color:#94a3b8; line-height:1.4;">
+              নোট: ভেক্টর আইকন সেটের জন্য ভিডিওর মতো <strong>Mbps</strong> নয় — Adobe Stock দেখে <strong>Artboard MP (15–65 MP)</strong>, <strong>RGB</strong>, <strong>&lt;45 MB ফাইল সাইজ</strong> এবং কোনো <code>&lt;text&gt;</code>/ফন্ট ছাড়া পিওর ভেক্টর পাথ। এই টুল সবগুলো অটো ঠিক রাখে।
+            </div>
+          </div>
+        </details>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <div id="studioToast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./motion/icon-set-studio.js"></script>
+</body>
+</html>

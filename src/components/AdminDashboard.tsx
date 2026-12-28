@@ -21,6 +21,7 @@ import {
   Crown,
   ExternalLink,
   Film,
+  Gift,
   History,
   Image as ImageIcon,
   Link2,
@@ -49,7 +50,10 @@ import {
 import { STUDIO_SERVICES, STUDIO_TOOLS } from '../config/tools';
 import { ADMIN_EMAIL, db, isRootAdminEmail } from '../lib/firebase';
 import {
+  ADMIN_CODE_MODEL_OPTIONS,
+  ADMIN_FAST_MODEL_OPTIONS,
   PLAN_MONTH_OPTIONS,
+  buildReferralCode,
   buildWhatsAppHref,
   calculatePlanPrice,
   compressImageFileToDataUrl,
@@ -142,6 +146,15 @@ export function AdminDashboard({
   const [googleSiteVerification, setGoogleSiteVerification] = useState(
     siteContent.googleSiteVerification || ''
   );
+  const [aiFastModel, setAiFastModel] = useState(
+    siteContent.aiFastModel || 'gemini-3.5-flash-lite'
+  );
+  const [aiCodeModel, setAiCodeModel] = useState(
+    siteContent.aiCodeModel || 'gemini-3.6-flash'
+  );
+  const [referralBonusDays, setReferralBonusDays] = useState(
+    String(siteContent.referralBonusDays ?? 7)
+  );
   const [savingSiteContent, setSavingSiteContent] = useState(false);
 
   // Per-item image URL drafts for Tools & Services
@@ -183,6 +196,9 @@ export function AdminDashboard({
     setSeoKeywords(siteContent.seoKeywords || '');
     setSeoOgImageUrl(siteContent.seoOgImageUrl || '');
     setGoogleSiteVerification(siteContent.googleSiteVerification || '');
+    setAiFastModel(siteContent.aiFastModel || 'gemini-3.5-flash-lite');
+    setAiCodeModel(siteContent.aiCodeModel || 'gemini-3.6-flash');
+    setReferralBonusDays(String(siteContent.referralBonusDays ?? 7));
   }, [siteContent]);
 
   // Sync URL inputs when Firestore siteMedia updates (only for URL-sourced entries; avoid putting huge data URLs inside text inputs)
@@ -227,6 +243,14 @@ export function AdminDashboard({
             planMonths: Number(data.planMonths || 0),
             expiresAt: Number(data.expiresAt || 0),
             createdAt: Number(data.createdAt || 0),
+            referralCode:
+              typeof data.referralCode === 'string' && data.referralCode.trim()
+                ? data.referralCode.trim().toUpperCase()
+                : buildReferralCode(String(data.uid || d.id)),
+            referredBy:
+              typeof data.referredBy === 'string' && data.referredBy.trim()
+                ? data.referredBy.trim().toUpperCase()
+                : undefined,
           };
         });
         // Sort Root Admin first, then other Admins, then newest users
@@ -733,11 +757,26 @@ export function AdminDashboard({
           seoKeywords: seoKeywords.trim(),
           seoOgImageUrl: seoOgImageUrl.trim(),
           googleSiteVerification: googleSiteVerification.trim(),
+          aiFastModel: aiFastModel.trim() || 'gemini-3.5-flash-lite',
+          aiCodeModel: aiCodeModel.trim() || 'gemini-3.6-flash',
+          referralBonusDays: Math.max(0, Math.min(365, Math.round(Number(referralBonusDays) || 0))),
           updatedAt: Date.now(),
         },
         { merge: true }
       );
-      onToast('SEO, WhatsApp বাটন, ব্যানার এবং Main Admin প্রোফাইল লাইভ আপডেট হয়েছে!', 'success');
+      try {
+        localStorage.setItem(
+          'klorix_admin_ai_config_v1',
+          JSON.stringify({
+            fastModel: aiFastModel.trim() || 'gemini-3.5-flash-lite',
+            codeModel: aiCodeModel.trim() || 'gemini-3.6-flash',
+            updatedAt: Date.now(),
+          })
+        );
+      } catch {
+        // ignore storage errors
+      }
+      onToast('সাইট, AI মডেল, রেফারেল সেটিংস এবং SEO লাইভ আপডেট হয়েছে!', 'success');
     } catch (err) {
       console.error('Site content save error:', err);
       onToast('সেভ করতে সমস্যা হয়েছে: ' + ((err as Error)?.message || ''), 'error');
@@ -1413,6 +1452,27 @@ export function AdminDashboard({
                                         )}
                                       </div>
                                       <div className="text-slate-400 truncate">{u.email}</div>
+                                      {(() => {
+                                        const ownCode = u.referralCode || buildReferralCode(u.uid);
+                                        const invitedCount = users.filter(
+                                          (other) => other.referredBy === ownCode
+                                        ).length;
+                                        return (
+                                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono">
+                                            <span className="text-slate-500">Ref: {ownCode}</span>
+                                            {invitedCount > 0 && (
+                                              <span className="text-emerald-400 font-semibold">
+                                                Invited: {invitedCount}
+                                              </span>
+                                            )}
+                                            {u.referredBy && (
+                                              <span className="text-pink-300">
+                                                via {u.referredBy}
+                                              </span>
+                                            )}
+                                          </div>
+                                        );
+                                      })()}
                                     </div>
                                   </div>
                                 </td>
@@ -2045,6 +2105,68 @@ export function AdminDashboard({
                       </div>
                     </div>
 
+                    <div className="pt-4 border-t border-white/10 space-y-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-white inline-flex items-center gap-2">
+                          <Gift className="w-4 h-4 text-[#ff4d94]" />
+                          <span>AI Backend Models &amp; Referral Program</span>
+                        </h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          শুধুমাত্র ফ্রি-টিয়ার ভিডিও/কোড মডেলগুলো এখান থেকে নির্ধারণ করুন। সাবস্ক্রাইবাররা ক্লিন ইন্টারফেস দেখবে।
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-300 mb-1">
+                            Fast Model (Simple / Plan)
+                          </label>
+                          <select
+                            value={aiFastModel}
+                            onChange={(e) => setAiFastModel(e.target.value)}
+                            className="w-full rounded-xl glass-input px-3 py-2.5 text-xs font-mono text-white"
+                          >
+                            {ADMIN_FAST_MODEL_OPTIONS.map((m) => (
+                              <option key={m.id} value={m.id} className="bg-[#0e0826]">
+                                {m.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-slate-300 mb-1">
+                            Code Model (Advanced / Vector)
+                          </label>
+                          <select
+                            value={aiCodeModel}
+                            onChange={(e) => setAiCodeModel(e.target.value)}
+                            className="w-full rounded-xl glass-input px-3 py-2.5 text-xs font-mono text-white"
+                          >
+                            {ADMIN_CODE_MODEL_OPTIONS.map((m) => (
+                              <option key={m.id} value={m.id} className="bg-[#0e0826]">
+                                {m.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="max-w-xs">
+                        <label className="block text-xs font-medium text-slate-300 mb-1">
+                          Referral Bonus Days (প্রতি সফল রেফারেলে বোনাস দিন)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={365}
+                          value={referralBonusDays}
+                          onChange={(e) => setReferralBonusDays(e.target.value)}
+                          className="w-full rounded-xl glass-input px-3.5 py-2 text-xs font-mono text-white"
+                        />
+                      </div>
+                    </div>
+
                     <button
                       type="submit"
                       disabled={savingSiteContent}
@@ -2055,7 +2177,7 @@ export function AdminDashboard({
                       ) : (
                         <Save className="w-4 h-4" />
                       )}
-                      <span>Save Site, SEO &amp; WhatsApp Settings</span>
+                      <span>Save Site, AI Models &amp; SEO Settings</span>
                     </button>
                   </section>
 

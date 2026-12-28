@@ -87,6 +87,22 @@ export const STUDIO_TOOLS: StudioToolDefinition[] = [
       'Category-Printed Rename & Adobe CSV',
     ],
   },
+  {
+    id: 'icon-set-maker',
+    name: 'AI Icon Set Maker Studio',
+    shortName: 'Icon Set',
+    tagline: 'Cohesive 12–50 Icon Packs · Direct Adobe Stock SVG, EPS & CSV',
+    description:
+      'যেকোনো টপিক ও ক্যাটাগরিতে একসাথে ১২, ১৬, ২০, ২৪, ৩০, ৩৬, ৪০, ৪৮ বা ৫০টি ইউনিক ও ম্যাচিং ভেক্টর আইকন সেট তৈরি করুন। সরাসরি Adobe Stock রেডি SVG (15–25 MP), pure vector EPS, 24MP PNG/JPEG, আলাদা আইকন ZIP ও Adobe CSV এক্সপোর্ট।',
+    status: 'live',
+    iframeSrc: './icon_set_tool.html',
+    highlights: [
+      '12–50 Unique Cohesive Vector Icons per Set',
+      'Direct Adobe Stock RGB SVG (15–25 MP, No Text)',
+      'Pure Vector EPS + 24MP PNG/JPEG + Individual ZIP',
+      'Per-Icon Regenerate & Matching Adobe Stock CSV',
+    ],
+  },
 ];
 
 export const STUDIO_SERVICES: StudioServiceDefinition[] = [

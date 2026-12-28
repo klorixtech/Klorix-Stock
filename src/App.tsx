@@ -77,6 +77,21 @@ export default function App() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
+      const refCodeRaw = params.get('ref');
+      if (refCodeRaw) {
+        const cleanRef = refCodeRaw
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9_-]/g, '')
+          .slice(0, 32);
+        if (cleanRef.length >= 4) {
+          try {
+            localStorage.setItem('klorix_ref_code_v1', cleanRef);
+          } catch {
+            // ignore storage errors
+          }
+        }
+      }
       if (params.get('access') === 'restricted') {
         setAccessNotice(
           'সরাসরি Studio টুল অ্যাক্সেস ব্লক করা হয়েছে। অনুগ্রহ করে লগইন করে অ্যাক্টিভ সাবস্ক্রিপশনের মাধ্যমে ড্যাশবোর্ড থেকে টুলটি ওপেন করুন।'
@@ -200,8 +215,40 @@ export default function App() {
             typeof d.googleSiteVerification === 'string'
               ? d.googleSiteVerification.trim()
               : '',
+          aiFastModel:
+            typeof d.aiFastModel === 'string' && d.aiFastModel.trim()
+              ? d.aiFastModel.trim()
+              : DEFAULT_SITE_CONTENT.aiFastModel,
+          aiCodeModel:
+            typeof d.aiCodeModel === 'string' && d.aiCodeModel.trim()
+              ? d.aiCodeModel.trim()
+              : DEFAULT_SITE_CONTENT.aiCodeModel,
+          referralBonusDays:
+            typeof d.referralBonusDays === 'number' &&
+            Number.isFinite(d.referralBonusDays) &&
+            d.referralBonusDays >= 0
+              ? Math.min(365, Math.round(d.referralBonusDays))
+              : DEFAULT_SITE_CONTENT.referralBonusDays,
           updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : undefined,
         });
+        try {
+          localStorage.setItem(
+            'klorix_admin_ai_config_v1',
+            JSON.stringify({
+              fastModel:
+                typeof d.aiFastModel === 'string' && d.aiFastModel.trim()
+                  ? d.aiFastModel.trim()
+                  : DEFAULT_SITE_CONTENT.aiFastModel,
+              codeModel:
+                typeof d.aiCodeModel === 'string' && d.aiCodeModel.trim()
+                  ? d.aiCodeModel.trim()
+                  : DEFAULT_SITE_CONTENT.aiCodeModel,
+              updatedAt: Date.now(),
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
       },
       () => {
         setSiteContent(DEFAULT_SITE_CONTENT);
@@ -505,6 +552,7 @@ export default function App() {
           user={user}
           userProfile={userProfile}
           isAdmin={isAdmin}
+          referralBonusDays={siteContent.referralBonusDays ?? DEFAULT_SITE_CONTENT.referralBonusDays ?? 7}
           onLogout={handleLogout}
           onBackToAdmin={isAdmin ? () => setView('admin') : undefined}
           onSubscriptionExpired={() => {

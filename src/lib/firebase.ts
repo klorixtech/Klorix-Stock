@@ -1,7 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, type User } from 'firebase/auth';
 import { doc, getDoc, getFirestore, initializeFirestore, setDoc, type Firestore } from 'firebase/firestore';
-import { normalizeCouponCode, type CouponCode, type UserProfile } from '../types/klorix';
+import {
+  buildReferralCode,
+  normalizeCouponCode,
+  type CouponCode,
+  type UserProfile,
+} from '../types/klorix';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyDx8CU7Y_jSeQVuh63d-nKFxPiRngezp2c',
@@ -98,6 +103,14 @@ export async function ensureUserDocument(user: User, preferredName?: string): Pr
       planMonths: typeof data.planMonths === 'number' ? data.planMonths : 0,
       expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : 0,
       createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
+      referralCode:
+        typeof data.referralCode === 'string' && data.referralCode.trim()
+          ? data.referralCode.trim().toUpperCase()
+          : buildReferralCode(data.uid || user.uid),
+      referredBy:
+        typeof data.referredBy === 'string' && data.referredBy.trim()
+          ? data.referredBy.trim().toUpperCase()
+          : undefined,
     };
   }
 
@@ -106,6 +119,21 @@ export async function ensureUserDocument(user: User, preferredName?: string): Pr
     user.displayName ||
     user.email?.split('@')[0] ||
     'Contributor';
+
+  const ownCode = buildReferralCode(user.uid);
+  let referredBy: string | undefined;
+  try {
+    const rawRef = (localStorage.getItem('klorix_ref_code_v1') || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 32);
+    if (rawRef.length >= 4 && rawRef !== ownCode) {
+      referredBy = rawRef;
+    }
+  } catch {
+    referredBy = undefined;
+  }
 
   const newProfile: UserProfile = {
     uid: user.uid,
@@ -116,6 +144,8 @@ export async function ensureUserDocument(user: User, preferredName?: string): Pr
     planMonths: 0,
     expiresAt: 0,
     createdAt: Date.now(),
+    referralCode: ownCode,
+    ...(referredBy ? { referredBy } : {}),
   };
 
   await setDoc(userRef, newProfile);

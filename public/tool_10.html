@@ -71,16 +71,9 @@
           <textarea id="apiKeysInput" rows="2" class="mono ok" placeholder="Paste Gemini API key(s), one per line — required for unique AI videos"></textarea>
         </div>
 
-        <div class="field">
-          <div class="fld-row">
-            <label class="fld" for="modelSelect" style="margin:0;">AI Model (Free Tier Auto-Scan)</label>
-            <button id="loadModelsBtn" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:9.5px;">Load Models</button>
-          </div>
-          <select id="modelSelect" class="mono ok">
-            <option value="AUTO">Auto (Smart: 3.7/3.6 Code · 3.5-lite Fast)</option>
-            <option value="CUSTOM">Custom model name...</option>
-          </select>
-          <input id="customModelInput" type="text" class="hidden mono" style="margin-top:5px;" placeholder="e.g. gemini-3.5-flash-lite" />
+        <div class="engine-status-row">
+          <span class="engine-status-label">AI Engine</span>
+          <span id="engineReadyText" class="mono ok engine-status-val">Ready · Auto Routing</span>
         </div>
 
         <div class="grid-2">
@@ -164,6 +157,37 @@
           </select>
         </div>
 
+        <div class="field gen-mode-box">
+          <div class="fld-row" style="margin-bottom:4px;">
+            <label class="fld" style="margin:0;">Generation Quality</label>
+            <span id="genModeTimeHint" class="mono ok" style="font-size:10px;">~15–40s</span>
+          </div>
+          <div class="seg seg-2" role="group" aria-label="Generation mode" style="margin-bottom:4px;">
+            <button id="genModeSimple" type="button" class="on">Simple (Fast)</button>
+            <button id="genModeAdvanced" type="button">Advanced (Best)</button>
+          </div>
+          <div id="genModeDesc" class="gen-mode-desc">Single fast pass with clean flat 2D shapes and smooth loop.</div>
+        </div>
+
+        <div class="field preset-field">
+          <label class="fld" for="samplePresetSelect">Instant Starter Presets (12 Loops)</label>
+          <select id="samplePresetSelect">
+            <option value="">Choose a starter preset…</option>
+            <option value="parcel_box">Parcel Box Bounce</option>
+            <option value="books_laptop">Books &amp; Laptop Desk</option>
+            <option value="delivery_truck">Delivery Truck Roll</option>
+            <option value="blue_shield">Security Shield Pulse</option>
+            <option value="phone_bell">Phone Notification Bell</option>
+            <option value="monitor_code">Monitor Code Stream</option>
+            <option value="gold_bars">Gold Bars Shimmer</option>
+            <option value="radar_dish">Radar Dish Sweep</option>
+            <option value="sunglasses">Sunglasses Shine</option>
+            <option value="table_fan">Table Fan Breeze</option>
+            <option value="googly_eyes">Playful Blinking Eyes</option>
+            <option value="comic_boom">Comic Pop Burst</option>
+          </select>
+        </div>
+
         <!-- Optional 6-frame AI Self-Review (OFF by default to save quota) -->
         <label class="inline-check" title="Renders 6 frames and asks Gemini to score composition, readability, motion and defects (regenerates if below 7/10)">
           <input id="selfReviewChk" type="checkbox" />
@@ -174,7 +198,7 @@
 
         <!-- Primary Generate CTA -->
         <button id="genBtn" type="button" class="btn gen-cta full" style="margin-top:7px;">
-          Generate New AI Video
+          Generate Video (Simple)
         </button>
 
         <!-- API Key Missing Alert -->
@@ -186,7 +210,7 @@
         <div id="aiBox" class="prog-box hidden">
           <div class="fld-row" style="margin-bottom:2px;">
             <span id="aiStep" class="mono cy" style="font-size:10.5px;">Planning…</span>
-            <span id="aiPct" class="mono ok" style="font-size:11px; font-weight:800;">0%</span>
+            <span style="font-size:11px; font-weight:800;"><span id="aiPct" class="mono ok">0%</span> · <span id="aiTimerText" class="mono muted-txt">0s</span></span>
           </div>
           <div class="prog-track">
             <div id="aiBar" class="prog-fill"></div>
@@ -282,6 +306,13 @@
                   <input id="rotR" type="range" min="-180" max="180" value="0" />
                 </div>
               </div>
+              <div class="nudge-row">
+                <span class="nudge-lbl">Nudge</span>
+                <button type="button" class="nudge-btn" data-nudge="-1,0" title="Nudge left">◀</button>
+                <button type="button" class="nudge-btn" data-nudge="1,0" title="Nudge right">▶</button>
+                <button type="button" class="nudge-btn" data-nudge="0,-1" title="Nudge up">▲</button>
+                <button type="button" class="nudge-btn" data-nudge="0,1" title="Nudge down">▼</button>
+              </div>
             </div>
 
             <div class="bg-pal-grid" style="margin-top:8px;">
@@ -294,9 +325,13 @@
                   <button type="button" data-bg="white"><span class="sw" style="background:#ffffff;"></span>White</button>
                   <button type="button" data-bg="scene"><span class="sw" style="background:linear-gradient(135deg,#38bdf8,#f59e0b);"></span>Scene</button>
                 </div>
-                <div class="grid-2" style="margin-top:6px;">
+                <div class="grid-3" style="margin-top:6px;">
                   <select id="styleSel" aria-label="Icon style"></select>
                   <select id="animSel" aria-label="Motion preset"></select>
+                  <select id="layoutSelect" aria-label="Frame layout">
+                    <option value="center">Center</option>
+                    <option value="lowerThird">Lower 3rd</option>
+                  </select>
                 </div>
               </div>
 
