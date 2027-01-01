@@ -238,6 +238,7 @@
     layers: [],
     svgDefs: '',
     selectedLayerId: null,
+    hoveredLayerId: null,
     showLayerGuides: true,
     stageZoom: 'fit',
   };
@@ -1600,31 +1601,95 @@ Return JSON only:
   }
 
   let progTicker = null;
+  let progHideTimer = null;
+  let timerInterval = null;
   let currentProg = 0;
+  let activeGenIsRef = false;
 
   function setProgress(p, txtStr) {
+    if (progHideTimer) { clearTimeout(progHideTimer); progHideTimer = null; }
     currentProg = Math.max(0, Math.min(1, p));
     const pctNum = Math.round(currentProg * 100);
-    $('aiBox').classList.remove('hidden');
-    $('aiBar').style.width = pctNum + '%';
-    const pctEl = $('aiPct');
-    if (pctEl) pctEl.textContent = pctNum + '%';
-    if (txtStr) $('aiStep').textContent = txtStr;
+    const pctText = pctNum + '%';
+    const isRef = activeGenIsRef || state.src === 'ref';
+
+    if ($('aiBox')) $('aiBox').classList.remove('hidden');
+    if ($('aiBar')) $('aiBar').style.width = pctText;
+    if ($('aiPct')) $('aiPct').textContent = pctText;
+    if (txtStr && $('aiStep')) $('aiStep').textContent = txtStr;
+
+    // Live Center Stage Overlay (always visible regardless of open drawer pane)
+    if ($('stageGenOverlay')) $('stageGenOverlay').classList.remove('hidden');
+    if ($('stageGenBar')) $('stageGenBar').style.width = pctText;
+    if ($('stageGenPct')) $('stageGenPct').textContent = pctText;
+    if ($('stageGenKicker')) $('stageGenKicker').textContent = isRef ? 'Reference Clone' : 'AI Image Studio';
+    if ($('stageGenTitle')) {
+      $('stageGenTitle').textContent = pctNum >= 100
+        ? 'Artwork Ready!'
+        : (isRef ? 'Cloning Reference to SVG...' : 'Generating 5-Layer Artwork...');
+    }
+    if (txtStr && $('stageGenStep')) $('stageGenStep').textContent = txtStr;
+
+    // Inline Ref Pane Progress Card
+    if (isRef && $('refProgBox')) {
+      $('refProgBox').classList.remove('hidden');
+      if ($('refProgBar')) $('refProgBar').style.width = pctText;
+      if ($('refProgPct')) $('refProgPct').textContent = pctText;
+      if (txtStr && $('refProgStep')) $('refProgStep').textContent = txtStr;
+      if ($('refProgMode')) $('refProgMode').textContent = 'Editable 5-Layer SVG';
+    }
+    if (isRef && $('refGenShortcutBtn') && $('refGenShortcutBtn').disabled) {
+      $('refGenShortcutBtn').textContent = pctNum >= 100 ? 'Complete (100%)' : `Cloning ${pctText}...`;
+    }
+  }
+
+  function hideAllProgress(delayMs = 0) {
+    if (progHideTimer) { clearTimeout(progHideTimer); progHideTimer = null; }
+    const doHide = () => {
+      if ($('aiBox')) $('aiBox').classList.add('hidden');
+      if ($('stageGenOverlay')) $('stageGenOverlay').classList.add('hidden');
+      if ($('refProgBox')) $('refProgBox').classList.add('hidden');
+      if ($('refGenShortcutBtn')) {
+        $('refGenShortcutBtn').disabled = false;
+        $('refGenShortcutBtn').textContent = 'Clone Reference as Editable SVG';
+      }
+      activeGenIsRef = false;
+    };
+    if (delayMs > 0) progHideTimer = setTimeout(doHide, delayMs);
+    else doHide();
   }
 
   function startProgressTicker(targetCap = 0.88) {
     stopProgressTicker();
-    progTicker = setInterval(() => {
+    const t0 = Date.now();
+    ['aiTimerText', 'stageGenTimer', 'refProgTimer'].forEach((id) => {
+      if ($(id)) $(id).textContent = '0s';
+    });
+    timerInterval = setInterval(() => {
+      const s = (Date.now() - t0) / 1000;
+      const tLabel = s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
+      ['aiTimerText', 'stageGenTimer', 'refProgTimer'].forEach((id) => {
+        if ($(id)) $(id).textContent = tLabel;
+      });
       if (currentProg < targetCap) {
-        setProgress(Math.min(targetCap, currentProg + 0.04));
+        const autoP = Math.min(targetCap, Math.max(currentProg + 0.006, targetCap * (1 - Math.exp(-s / 18))));
+        let autoMsg = null;
+        if (activeGenIsRef && currentProg < 0.28 && autoP >= 0.28) autoMsg = 'Analyzing reference composition & palette...';
+        else if (activeGenIsRef && currentProg < 0.56 && autoP >= 0.56) autoMsg = 'Tracing clean editable SVG layers...';
+        else if (currentProg < 0.74 && autoP >= 0.74) autoMsg = 'Refining gradients, shadows & layer groups...';
+        setProgress(autoP, autoMsg);
       }
-    }, 350);
+    }, 300);
   }
 
   function stopProgressTicker() {
     if (progTicker) {
       clearInterval(progTicker);
       progTicker = null;
+    }
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
     }
   }
 
@@ -1814,6 +1879,8 @@ Return JSON only:
     state.svgDefs = parsed.defs;
     state.layers = parsed.layers;
     state.selectedLayerId = state.layers.length ? state.layers[state.layers.length - 1].id : null;
+    state.hoveredLayerId = null;
+    if (typeof svgLayerHitCache !== 'undefined' && svgLayerHitCache) svgLayerHitCache.clear();
     if (typeof renderLayerList === 'function') renderLayerList();
 
     state.spec = {
@@ -1852,9 +1919,16 @@ Return JSON only:
     const engine = $('engineMode').value;
     const { vw, vh } = getSvgViewDims();
 
-    $('genStatus').textContent = `${niche.name}…`;
+    activeGenIsRef = state.src === 'ref';
+    $('genStatus').textContent = activeGenIsRef ? 'Cloning Ref...' : `${niche.name}…`;
     $('genBtn').disabled = true;
-    setProgress(0.1, `Autonomous Market Engine → ${niche.name} (Cat #${cat[0]})…`);
+    if ($('refGenShortcutBtn')) $('refGenShortcutBtn').disabled = true;
+    setProgress(
+      0.08,
+      activeGenIsRef
+        ? (state.refs.length ? 'Sending reference image to Gemini Vision…' : 'Preparing reference clone…')
+        : `Autonomous Market Engine → ${niche.name} (Cat #${cat[0]})…`
+    );
     startProgressTicker(0.86);
     let okResult = null;
     try {
@@ -1969,14 +2043,19 @@ Return JSON only:
       }
       stopProgressTicker();
       $('genStatus').textContent = `${niche.name} Ready`;
-      setProgress(1, 'Completed!');
+      setProgress(1, `Completed — ${state.layers.length || 1} editable layer${state.layers.length === 1 ? '' : 's'}`);
+      hideAllProgress(950);
     } catch (e) {
       stopProgressTicker();
       $('genStatus').textContent = 'Error';
       showToast('Generation error: ' + e.message, 'bad');
+      hideAllProgress(0);
     }
     $('genBtn').disabled = false;
-    setTimeout(() => $('aiBox').classList.add('hidden'), 1400);
+    if ($('refGenShortcutBtn')) {
+      $('refGenShortcutBtn').disabled = false;
+      if (!progHideTimer) $('refGenShortcutBtn').textContent = 'Clone Reference as Editable SVG';
+    }
     return okResult;
   }
 
@@ -2073,30 +2152,60 @@ Return JSON only:
         ctx.drawImage(srcImg, -W / 2, -H / 2, W, H);
         ctx.restore();
       }
-      // PREVIEW-ONLY dashed bounding/crosshair guide (NEVER drawn during high-res JPG/PNG/SVG exports!)
-      if (!highResSvgImg && target === stageCtx && state.showLayerGuides && state.selectedLayerId && state.layers.length) {
-        const sel = state.layers.find((l) => l.id === state.selectedLayerId);
-        if (sel && sel.visible) {
-          const sx = W / (state.svgViewW || 1920);
-          const sy = H / (state.svgViewH || 1080);
-          const lx = W / 2 + (sel.x || 0) * sx + state.offX * W;
-          const ly = H / 2 + (sel.y || 0) * sy + state.offY * H;
+      // PREVIEW-ONLY tight bounding box, corner handles & name pill (NEVER drawn during high-res JPG/PNG/SVG exports!)
+      if (!highResSvgImg && target === stageCtx && state.showLayerGuides && state.layers.length) {
+        const drawSvgGuideBox = (lr, isSelected) => {
+          if (!lr || !lr.visible) return;
+          const entry = ensureSvgLayerHitData(lr);
+          const rawBox = entry && entry.bbox ? entry.bbox : null;
+          const corners = getSvgLayerScreenCorners(lr, rawBox, W, H);
+          if (!corners) return;
+          const xs = corners.map((c) => c[0]);
+          const ys = corners.map((c) => c[1]);
+          const minX = Math.max(4, Math.min(...xs));
+          const maxX = Math.min(W - 4, Math.max(...xs));
+          const minY = Math.max(4, Math.min(...ys));
+          const maxY = Math.min(H - 4, Math.max(...ys));
+          const bw = Math.max(24, maxX - minX);
+          const bh = Math.max(24, maxY - minY);
+
           ctx.save();
-          ctx.translate(lx, ly);
-          if (sel.rot) ctx.rotate((sel.rot * Math.PI) / 180);
-          const sc = sel.scale || 1;
-          const bw = 380 * sc * sx;
-          const bh = 260 * sc * sy;
-          ctx.strokeStyle = 'rgba(59, 130, 246, 0.85)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([8, 6]);
-          ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.strokeStyle = isSelected ? 'rgba(59, 130, 246, 0.95)' : 'rgba(96, 165, 250, 0.6)';
+          ctx.lineWidth = isSelected ? 2.5 : 1.75;
+          ctx.setLineDash(isSelected ? [10, 6] : [5, 5]);
+          ctx.strokeRect(minX, minY, bw, bh);
           ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.moveTo(-14, 0); ctx.lineTo(14, 0);
-          ctx.moveTo(0, -14); ctx.lineTo(0, 14);
-          ctx.stroke();
+          if (isSelected) {
+            const hs = 9;
+            ctx.fillStyle = '#3b82f6';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            [[minX, minY], [minX + bw, minY], [minX, minY + bh], [minX + bw, minY + bh]].forEach(([hx, hy]) => {
+              ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+              ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+            });
+          }
+          const label = String(lr.name || 'Layer').slice(0, 26);
+          ctx.font = '600 15px Inter, sans-serif';
+          const tw = ctx.measureText(label).width;
+          const pillW = tw + 16;
+          const pillH = 26;
+          const py = minY >= pillH + 6 ? minY - pillH - 4 : minY + 4;
+          ctx.fillStyle = isSelected ? 'rgba(37, 99, 235, 0.94)' : 'rgba(15, 23, 42, 0.86)';
+          ctx.fillRect(minX, py, pillW, pillH);
+          ctx.fillStyle = '#f8fafc';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, minX + 8, py + pillH / 2 + 0.5);
           ctx.restore();
+        };
+        if (state.hoveredLayerId && state.hoveredLayerId !== state.selectedLayerId) {
+          const hLr = state.layers.find((l) => l.id === state.hoveredLayerId);
+          if (hLr) drawSvgGuideBox(hLr, false);
+        }
+        if (state.selectedLayerId) {
+          const sLr = state.layers.find((l) => l.id === state.selectedLayerId);
+          if (sLr) drawSvgGuideBox(sLr, true);
         }
       }
       return;
@@ -3316,33 +3425,309 @@ ${kwItems}
     showToast('Reset all SVG layers.', 'info');
   };
 
+  /* ================================================================
+     SVG PER-LAYER HIT-TESTING, TIGHT BBOX & DIRECT CANVAS DRAG
+  ================================================================ */
+  const SVG_HIT_W = 256;
+  const SVG_HIT_H = 144;
+  const svgHitCv = document.createElement('canvas');
+  svgHitCv.width = SVG_HIT_W;
+  svgHitCv.height = SVG_HIT_H;
+  const svgHitCtx = svgHitCv.getContext('2d', { willReadFrequently: true });
+  const svgLayerHitCache = new Map();
+
+  function getSvgLayerCacheKey(lr) {
+    const defsLen = (state.svgDefs || '').length;
+    const inner = lr.innerSvg || '';
+    return `${lr.id}:${state.svgViewW || 1920}x${state.svgViewH || 1080}:${defsLen}:${inner.length}:${inner.slice(0, 24)}:${lr.color || ''}`;
+  }
+
+  function ensureSvgLayerHitData(lr) {
+    if (!lr || !lr.innerSvg) return null;
+    const key = getSvgLayerCacheKey(lr);
+    const cached = svgLayerHitCache.get(lr.id);
+    if (cached && cached.key === key) return cached;
+
+    const vw = state.svgViewW || 1920;
+    const vh = state.svgViewH || 1080;
+    const entry = { key, ready: false, loading: true, alpha: null, bbox: null, coverage: 0 };
+    svgLayerHitCache.set(lr.id, entry);
+
+    const col = lr.color || '#3b82f6';
+    const layerSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}" width="${SVG_HIT_W}" height="${SVG_HIT_H}"><defs>${state.svgDefs || ''}</defs><g color="${col}">${lr.innerSvg}</g></svg>`;
+    const blob = new Blob([layerSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        if (svgLayerHitCache.get(lr.id) !== entry) return;
+        svgHitCtx.setTransform(1, 0, 0, 1, 0, 0);
+        svgHitCtx.clearRect(0, 0, SVG_HIT_W, SVG_HIT_H);
+        svgHitCtx.drawImage(img, 0, 0, SVG_HIT_W, SVG_HIT_H);
+        const imgData = svgHitCtx.getImageData(0, 0, SVG_HIT_W, SVG_HIT_H).data;
+        const alpha = new Uint8Array(SVG_HIT_W * SVG_HIT_H);
+        let minX = SVG_HIT_W, minY = SVG_HIT_H, maxX = -1, maxY = -1, count = 0;
+        for (let y = 0; y < SVG_HIT_H; y++) {
+          const rOff = y * SVG_HIT_W;
+          for (let x = 0; x < SVG_HIT_W; x++) {
+            const a = imgData[(rOff + x) * 4 + 3];
+            alpha[rOff + x] = a;
+            if (a > 18) {
+              count++;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        entry.alpha = alpha;
+        entry.coverage = count / (SVG_HIT_W * SVG_HIT_H);
+        if (maxX >= minX && maxY >= minY) {
+          const padX = vw * 0.008;
+          const padY = vh * 0.012;
+          const bx = Math.max(0, (minX / SVG_HIT_W) * vw - padX);
+          const by = Math.max(0, (minY / SVG_HIT_H) * vh - padY);
+          const bw = Math.min(vw - bx, ((maxX - minX + 1) / SVG_HIT_W) * vw + padX * 2);
+          const bh = Math.min(vh - by, ((maxY - minY + 1) / SVG_HIT_H) * vh + padY * 2);
+          entry.bbox = { x: bx, y: by, w: Math.max(36, bw), h: Math.max(36, bh) };
+        }
+        entry.ready = true;
+        entry.loading = false;
+        if (state.mode === 'svg' && (lr.id === state.selectedLayerId || lr.id === state.hoveredLayerId)) {
+          redrawStage();
+        }
+      } catch {
+        entry.loading = false;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      entry.loading = false;
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+    return entry;
+  }
+
+  function svgPointToStage(vx, vy, W, H) {
+    const vw = state.svgViewW || 1920;
+    const vh = state.svgViewH || 1080;
+    let x = (vx / vw - 0.5) * W;
+    let y = (vy / vh - 0.5) * H;
+    x *= (state.flipX ? -1 : 1) * state.scale;
+    y *= (state.flipY ? -1 : 1) * state.scale;
+    if (state.rotDeg !== 0) {
+      const rad = (state.rotDeg * Math.PI) / 180;
+      const cs = Math.cos(rad);
+      const sn = Math.sin(rad);
+      const rx = x * cs - y * sn;
+      const ry = x * sn + y * cs;
+      x = rx;
+      y = ry;
+    }
+    return [x + W / 2 + state.offX * W, y + H / 2 + state.offY * H];
+  }
+
+  function clientToSvgPoint(clientX, clientY) {
+    const rect = stage.getBoundingClientRect();
+    const nx = (clientX - rect.left) / Math.max(1, rect.width);
+    const ny = (clientY - rect.top) / Math.max(1, rect.height);
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
+    const vw = state.svgViewW || 1920;
+    const vh = state.svgViewH || 1080;
+    let x = (nx - 0.5 - state.offX) * vw;
+    let y = (ny - 0.5 - state.offY) * vh;
+    if (state.rotDeg !== 0) {
+      const rad = (-state.rotDeg * Math.PI) / 180;
+      const cs = Math.cos(rad);
+      const sn = Math.sin(rad);
+      const rx = x * cs - y * sn;
+      const ry = x * sn + y * cs;
+      x = rx;
+      y = ry;
+    }
+    const sx = (state.flipX ? -1 : 1) * Math.max(0.05, state.scale);
+    const sy = (state.flipY ? -1 : 1) * Math.max(0.05, state.scale);
+    x /= sx;
+    y /= sy;
+    return [x + vw / 2, y + vh / 2];
+  }
+
+  function svgToLayerLocal(lr, vx, vy) {
+    const vw = state.svgViewW || 1920;
+    const vh = state.svgViewH || 1080;
+    const cx = vw / 2;
+    const cy = vh / 2;
+    const tx = (lr.x || 0) * (vw / 1920);
+    const ty = (lr.y || 0) * (vh / 1080);
+    let x = vx - (cx + tx);
+    let y = vy - (cy + ty);
+    if (lr.rot) {
+      const rad = (-lr.rot * Math.PI) / 180;
+      const cs = Math.cos(rad);
+      const sn = Math.sin(rad);
+      const rx = x * cs - y * sn;
+      const ry = x * sn + y * cs;
+      x = rx;
+      y = ry;
+    }
+    const sc = Math.max(0.05, lr.scale || 1);
+    return [x / sc + cx, y / sc + cy];
+  }
+
+  function getSvgLayerScreenCorners(lr, rawBox, W, H) {
+    const vw = state.svgViewW || 1920;
+    const vh = state.svgViewH || 1080;
+    const box = rawBox || { x: vw * 0.35, y: vh * 0.32, w: vw * 0.3, h: vh * 0.36 };
+    const cx = vw / 2;
+    const cy = vh / 2;
+    const tx = (lr.x || 0) * (vw / 1920);
+    const ty = (lr.y || 0) * (vh / 1080);
+    const sc = lr.scale || 1;
+    const rad = ((lr.rot || 0) * Math.PI) / 180;
+    const cs = Math.cos(rad);
+    const sn = Math.sin(rad);
+    const pts = [
+      [box.x, box.y],
+      [box.x + box.w, box.y],
+      [box.x + box.w, box.y + box.h],
+      [box.x, box.y + box.h],
+    ];
+    return pts.map(([lx, ly]) => {
+      const dx = (lx - cx) * sc;
+      const dy = (ly - cy) * sc;
+      const rx = dx * cs - dy * sn;
+      const ry = dx * sn + dy * cs;
+      return svgPointToStage(cx + tx + rx, cy + ty + ry, W, H);
+    });
+  }
+
+  function hitTestSvgLayerAtClient(clientX, clientY) {
+    if (state.mode !== 'svg' || !state.layers.length) return null;
+    const pt = clientToSvgPoint(clientX, clientY);
+    if (!pt) return null;
+    const vw = state.svgViewW || 1920;
+    const vh = state.svgViewH || 1080;
+    let fallbackBg = null;
+
+    // Reverse painter's order (topmost layer first)
+    for (let i = state.layers.length - 1; i >= 0; i--) {
+      const lr = state.layers[i];
+      if (!lr.visible) continue;
+      const entry = ensureSvgLayerHitData(lr);
+      if (!entry || !entry.ready || !entry.alpha) continue;
+      const [lx, ly] = svgToLayerLocal(lr, pt[0], pt[1]);
+      if (lx < -24 || lx > vw + 24 || ly < -24 || ly > vh + 24) continue;
+      const px = Math.floor((lx / vw) * SVG_HIT_W);
+      const py = Math.floor((ly / vh) * SVG_HIT_H);
+      let hit = false;
+      const r = 4; // ±4px hit tolerance so thin vector strokes are easy to grab
+      for (let dy = -r; dy <= r && !hit; dy++) {
+        const yy = py + dy;
+        if (yy < 0 || yy >= SVG_HIT_H) continue;
+        const rowOff = yy * SVG_HIT_W;
+        for (let dx = -r; dx <= r; dx++) {
+          const xx = px + dx;
+          if (xx < 0 || xx >= SVG_HIT_W) continue;
+          if (entry.alpha[rowOff + xx] > 18) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) continue;
+      // Deprioritize full-canvas backdrops (>=85% coverage) so foreground elements remain clickable
+      if (entry.coverage >= 0.85) {
+        if (!fallbackBg) fallbackBg = lr;
+        continue;
+      }
+      return lr;
+    }
+    return fallbackBg;
+  }
+
+  // Direct click-to-select, hover-highlight & drag on the SVG canvas
   let dragState = null;
   stage.addEventListener('pointerdown', (e) => {
-    if (state.mode !== 'svg' || !state.layers.length || !state.selectedLayerId) return;
-    const sel = state.layers.find((l) => l.id === state.selectedLayerId);
-    if (!sel) return;
+    if (state.mode !== 'svg' || !state.layers.length) return;
+    const hitLr = hitTestSvgLayerAtClient(e.clientX, e.clientY);
+    if (!hitLr) {
+      if (state.selectedLayerId) {
+        state.selectedLayerId = null;
+        renderLayerList();
+        redrawStage();
+      }
+      return;
+    }
+    state.selectedLayerId = hitLr.id;
+    renderLayerList();
+    activateRailPane('layers', true);
+    redrawStage();
     const rect = stage.getBoundingClientRect();
     dragState = {
+      layerId: hitLr.id,
       startX: e.clientX,
       startY: e.clientY,
-      origX: sel.x || 0,
-      origY: sel.y || 0,
+      origX: hitLr.x || 0,
+      origY: hitLr.y || 0,
       scaleX: (state.svgViewW || 1920) / Math.max(1, rect.width),
       scaleY: (state.svgViewH || 1080) / Math.max(1, rect.height),
     };
+    stage.classList.add('layer-dragging');
     stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', (e) => {
-    if (!dragState) return;
-    const dx = (e.clientX - dragState.startX) * dragState.scaleX;
-    const dy = (e.clientY - dragState.startY) * dragState.scaleY;
-    mutateSelectedLayer((l) => {
-      l.x = Math.max(-800, Math.min(800, Math.round(dragState.origX + dx / Math.max(0.2, state.scale))));
-      l.y = Math.max(-500, Math.min(500, Math.round(dragState.origY + dy / Math.max(0.2, state.scale))));
-    });
+    if (dragState) {
+      let dx = (e.clientX - dragState.startX) * dragState.scaleX;
+      let dy = (e.clientY - dragState.startY) * dragState.scaleY;
+      if (state.rotDeg !== 0) {
+        const rad = (-state.rotDeg * Math.PI) / 180;
+        const cs = Math.cos(rad);
+        const sn = Math.sin(rad);
+        const rx = dx * cs - dy * sn;
+        const ry = dx * sn + dy * cs;
+        dx = rx;
+        dy = ry;
+      }
+      const fx = (state.flipX ? -1 : 1) * Math.max(0.2, state.scale);
+      const fy = (state.flipY ? -1 : 1) * Math.max(0.2, state.scale);
+      mutateSelectedLayer((l) => {
+        l.x = Math.max(-800, Math.min(800, Math.round(dragState.origX + dx / fx)));
+        l.y = Math.max(-500, Math.min(500, Math.round(dragState.origY + dy / fy)));
+      });
+      return;
+    }
+    if (state.mode === 'svg' && state.layers.length) {
+      const hLr = hitTestSvgLayerAtClient(e.clientX, e.clientY);
+      const nextHover = hLr ? hLr.id : null;
+      if (nextHover !== state.hoveredLayerId) {
+        state.hoveredLayerId = nextHover;
+        stage.classList.toggle('layer-hover', !!nextHover);
+        redrawStage();
+      }
+    } else if (state.hoveredLayerId) {
+      state.hoveredLayerId = null;
+      stage.classList.remove('layer-hover');
+      redrawStage();
+    }
   });
-  stage.addEventListener('pointerup', () => { dragState = null; });
-  stage.addEventListener('pointercancel', () => { dragState = null; });
+  stage.addEventListener('pointerup', () => {
+    dragState = null;
+    stage.classList.remove('layer-dragging');
+  });
+  stage.addEventListener('pointercancel', () => {
+    dragState = null;
+    stage.classList.remove('layer-dragging');
+  });
+  stage.addEventListener('pointerleave', () => {
+    if (!dragState && state.hoveredLayerId) {
+      state.hoveredLayerId = null;
+      stage.classList.remove('layer-hover');
+      redrawStage();
+    }
+  });
 
   window.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) || '';

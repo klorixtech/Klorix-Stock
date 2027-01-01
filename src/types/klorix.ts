@@ -157,7 +157,7 @@ export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
 
 export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
   whatsappEnabled: true,
-  whatsappNumber: '8801XXXXXXXXX',
+  whatsappNumber: '8801783913100',
   whatsappLabel: 'WhatsApp',
   whatsappMessage: 'আসসালামু আলাইকুম, আমি Klorix Stock সার্ভিস ও সাবস্ক্রিপশন সম্পর্কে জানতে চাই।',
   announcementEnabled: false,
@@ -200,8 +200,14 @@ export function buildReferralCode(uid: string): string {
 }
 
 export function buildWhatsAppHref(number: string, message?: string): string {
-  const digits = (number || '').replace(/[^0-9]/g, '');
+  const raw = (number || '').trim();
+  if (!raw || /x/i.test(raw)) return '';
+  let digits = raw.replace(/[^0-9]/g, '');
   if (!digits) return '';
+  // Convert local Bangladesh mobile numbers (01XXXXXXXXX) to international E.164 (8801XXXXXXXXX)
+  if (digits.length === 11 && digits.startsWith('01')) {
+    digits = `88${digits}`;
+  }
   const query = message && message.trim() ? `?text=${encodeURIComponent(message.trim())}` : '';
   return `https://wa.me/${digits}${query}`;
 }

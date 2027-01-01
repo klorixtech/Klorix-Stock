@@ -245,6 +245,18 @@
         <button id="refGenShortcutBtn" type="button" class="btn gen-cta full">
           Clone Reference as Editable SVG
         </button>
+
+        <div id="refProgBox" class="ref-prog-box hidden" aria-live="polite">
+          <div class="ref-prog-head">
+            <span id="refProgStep" class="ref-prog-step">Analyzing reference...</span>
+            <span id="refProgPct" class="ref-prog-pct">0%</span>
+          </div>
+          <div class="ref-prog-track"><div id="refProgBar" class="ref-prog-fill"></div></div>
+          <div class="ref-prog-meta">
+            <span id="refProgMode">Reference Vision</span>
+            <span id="refProgTimer">0s</span>
+          </div>
+        </div>
       </section>
 
       <!-- PANE: EDITABLE SVG LAYERS -->
@@ -413,6 +425,24 @@
       <div id="stageViewport" class="stage-viewport">
         <div id="canvasShellPro" class="canvas-shell-pro">
           <canvas id="stage" width="1600" height="900"></canvas>
+        </div>
+
+        <!-- Live Stage Generation Progress Overlay (visible from ANY drawer pane) -->
+        <div id="stageGenOverlay" class="stage-gen-overlay hidden" role="status" aria-live="polite">
+          <div class="stage-gen-card">
+            <div class="stage-gen-head">
+              <div style="min-width:0;">
+                <div class="stage-gen-kicker"><span class="stage-gen-dot"></span><span id="stageGenKicker">AI Studio Working</span></div>
+                <div id="stageGenTitle" class="stage-gen-title">Generating Artwork...</div>
+              </div>
+              <div id="stageGenPct" class="stage-gen-pct">0%</div>
+            </div>
+            <div class="stage-gen-track"><div id="stageGenBar" class="stage-gen-fill"></div></div>
+            <div class="stage-gen-foot">
+              <span id="stageGenStep" class="stage-gen-step">Preparing request...</span>
+              <span id="stageGenTimer" class="stage-gen-timer">0s</span>
+            </div>
+          </div>
         </div>
       </div>
 

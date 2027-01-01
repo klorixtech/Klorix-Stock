@@ -1651,28 +1651,83 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
 
   let progTicker = null;
   let timerInterval = null;
+  let progHideTimer = null;
   let currentProg = 0;
+  let activeGenIsRef = false;
 
   function setProgress(p, txtStr) {
+    if (progHideTimer) { clearTimeout(progHideTimer); progHideTimer = null; }
     currentProg = Math.max(0, Math.min(1, p));
     const pctNum = Math.round(currentProg * 100);
-    $('aiBox').classList.remove('hidden');
-    $('aiBar').style.width = pctNum + '%';
-    const pctEl = $('aiPct');
-    if (pctEl) pctEl.textContent = pctNum + '%';
-    if (txtStr) $('aiStep').textContent = txtStr;
+    const pctText = pctNum + '%';
+    const isRef = activeGenIsRef || state.src === 'ref';
+
+    if ($('aiBox')) $('aiBox').classList.remove('hidden');
+    if ($('aiBar')) $('aiBar').style.width = pctText;
+    if ($('aiPct')) $('aiPct').textContent = pctText;
+    if (txtStr && $('aiStep')) $('aiStep').textContent = txtStr;
+
+    // Live Center Stage Overlay (always visible regardless of open drawer pane)
+    if ($('stageGenOverlay')) $('stageGenOverlay').classList.remove('hidden');
+    if ($('stageGenBar')) $('stageGenBar').style.width = pctText;
+    if ($('stageGenPct')) $('stageGenPct').textContent = pctText;
+    if ($('stageGenKicker')) $('stageGenKicker').textContent = isRef ? 'Reference Vision' : 'AI Studio Working';
+    if ($('stageGenTitle')) {
+      $('stageGenTitle').textContent = pctNum >= 100
+        ? 'Scene Ready!'
+        : (isRef ? 'Generating From Reference...' : (state.genMode === 'advanced' ? 'Building 4-Pass Scene...' : 'Generating Motion Scene...'));
+    }
+    if (txtStr && $('stageGenStep')) $('stageGenStep').textContent = txtStr;
+
+    // Inline Ref Pane Progress Card
+    if (isRef && $('refProgBox')) {
+      $('refProgBox').classList.remove('hidden');
+      if ($('refProgBar')) $('refProgBar').style.width = pctText;
+      if ($('refProgPct')) $('refProgPct').textContent = pctText;
+      if (txtStr && $('refProgStep')) $('refProgStep').textContent = txtStr;
+      if ($('refProgMode')) $('refProgMode').textContent = state.refMode === 'remix' ? 'Creative Remix' : 'Match Style & Motion';
+    }
+    if (isRef && $('refGenShortcutBtn') && $('refGenShortcutBtn').disabled) {
+      $('refGenShortcutBtn').textContent = pctNum >= 100 ? 'Complete (100%)' : `Generating ${pctText}...`;
+    }
+  }
+
+  function hideAllProgress(delayMs = 0) {
+    if (progHideTimer) { clearTimeout(progHideTimer); progHideTimer = null; }
+    const doHide = () => {
+      if ($('aiBox')) $('aiBox').classList.add('hidden');
+      if ($('stageGenOverlay')) $('stageGenOverlay').classList.add('hidden');
+      if ($('refProgBox')) $('refProgBox').classList.add('hidden');
+      if ($('refGenShortcutBtn')) {
+        $('refGenShortcutBtn').disabled = false;
+        $('refGenShortcutBtn').textContent = 'Generate From Reference';
+      }
+      activeGenIsRef = false;
+    };
+    if (delayMs > 0) progHideTimer = setTimeout(doHide, delayMs);
+    else doHide();
   }
 
   function startProgressTicker(targetCap = 0.88) {
     stopProgressTicker();
     const t0 = Date.now();
-    const timerEl = $('aiTimerText');
-    if (timerEl) timerEl.textContent = '0s';
+    ['aiTimerText', 'stageGenTimer', 'refProgTimer'].forEach((id) => {
+      if ($(id)) $(id).textContent = '0s';
+    });
     timerInterval = setInterval(() => {
       const s = (Date.now() - t0) / 1000;
-      if (timerEl) timerEl.textContent = s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
-      if (state.genMode === 'simple' && currentProg < targetCap) {
-        setProgress(Math.min(targetCap, targetCap * (1 - Math.exp(-s / 24))));
+      const tLabel = s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : `${Math.floor(s)}s`;
+      ['aiTimerText', 'stageGenTimer', 'refProgTimer'].forEach((id) => {
+        if ($(id)) $(id).textContent = tLabel;
+      });
+      if (currentProg < targetCap) {
+        const speed = state.genMode === 'advanced' ? 42 : 22;
+        const autoP = Math.min(targetCap, Math.max(currentProg + 0.004, targetCap * (1 - Math.exp(-s / speed))));
+        let autoMsg = null;
+        if (activeGenIsRef && currentProg < 0.25 && autoP >= 0.25) autoMsg = 'Analyzing reference frames & palette...';
+        else if (activeGenIsRef && currentProg < 0.52 && autoP >= 0.52) autoMsg = 'Designing editable motion layers...';
+        else if (currentProg < 0.72 && autoP >= 0.72) autoMsg = 'Compiling & validating scene layers...';
+        setProgress(autoP, autoMsg);
       }
     }, 300);
   }
@@ -2004,17 +2059,24 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     // FIX Reference Category Override Bug: do NOT force random rotated category when Reference + Auto-rotate is active
     const autoRefDetect = state.src === 'ref' && $('catMode').value === 'AUTO';
     let cat = autoRefDetect ? (CATS.find((c) => c[0] === '19') || CATS[18]) : pickCat();
+    activeGenIsRef = state.src === 'ref';
     $('genStatus').textContent = autoRefDetect ? 'Vision Detect...' : `Cat #${cat[0]}...`;
     $('genBtn').disabled = true;
-    setProgress(0.06, state.genMode === 'advanced' ? 'Starting Advanced 4-pass studio...' : 'Generating multi-layer scene...');
-    startProgressTicker(0.86);
+    if ($('refGenShortcutBtn')) $('refGenShortcutBtn').disabled = true;
+    setProgress(
+      0.06,
+      activeGenIsRef
+        ? 'Sending reference frame(s) to Gemini Vision...'
+        : (state.genMode === 'advanced' ? 'Starting Advanced 4-pass studio...' : 'Generating multi-layer scene...')
+    );
+    startProgressTicker(0.88);
     let spec = null;
     let usedAiMode = 'demo';
 
     try {
       if (engine === 'ai' && state.src === 'ref' && state.refs.length === 0 && !($('refTitleInput')?.value || '').trim()) {
         stopProgressTicker();
-        $('aiBox').classList.add('hidden');
+        hideAllProgress(0);
         $('genBtn').disabled = false;
         $('genStatus').textContent = 'Ref Needed';
         setRefStatus('Upload a reference Image / MP4 / WEBM (or Ctrl+V paste) before generating.', 'am');
@@ -2140,15 +2202,20 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
         setEngineBadge('demo', 'Offline Template');
       }
       $('genStatus').textContent = `Cat #${cat[0]} Ready`;
-      setProgress(1, 'Completed');
+      setProgress(1, `Completed — ${spec.topicName} (${state.layers.length || 1} layer${state.layers.length === 1 ? '' : 's'})`);
       showToast(`Generated: ${spec.topicName} (Cat #${cat[0]})`, 'ok');
+      hideAllProgress(950);
     } catch (e) {
       stopProgressTicker();
       $('genStatus').textContent = 'Error';
       showToast('Generation error: ' + (e.message || 'Check API key or retry'), 'bad');
+      hideAllProgress(0);
     }
     $('genBtn').disabled = false;
-    setTimeout(() => $('aiBox').classList.add('hidden'), 1600);
+    if ($('refGenShortcutBtn')) {
+      $('refGenShortcutBtn').disabled = false;
+      if (!progHideTimer) $('refGenShortcutBtn').textContent = 'Generate From Reference';
+    }
     return spec;
   }
 
@@ -2639,27 +2706,54 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     } catch (e) {
       console.error('Render error:', e);
     }
-    // PREVIEW-ONLY dashed bounding/crosshair guide for selected editable layer (NEVER rendered in MP4 export!)
-    if (__exportFrameIdx < 0 && state.showLayerGuides && spec.family === 'ai_code' && state.selectedLayerId) {
-      const sel = state.layers.find((l) => l.id === state.selectedLayerId);
-      if (sel && sel.visible) {
+    // PREVIEW-ONLY tight bounding box, corner handles & name tag for hovered/selected editable layer (NEVER rendered in MP4 export!)
+    if (__exportFrameIdx < 0 && state.showLayerGuides && spec.family === 'ai_code' && state.layers.length) {
+      const drawGuideBox = (lr, isSelected) => {
+        if (!lr || !lr.visible) return;
+        const box = getLayerScreenBbox(lr, t01);
+        if (!box) return;
         ctx.save();
-        ctx.translate(LW / 2 + (sel.x || 0), LH / 2 + (sel.y || 0));
-        if (sel.rot) ctx.rotate((sel.rot * Math.PI) / 180);
-        const sc = sel.scale || 1;
-        const bw = 360 * sc;
-        const bh = 280 * sc;
-        ctx.strokeStyle = 'rgba(59, 130, 246, 0.85)';
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([10, 8]);
-        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.setTransform(W / LW, 0, 0, H / LH, 0, 0);
+        ctx.strokeStyle = isSelected ? 'rgba(59, 130, 246, 0.95)' : 'rgba(96, 165, 250, 0.55)';
+        ctx.lineWidth = isSelected ? 2.5 : 1.75;
+        ctx.setLineDash(isSelected ? [9, 6] : [5, 5]);
+        ctx.strokeRect(box.x, box.y, box.w, box.h);
         ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.moveTo(-16, 0); ctx.lineTo(16, 0);
-        ctx.moveTo(0, -16); ctx.lineTo(0, 16);
-        ctx.stroke();
+        if (isSelected) {
+          const hs = 8;
+          ctx.fillStyle = '#3b82f6';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          [[box.x, box.y], [box.x + box.w, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]].forEach(([hx, hy]) => {
+            ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+            ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
+          });
+        }
+        // Small crisp layer name pill above top-left corner
+        const label = String(lr.name || 'Layer').slice(0, 24);
+        ctx.font = '600 13px Inter, sans-serif';
+        const tw = ctx.measureText(label).width;
+        const pillW = tw + 14;
+        const pillH = 22;
+        const py = box.y >= pillH + 6 ? box.y - pillH - 4 : box.y + 4;
+        ctx.fillStyle = isSelected ? 'rgba(37, 99, 235, 0.94)' : 'rgba(15, 23, 42, 0.86)';
+        ctx.fillRect(box.x, py, pillW, pillH);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, box.x + 7, py + pillH / 2 + 0.5);
         ctx.restore();
+      };
+      ctx.restore();
+      if (state.hoveredLayerId && state.hoveredLayerId !== state.selectedLayerId) {
+        const hLr = state.layers.find((l) => l.id === state.hoveredLayerId);
+        if (hLr) drawGuideBox(hLr, false);
       }
+      if (state.selectedLayerId) {
+        const sLr = state.layers.find((l) => l.id === state.selectedLayerId);
+        if (sLr) drawGuideBox(sLr, true);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      return;
     }
     ctx.restore();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3861,34 +3955,208 @@ ${kwItems}
     showToast('Reset all layer transforms and visibility.', 'info');
   };
 
-  // Interactive click & drag on preview stage to move selected layer
+  /* ================================================================
+     DIRECT CANVAS LAYER HIT-TESTING, TIGHT BBOX & INSTANT DRAG
+  ================================================================ */
+  const HIT_W = 240;
+  const HIT_H = 135;
+  const hitCv = document.createElement('canvas');
+  hitCv.width = HIT_W;
+  hitCv.height = HIT_H;
+  const hitCtx = hitCv.getContext('2d', { willReadFrequently: true });
+  const layerBboxCache = new Map();
+  let lastBboxSweepTs = 0;
+
+  function renderSingleLayerToHit(lr, t01) {
+    if (!lr || !lr.visible || typeof lr.fn !== 'function' || !state.spec) return null;
+    const prevCtx = ctx;
+    const prevLW = LW;
+    const prevLH = LH;
+    const sx = HIT_W / LW;
+    const sy = HIT_H / LH;
+    const dur = state.duration || 10;
+    const tSec = Math.max(0, Math.min(dur, (t01 || 0) * dur));
+    const palArr = state.pal || state.spec.palette || ['#1e293b', '#f59e0b', '#3b82f6', '#f8fafc'];
+    const palObj = { primary: palArr[0], secondary: palArr[1] || palArr[0], accent: palArr[2] || palArr[0], bg: state.bg };
+    const studioEase = buildStudioEasing(Easing);
+    try {
+      hitCtx.setTransform(1, 0, 0, 1, 0, 0);
+      hitCtx.clearRect(0, 0, HIT_W, HIT_H);
+      hitCtx.save();
+      hitCtx.scale(sx, sy);
+      // Apply exact same stage transform as renderFrame()
+      if (state.flipX || state.flipY) {
+        hitCtx.translate(LW / 2, LH / 2);
+        hitCtx.scale(state.flipX ? -1 : 1, state.flipY ? -1 : 1);
+        hitCtx.translate(-LW / 2, -LH / 2);
+      }
+      if (state.layout !== 'full') {
+        const baseY = state.layout === 'lowerThird' ? LH * 0.72 : LH / 2;
+        hitCtx.translate(LW / 2 + state.offX * LW, baseY + state.offY * LH);
+        if (state.rotDeg !== 0) hitCtx.rotate((state.rotDeg * Math.PI) / 180);
+        hitCtx.scale(state.scale, state.scale);
+        hitCtx.translate(-LW / 2, -LH / 2);
+      }
+      const uScale = Math.min(LW, LH) / 1080;
+      hitCtx.translate((lr.x || 0) * uScale, (lr.y || 0) * uScale);
+      if (lr.rot) hitCtx.rotate((lr.rot * Math.PI) / 180);
+      if (lr.scale && lr.scale !== 1) hitCtx.scale(lr.scale, lr.scale);
+      lr.fn(hitCtx, LW, LH, tSec, dur, palObj, studioEase, lr.color || palObj.secondary || '#f59e0b');
+      hitCtx.restore();
+      return hitCtx.getImageData(0, 0, HIT_W, HIT_H).data;
+    } catch {
+      return null;
+    } finally {
+      ctx = prevCtx;
+      LW = prevLW;
+      LH = prevLH;
+    }
+  }
+
+  function computeBboxFromAlpha(data) {
+    let minX = HIT_W, minY = HIT_H, maxX = -1, maxY = -1, opaqueCount = 0;
+    for (let y = 0; y < HIT_H; y++) {
+      const rowOff = y * HIT_W * 4;
+      for (let x = 0; x < HIT_W; x++) {
+        if (data[rowOff + x * 4 + 3] > 20) {
+          opaqueCount++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return null;
+    const pad = 8;
+    const x = Math.max(4, (minX / HIT_W) * LW - pad);
+    const y = Math.max(4, (minY / HIT_H) * LH - pad);
+    const w = Math.min(LW - x - 4, ((maxX - minX + 1) / HIT_W) * LW + pad * 2);
+    const h = Math.min(LH - y - 4, ((maxY - minY + 1) / HIT_H) * LH + pad * 2);
+    return { x, y, w: Math.max(28, w), h: Math.max(28, h), coverage: opaqueCount / (HIT_W * HIT_H) };
+  }
+
+  function getLayerScreenBbox(lr, t01) {
+    const now = performance.now();
+    const key = `${lr.id}:${Math.round(lr.x || 0)}:${Math.round(lr.y || 0)}:${Math.round((lr.scale || 1) * 100)}:${Math.round(lr.rot || 0)}`;
+    const cached = layerBboxCache.get(lr.id);
+    if (cached && cached.key === key && (now - cached.ts) < 180) return cached.box;
+    if (now - lastBboxSweepTs < 35 && cached && cached.key === key) return cached.box;
+    lastBboxSweepTs = now;
+    const data = renderSingleLayerToHit(lr, t01);
+    const box = data ? computeBboxFromAlpha(data) : null;
+    layerBboxCache.set(lr.id, { key, ts: now, box });
+    return box;
+  }
+
+  function hitTestLayerAtClient(clientX, clientY) {
+    if (!state.spec || state.spec.family !== 'ai_code' || !state.layers.length) return null;
+    const rect = stage.getBoundingClientRect();
+    const nx = (clientX - rect.left) / Math.max(1, rect.width);
+    const ny = (clientY - rect.top) / Math.max(1, rect.height);
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
+    const px = Math.min(HIT_W - 1, Math.max(0, Math.floor(nx * HIT_W)));
+    const py = Math.min(HIT_H - 1, Math.max(0, Math.floor(ny * HIT_H)));
+    const t01 = state.t || 0;
+    let fallbackBg = null;
+
+    // Reverse painter's order (topmost layer first)
+    for (let i = state.layers.length - 1; i >= 0; i--) {
+      const lr = state.layers[i];
+      if (!lr.visible) continue;
+      const data = renderSingleLayerToHit(lr, t01);
+      if (!data) continue;
+      let hit = false;
+      const r = 3; // ±3px hit tolerance so thin strokes/rings are easy to click
+      for (let dy = -r; dy <= r && !hit; dy++) {
+        const yy = py + dy;
+        if (yy < 0 || yy >= HIT_H) continue;
+        for (let dx = -r; dx <= r; dx++) {
+          const xx = px + dx;
+          if (xx < 0 || xx >= HIT_W) continue;
+          if (data[(yy * HIT_W + xx) * 4 + 3] > 20) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) continue;
+      const box = computeBboxFromAlpha(data);
+      if (box) {
+        const key = `${lr.id}:${Math.round(lr.x || 0)}:${Math.round(lr.y || 0)}:${Math.round((lr.scale || 1) * 100)}:${Math.round(lr.rot || 0)}`;
+        layerBboxCache.set(lr.id, { key, ts: performance.now(), box });
+      }
+      // Prioritize foreground/subject layers over huge full-canvas backdrops
+      if (box && box.coverage >= 0.85) {
+        if (!fallbackBg) fallbackBg = lr;
+        continue;
+      }
+      return lr;
+    }
+    return fallbackBg;
+  }
+
+  // Click directly on ANY layer on the canvas to select, inspect, and drag immediately
   let dragState = null;
   stage.addEventListener('pointerdown', (e) => {
-    if (!state.spec || !state.layers.length || !state.selectedLayerId) return;
-    const sel = state.layers.find((l) => l.id === state.selectedLayerId);
-    if (!sel) return;
+    if (!state.spec || !state.layers.length || state.spec.family !== 'ai_code') return;
+    const hitLr = hitTestLayerAtClient(e.clientX, e.clientY);
+    if (!hitLr) {
+      if (state.selectedLayerId) {
+        state.selectedLayerId = null;
+        renderLayerList();
+      }
+      return;
+    }
+    state.selectedLayerId = hitLr.id;
+    renderLayerList();
+    activateRailPane('layers', true);
     const rect = stage.getBoundingClientRect();
     dragState = {
+      layerId: hitLr.id,
       startX: e.clientX,
       startY: e.clientY,
-      origX: sel.x || 0,
-      origY: sel.y || 0,
+      origX: hitLr.x || 0,
+      origY: hitLr.y || 0,
       scaleX: LW / Math.max(1, rect.width),
       scaleY: LH / Math.max(1, rect.height),
     };
+    stage.classList.add('layer-dragging');
     stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', (e) => {
-    if (!dragState) return;
-    const dx = (e.clientX - dragState.startX) * dragState.scaleX;
-    const dy = (e.clientY - dragState.startY) * dragState.scaleY;
-    mutateSelectedLayer((l) => {
-      l.x = Math.max(-640, Math.min(640, Math.round(dragState.origX + dx / Math.max(0.2, state.scale))));
-      l.y = Math.max(-420, Math.min(420, Math.round(dragState.origY + dy / Math.max(0.2, state.scale))));
-    });
+    if (dragState) {
+      const dx = (e.clientX - dragState.startX) * dragState.scaleX;
+      const dy = (e.clientY - dragState.startY) * dragState.scaleY;
+      mutateSelectedLayer((l) => {
+        l.x = Math.max(-640, Math.min(640, Math.round(dragState.origX + dx / Math.max(0.2, state.scale))));
+        l.y = Math.max(-420, Math.min(420, Math.round(dragState.origY + dy / Math.max(0.2, state.scale))));
+      });
+      return;
+    }
+    if (state.spec && state.spec.family === 'ai_code' && state.layers.length) {
+      const hLr = hitTestLayerAtClient(e.clientX, e.clientY);
+      state.hoveredLayerId = hLr ? hLr.id : null;
+      stage.classList.toggle('layer-hover', !!hLr);
+    } else {
+      state.hoveredLayerId = null;
+      stage.classList.remove('layer-hover');
+    }
   });
-  stage.addEventListener('pointerup', () => { dragState = null; });
-  stage.addEventListener('pointercancel', () => { dragState = null; });
+  stage.addEventListener('pointerup', () => {
+    dragState = null;
+    stage.classList.remove('layer-dragging');
+  });
+  stage.addEventListener('pointercancel', () => {
+    dragState = null;
+    stage.classList.remove('layer-dragging');
+  });
+  stage.addEventListener('pointerleave', () => {
+    if (!dragState) {
+      state.hoveredLayerId = null;
+      stage.classList.remove('layer-hover');
+    }
+  });
 
   // Keyboard shortcuts (Delete/Backspace, Arrows w/ Shift=8px, Space)
   window.addEventListener('keydown', (e) => {

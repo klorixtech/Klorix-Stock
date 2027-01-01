@@ -136,7 +136,9 @@ export default function App() {
             ? d.whatsappEnabled
             : DEFAULT_SITE_CONTENT.whatsappEnabled,
         whatsappNumber:
-          typeof d.whatsappNumber === 'string'
+          typeof d.whatsappNumber === 'string' &&
+          d.whatsappNumber.trim() &&
+          !/x/i.test(d.whatsappNumber)
             ? d.whatsappNumber.trim()
             : DEFAULT_SITE_CONTENT.whatsappNumber,
         whatsappLabel:
