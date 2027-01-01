@@ -31,6 +31,12 @@
     corsProxy: lsGet('as_cors_proxy_v1', ''),
     batchRunning: false,
     batchCancel: false,
+    layers: [],
+    selectedLayerId: null,
+    showLayerGuides: true,
+    visualArch: 'open',
+    refMode: 'match',
+    stageZoom: 'fit',
   };
 
   /* ================================================================
@@ -977,15 +983,66 @@
       }
     });
   }
+  if ($('refClearBtn')) {
+    $('refClearBtn').onclick = () => {
+      state.refs = [];
+      state.refLabels = [];
+      state.refUrls = [];
+      renderRefMedia();
+      setRefStatus('Cleared reference frames.', 'info');
+      showToast('Reference frames cleared.', 'info');
+    };
+  }
+  if ($('refGenShortcutBtn')) {
+    $('refGenShortcutBtn').onclick = () => {
+      setSourceMode('ref');
+      generate();
+    };
+  }
+  document.querySelectorAll('#refModeSeg button').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('#refModeSeg button').forEach((x) => x.classList.remove('on'));
+      b.classList.add('on');
+      state.refMode = b.dataset.refmode === 'remix' ? 'remix' : 'match';
+      showToast(state.refMode === 'remix' ? 'Reference mode: Creative Remix' : 'Reference mode: Match Style & Motion', 'info');
+    };
+  });
+  if ($('archMode')) {
+    $('archMode').onchange = (e) => {
+      state.visualArch = e.target.value === 'card' ? 'card' : 'open';
+    };
+  }
+
+  // One-click Ctrl+V clipboard screenshot paste for Reference Vision Cloning
+  window.addEventListener('paste', async (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items || !items.length) return;
+    const files = [];
+    for (const it of items) {
+      if (it.kind === 'file' && /^image\//i.test(it.type)) {
+        const f = it.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (!files.length) return;
+    e.preventDefault();
+    setSourceMode('ref');
+    if (typeof activateRailPane === 'function') activateRailPane('reference', true);
+    await addRefs(files);
+    showToast('Pasted clipboard screenshot into Reference Vision!', 'ok');
+  });
+
+  function setSourceMode(mode) {
+    state.src = mode;
+    document.querySelectorAll('#srcTabs button').forEach((x) => x.classList.toggle('on', x.dataset.src === mode));
+    if ($('topicBox')) $('topicBox').classList.toggle('hidden', mode !== 'topic');
+    if (mode === 'ref' && typeof activateRailPane === 'function') {
+      activateRailPane('reference', true);
+    }
+  }
 
   document.querySelectorAll('#srcTabs button').forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll('#srcTabs button').forEach((x) => x.classList.remove('on'));
-      b.classList.add('on');
-      state.src = b.dataset.src;
-      $('topicBox').classList.toggle('hidden', state.src !== 'topic');
-      $('refBox').classList.toggle('hidden', state.src !== 'ref');
-    };
+    b.onclick = () => setSourceMode(b.dataset.src);
   });
 
   /* ================================================================
@@ -1100,19 +1157,28 @@ bg: green | blue | black | white (isolated overlay for keying) | scene (full env
     };
   }
 
+  function getCombinedAntiRepeat() {
+    const trackerList = window.KlorixTracker ? window.KlorixTracker.getAntiRepeatList(60) : [];
+    const merged = [...new Set([...trackerList, ...getUsed().slice(-40)])];
+    return merged.slice(0, 80).join('; ');
+  }
+
   function getRefContextText() {
     if (state.src !== 'ref') return '';
     const refNote = ($('refTitleInput')?.value || '').trim();
+    const isMatch = state.refMode !== 'remix';
     const parts = [];
     if (state.refs.length > 0) {
       const desc = state.refLabels.slice(0, state.refs.length).join(', ');
       parts.push(
         `GEMINI VISION REFERENCE ANALYSIS (${state.refs.length} attached inlineData frame(s): ${desc}):\n` +
+        `MODE: ${isMatch ? 'MATCH REFERENCE STYLE & MOTION (closely preserve open/hollow silhouette, proportions, layer hierarchy, pacing & palette mood)' : 'CREATIVE REMIX (keep core concept & motion energy, invent a fresh original geometric design)'}.\n` +
         `Inspect the ACTUAL attached visual keyframes directly (never assume or guess external URLs). Reverse-engineer:\n` +
-        `1. EXACT layout hierarchy, foreground/background staging, and focal proportions;\n` +
-        `2. MOTION choreography across the keyframes (sequence, connected paths, rotations, reveals, secondary signals);\n` +
-        `3. COLOR palette mood (strictly converted to chroma-safe colors — zero green/emerald/lime on green screen, zero blue on blue screen);\n` +
-        `4. CORE visual metaphor — rebuild it as a 100% ORIGINAL, copyright-safe, 6-layer Canvas 2D storytelling animation script.`
+        `1. EXACT Adobe Stock Category ID (1–21) matching the visual subject — return integer "categoryId" in JSON!\n` +
+        `2. Layout hierarchy (OPEN HOLLOW cutout vs GROUNDED CARD), focal proportions, negative space, and line weights;\n` +
+        `3. MOTION choreography across keyframes (connected paths, rotations, reveals, secondary signals);\n` +
+        `4. COLOR palette mood (strictly converted to chroma-safe colors — zero green/emerald/lime on green screen, zero blue on blue screen);\n` +
+        `5. CORE visual metaphor — rebuild it as a 100% ORIGINAL, copyright-safe, multi-layer Canvas 2D vector animation.`
       );
     }
     if (refNote) {
@@ -1123,12 +1189,13 @@ bg: green | blue | black | white (isolated overlay for keying) | scene (full env
   }
 
   function specPrompt(cat, famPref) {
-    const used = getUsed().slice(-80).join('; ');
+    const used = getCombinedAntiRepeat();
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
     const refCtx = getRefContextText();
     const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
-    const ecoBlue = isEcoOrGreenConcept(topic, cat[0]);
-    return `You are an elite Adobe Stock motion-graphics art director (Session #${freshSeed}). Design ONE cohesive, story-driven, high-demand 2D vector video for Adobe Stock category #${cat[0]} "${cat[1]}".
+    const autoRefCat = state.src === 'ref' && $('catMode').value === 'AUTO';
+    const ecoBlue = !autoRefCat && isEcoOrGreenConcept(topic, cat[0]);
+    return `You are an elite Adobe Stock motion-graphics art director (Session #${freshSeed}). Design ONE cohesive, story-driven, high-demand 2D vector video ${autoRefCat ? 'matching the attached reference frames and auto-assigning the best Adobe Stock categoryId (1–21)' : `for Adobe Stock category #${cat[0]} "${cat[1]}"`}.
 The video is drawn by a deterministic animation engine, so choose ONLY from this catalog:
 ${catalogText()}
 ${famPref && famPref !== 'AUTO' && famPref !== 'AI_BEST' ? `REQUIRED family: ${famPref}.` : 'Prefer cohesive storytelling families (infographic flowchart/timeline/rings/donut, loader ring_percent/bar_stripes, or connected icon_grid) — AVOID disconnected bouncing icons.'}
@@ -1136,13 +1203,13 @@ ${topic ? `USER TOPIC: "${topic}" — build a fresh, crisp commercial match.` : 
 ${refCtx}
 RULES:
 - Practical, high-utility commercial concept video editors purchase on Adobe Stock. NEVER use human faces or cartoon characters.
-- Do NOT repeat or closely paraphrase any already-used concepts: [${used}]
+- Do NOT repeat or closely paraphrase any already-used or blacklisted concepts: [${used}]
 - palette: 4 harmonious hex colors with strong contrast. ${ecoBlue ? 'ECO/NATURE CONCEPT -> bg MUST be "blue" (#0047FF) and avoid blue hues.' : 'If bg is "green" (#00FF00), STRICTLY ban green, emerald, and lime (use gold, indigo, coral, white). If eco/nature needs green, set bg to "blue".'}
 - icons: 3-6 exact ids that fit the concept (first one is the hero).
 - titleBase: clean descriptive English (40-58 chars), NO trailing numbers, NO "4K"/"HD"/"AI"/"render".
 - keywords: 45 English lowercase keywords ordered by commercial search importance. No brands.
 Return JSON only:
-{"topicName":"...","family":"infographic","variant":"flowchart","icons":["rocket","gear","chip"],"style":"flat","anim":"pulse","bg":"${ecoBlue ? 'blue' : 'green'}","palette":["#1e293b","#f59e0b","#4f46e5","#fb7185"],"titleBase":"...","keywords":["..."]}`;
+{"categoryId":${Number(cat[0]) || 19},"topicName":"...","family":"infographic","variant":"flowchart","icons":["rocket","gear","chip"],"style":"flat","anim":"pulse","bg":"${ecoBlue ? 'blue' : 'green'}","palette":["#1e293b","#f59e0b","#4f46e5","#fb7185"],"titleBase":"...","keywords":["..."]}`;
   }
 
   function effectiveBg(result, catId, conceptText = '') {
@@ -1154,80 +1221,84 @@ Return JSON only:
   }
 
   function buildCommonRules(cat) {
-    const used = getUsed().slice(-60).join('; ');
+    const used = getCombinedAntiRepeat();
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
     const refCtx = getRefContextText();
     const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
-    const forceBlue = isEcoOrGreenConcept(topic, cat[0]);
-    return `OFFICIAL ADOBE STOCK CATEGORY #${cat[0]}: "${cat[1]}" (Session #${freshSeed})
-${refCtx ? `${refCtx}\n` : `ANTI-REPETITION BLACKLIST (NEVER CREATE ANY OF THESE): [${used || 'none'}]`}
-USER TOPIC OVERRIDE (if empty, invent a fresh best-selling cohesive storytelling concept for "${cat[1]}"): "${topic}"
+    const autoRefCat = state.src === 'ref' && $('catMode').value === 'AUTO';
+    const forceBlue = !autoRefCat && isEcoOrGreenConcept(topic, cat[0]);
+    const isCard = state.visualArch === 'card';
+    return `${autoRefCat ? `CATEGORY AUTO-DETECT: Inspect the reference frames and return the BEST official Adobe Stock "categoryId" (integer 1–21) from: ${CATS.map(([i, n]) => `${i}=${n}`).join(', ')}` : `OFFICIAL ADOBE STOCK CATEGORY #${cat[0]}: "${cat[1]}"`} (Session #${freshSeed})
+${refCtx ? `${refCtx}\n` : ''}PERMANENT ANTI-REPEAT BLACKLIST (NEVER CREATE ANY OF THESE): [${used || 'none'}]
+USER TOPIC OVERRIDE (if empty, invent a fresh best-selling cohesive storytelling concept): "${topic}"
 DURATION: ${state.duration} seconds (normalized t in 0..1).
 
-STRICT 6-LAYER STORYTELLING MOTION ARCHITECTURE (NO BASIC BOUNCING ICONS!):
-You are FORBIDDEN from drawing 2–3 disconnected bouncing icons floating on an empty background.
-EVERY generated Canvas 2D script MUST build a cohesive, functional, story-driven commercial motion graphic with ALL 6 visual layers:
-  LAYER 1 — GROUNDED STAGE / CONTAINER: A dark or chroma-safe grounded UI card, isometric stage platform, or crisp glassmorphic panel container with a THICK SOLID DARK OUTER BORDER (ctx.strokeStyle = '#0f172a'; ctx.lineWidth >= 7 * u; opaque 100%) so edges key cleanly with zero fringing.
-  LAYER 2 — INTERNAL MULTI-STOP GRADIENTS & CLIPPED SPECULAR SWEEP: Inside ctx.save() / containerPath / ctx.clip(), paint multi-stop linear/radial gradients, a subtle architectural grid or radial highlight, AND a smooth diagonal specular shine sweep strictly clipped inside the sealed container shape (zero bleed outside the border).
-  LAYER 3 — CONNECTED CAUSE-AND-EFFECT PRIMARY MOTION: Build meaningful functional motion — connected data conduits with traveling pulses, workflow pipeline nodes, interlocking rotating precision gears, or fluid animated progress/telemetry curves (NOT random bouncing!).
-  LAYER 4 — SECONDARY MECHANICAL ANIMATIONS: Add pulsing concentric signal rings, a clipped scanning laser beam sweeping across the card/stage, sliding status pill bars (clean rounded rects, NO text!), or an animated stroke-drawn verification checkmark seal.
-  LAYER 5 — ANTICIPATION, OVERSHOOT & FRAME-0 FLOOR CLAMP: Use smooth easeOutBack / easeInOutCubic easing with staggered timing. Frame t=0 AND final frame t=0.999 MUST be floor-clamped to scale >= 0.78 with the full hero composition clearly visible (NEVER empty screen, NEVER scale 0 on Frame 0).
-  LAYER 6 — ORBITING SPARKLE / DATA-NODE ACCENTS: Include 6 to 8 subtle orbiting 4-point sparkles or crisp solid-stroked data-node accents (opaque dark stroke >= 3*u) arranged cleanly around the stage with ZERO ctx.shadowBlur bleed onto the chroma background.
+VISUAL ARCHITECTURE (${isCard ? 'GROUNDED UI CARD / DEVICE STAGE' : 'OPEN HOLLOW BOLD-OUTLINE FLAT 2D VECTOR — DEFAULT'}):
+${isCard
+  ? `- Build a crisp grounded dark/chroma-safe UI card, terminal, dashboard panel, or isometric device stage with THICK SOLID DARK OUTER BORDER (strokeStyle = '#0f172a', lineWidth >= 7 * u, lineJoin = 'round').
+- Clip multi-stop gradients, subtle grid lines, and diagonal specular shine strictly inside the sealed container path.`
+  : `- DEFAULT TO OPEN HOLLOW BOLD-OUTLINE FLAT 2D VECTOR: Do NOT place a big opaque dark backing circle, rectangle, or card behind HUD rings, magnifying glasses, icons, props, badges, or emblems!
+- Keep the center/interiors open so the chroma key background (#00FF00 Green or #0047FF Blue) shows cleanly inside rings and between elements.
+- Use bold, razor-sharp dark outlines (strokeStyle = '#0f172a', lineWidth = 6*u to 10*u, lineCap = 'round', lineJoin = 'round'), crisp flat vector fills with subtle highlight arcs, and zero mud/halo.`}
+
+MULTI-LAYER EDITABLE CANVAS 2D CONTRACT (4–6 SEPARATE NAMED LAYERS):
+Return a "layers" array with 4 to 6 separate logical layers ordered back-to-front so the user can toggle, drag, scale, rotate, recolor, and reorder each part individually:
+  layers: [{ "name": "Layer Name", "color": "#hex", "drawCode": "const u = Math.min(W, H) / 1080; ..." }, ...]
+- Each layer's drawCode is the body of a pure JS function with parameters (ctx, W, H, t, duration, palette, Easing, layerColor).
+- Origin (0, 0) is ALREADY translated to the stage CENTER! Unit scale: const u = Math.min(W, H) / 1080;
+- Use layerColor as the primary accent/fill inside that layer so live recoloring works cleanly.
+- t is normalized looping time in [0, 1). Use integer cycles (Math.sin(t * Math.PI * 2 * k) or (t * k) % 1) so Frame t=0 and Frame t=0.999 loop seamlessly.
+- Easing provides: clamp(v, min, max), easeOutBack(x) [>=0.78], easeInBack(x) [>=0.78], easeOutCubic(x), easeInOutCubic(x).
+- Frame t=0 and final frame t=0.999 MUST be clearly visible (scale >= 0.78).
+- NEVER use Math.random, Date.now, performance.now, fillText, strokeText, nonzero shadowBlur, images, or external URLs. Balance every ctx.save() with ctx.restore().
+- Clamp all radii/lineWidths >= 0.01. Use single quotes for JS strings inside drawCode so JSON parses cleanly.
+- Ensure real cause-and-effect motion (connected conduits, rotating gears, scanning rings, progress arcs, status pills — NOT disconnected bouncing icons!).
 
 ADOBE STOCK COMPLIANCE RULES:
-1. NO BRAND LOGOS: never draw overlapping red/orange trademark circles, Apple, YouTube, Netflix, Visa, or copyrighted symbols.
-2. NO TEXT OR LETTERS: STRICTLY FORBID ctx.fillText() and ctx.strokeText(), fake words, or letters. Use clean rounded geometric pill bars for UI text placeholders.
-3. NO REALISTIC HUMAN FACES: use stylized faceless geometric UI, objects, mechanisms, or commercial visual metaphors only.
-4. ZERO ctx.shadowBlur: NEVER assign nonzero ctx.shadowBlur anywhere (causes chroma halo). Keep all outer edges razor sharp.
+1. NO BRAND LOGOS: never draw overlapping trademark circles, Apple, YouTube, Visa, or copyrighted symbols.
+2. NO TEXT OR LETTERS: ZERO fillText/strokeText, letters, or numbers. Use geometric rounded pill bars if UI labels are needed.
+3. NO REALISTIC HUMAN FACES: geometric objects, mechanisms, UI, or commercial visual metaphors only.
+4. ZERO ctx.shadowBlur: NEVER assign nonzero ctx.shadowBlur (prevents chroma spill).
 5. CHROMA-SAFE COLORS:
    ${forceBlue
-     ? '- This concept requires green/eco/nature visuals -> set recommendedBg to "blue" (#0047FF) and STRICTLY BAN blue/cobalt/azure/royal-blue hues anywhere in the artwork!'
-     : '- If recommendedBg is "green" (#00FF00), STRICTLY BAN ALL green, emerald, lime, mint, sage, and chartreuse hues (#00ff00, #10b981, #22c55e, #84cc16, #4ade80, #34d399, #16a34a, #059669) on ANY badge, icon, dot, or accent! Use GOLD (#f59e0b / #fbbf24), INDIGO (#4f46e5 / #6366f1), CORAL (#fb7185 / #f43f5e), ROYAL BLUE (#2563eb / #38bdf8), SLATE (#1e293b / #0f172a), and WHITE (#f8fafc).\n   - If your chosen concept genuinely requires green (eco, plants, nature, recycling, finance cash), set recommendedBg to "blue" (#0047FF) and ban blue hues instead.'}
+     ? '- This concept requires green/eco/nature visuals -> set recommendedBg to "blue" (#0047FF) and STRICTLY BAN blue/cobalt/azure/royal-blue hues!'
+     : '- If recommendedBg is "green" (#00FF00), STRICTLY BAN ALL green, emerald, lime, mint, sage, chartreuse hues (#00ff00, #10b981, #22c55e, #84cc16, #4ade80, #34d399)! Use GOLD (#f59e0b / #fbbf24), INDIGO (#4f46e5 / #6366f1), CORAL (#fb7185 / #f43f5e), ROYAL BLUE (#2563eb / #38bdf8), SLATE (#1e293b / #0f172a), WHITE (#f8fafc).\n   - If your concept needs green (eco, plants, nature, cash), set recommendedBg to "blue" (#0047FF) and ban blue hues instead.'}
 6. METADATA HYGIENE:
-   - titleBase: clean descriptive English (40-58 chars), NO trailing numbers (e.g. never "...Background 4"), NO AI/render/4K/HD/fps buzzwords.
-   - keywords: 35-45 strictly relevant lowercase English keywords (zero filler like "video asset", zero brands, zero AI buzzwords).
-
-CODE CONTRACT: write ONLY the body of a pure JS function with parameters (ctx, W, H, t, duration, palette, Easing).
-- Origin (0, 0) is ALREADY translated to the EXACT CENTER of the stage! Unit scale: const u = Math.min(W, H) / 1080;
-- t is normalized looping time in [0, 1). palette = { primary, secondary, accent }.
-- Easing provides: clamp(v, min, max), easeOutBack(x) [floor-clamped >= 0.78], easeInBack(x) [floor-clamped >= 0.78], easeOutCubic(x), easeInOutCubic(x).
-- NEVER use Math.random, Date.now, performance.now, fillText, strokeText, nonzero shadowBlur, images, or external URLs. Balance every ctx.save() with ctx.restore().
-- Clamp all radii/lineWidths >= 0.01 so nothing turns negative or NaN.
-- Use single quotes for JS strings inside drawCode so JSON stays clean.`;
+   - titleBase: clean descriptive English (40-58 chars), NO trailing numbers, NO AI/render/4K/HD/fps buzzwords.
+   - keywords: 35-45 strictly relevant lowercase English keywords (zero filler, zero brands, zero AI buzzwords).`;
   }
 
-  const ADVANCED_CRAFT = `STUDIO 6-LAYER CRAFT STANDARD (Adobe Stock Broadcast Motion Quality):
-- Write 160–280 lines of crisp, modular Canvas 2D code with small helpers at top (rr, star4, gearPath, lerp, clampedScale).
-- Main grounded container/stage should span roughly 680u–1020u wide and 420u–680u tall (stay strictly inside ±440u vertically and ±800u horizontally).
-- Thick solid dark border (strokeStyle = '#0f172a', lineWidth = 8 * u or >= 7 * u, lineJoin = 'round') around the sealed outer container and major mechanical sub-units.
-- Strictly clip Layer 2 multi-stop gradients, subtle architectural grid lines (thin low-contrast strokes inside card), and diagonal specular shine sweep inside the sealed container path.
-- Ensure real cause-and-effect motion in Layer 3 (e.g. packet pulses traveling along bezier conduits into a hub, rotating meshed gears driving a meter, rising telemetry chart activating a status pill).
-- Add 6–8 orbiting/floating crisp 4-point sparkles or solid-stroked data nodes in Layer 6 outside the card, keeping all strokes opaque and zero shadowBlur.
-- SEAMLESS LOOP: every periodic motion uses integer cycles over t in [0, 1) (Math.sin(t * Math.PI * 2 * k) or (t * k) % 1 with integer k >= 1) so Frame t=0 and Frame t=0.999 match seamlessly AND hero scale is >= 0.78 on Frame 0 and final frame.`;
+  const ADVANCED_CRAFT = `STUDIO CRAFT STANDARD (Adobe Stock Broadcast Motion Quality):
+- 4–6 clean, independently movable layers (e.g. Base Frame/Ring, Connected Conduit/Mechanism, Hero Focal Unit, Secondary Signal/Laser, Status Accents, Orbiting Sparkles).
+- Total crisp geometry spanning roughly 540u–960u wide and 420u–680u tall (stay strictly inside ±440u vertically and ±800u horizontally).
+- Thick solid dark borders (strokeStyle = '#0f172a', lineWidth = 6*u to 10*u, lineCap = 'round', lineJoin = 'round') on major silhouettes so edges key cleanly.
+- Ensure real cause-and-effect motion across layers (e.g. traveling packet pulses along paths, interlocking gears, sweeping scanner arc, pulsing rings, rotating reticles).
+- 6–8 orbiting crisp 4-point sparkles or solid-stroked data nodes in the top Accent Layer with zero shadowBlur.
+- SEAMLESS LOOP: integer cycles over t in [0, 1) and hero scale >= 0.78 on Frame 0 and final frame.`;
 
   function buildSimplePrompt(cat) {
     const rules = buildCommonRules(cat);
     const defaultBg = isEcoOrGreenConcept($('manualTopic').value.trim(), cat[0]) ? 'blue' : 'green';
-    return `You are an Elite Adobe Stock Motion Graphics Engineer. Build ONE 100% ORIGINAL, studio-grade, 6-layer storytelling 2D vector looping overlay (NEVER basic bouncing icons!).
+    return `You are an Elite Adobe Stock Motion Graphics Engineer. Build ONE 100% ORIGINAL, studio-grade, MULTI-LAYER 2D vector looping overlay.
 ${rules}
 
-SIMPLE MODE EXECUTION (fast & complete): Implement ALL 6 mandatory visual layers cleanly in 95–165 lines of well-structured JS inside drawCode. Smooth seamless loop with integer cycles of t, Frame 0 & final frame scale >= 0.78, zero fillText/strokeText, zero shadowBlur, thick >= 7*u outer border.
+SIMPLE MODE EXECUTION (fast & complete): Return 4 to 6 clean editable layers (each drawCode 20–55 lines). Smooth seamless loop, zero fillText/strokeText, zero shadowBlur, thick #0f172a strokes.
 Return ONLY a valid raw JSON object:
-{"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"card|isometric|workflow|dashboard","motion":"conduit|gear|scan|progress","recommendedBg":"${defaultBg}","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#4f46e5","titleBase":"Clean Descriptive English Commercial Title","keywords":["relevant","lowercase","keywords"],"drawCode":"const u = Math.min(W, H) / 1080; ..."}`;
+{"categoryId":${Number(cat[0]) || 19},"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"open|card|isometric|workflow","motion":"conduit|gear|scan|progress","recommendedBg":"${defaultBg}","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#4f46e5","titleBase":"Clean Descriptive English Commercial Title","keywords":["relevant","lowercase","keywords"],"layers":[{"name":"Base Ring","color":"#1e293b","drawCode":"const u = Math.min(W, H) / 1080; ..."}]}`;
   }
 
   function buildPlanPrompt(cat) {
     const rules = buildCommonRules(cat);
     const defaultBg = isEcoOrGreenConcept($('manualTopic').value.trim(), cat[0]) ? 'blue' : 'green';
-    return `You are an elite Adobe Stock motion-graphics art director. Create a DETAILED 6-LAYER DESIGN PLAN (no code yet) for ONE 100% unique, story-driven commercial 2D vector looping overlay (NO disconnected bouncing icons!).
+    return `You are an elite Adobe Stock motion-graphics art director. Create a DETAILED 4–6 LAYER DESIGN PLAN (no code yet) for ONE 100% unique commercial 2D vector looping overlay.
 ${rules}
 
 Return ONLY a valid raw JSON object:
-{"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"card|isometric|workflow|dashboard","motion":"conduit|gear|scan|progress","recommendedBg":"${defaultBg}","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#4f46e5","titleBase":"Clean Descriptive English Commercial Title","keywords":["relevant","lowercase","keywords"],"layers":["Explicitly specify Layer 1 (grounded container >=7u border), Layer 2 (clipped gradient/grid/specular sweep), Layer 3 (connected conduits/gears/workflow), Layer 4 (signal rings/laser scan/status pills/checkmark), Layer 5 (easing & Frame 0 scale >=0.78), Layer 6 (6-8 orbiting sparkles/data nodes)"],"motionPlan":["5-7 strings: cause-and-effect motion, t-range, easing, integer seamless loop"],"composition":"container & hero size in u, bounding box in u, border width >=7u, 6-8 accent positions"}`;
+{"categoryId":${Number(cat[0]) || 19},"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"open|card|isometric|workflow","motion":"conduit|gear|scan|progress","recommendedBg":"${defaultBg}","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#4f46e5","titleBase":"Clean Descriptive English Commercial Title","keywords":["relevant","lowercase","keywords"],"layerPlan":["Layer 1: ...","Layer 2: ...","Layer 3: ...","Layer 4: ...","Layer 5: ..."],"motionPlan":["5-7 strings: cause-and-effect motion, t-range, easing, integer seamless loop"],"composition":"size in u, hollow vs card, border width 6u-10u"}`;
   }
 
   function buildCodePrompt(cat, planJson) {
-    return `You are an Elite Adobe Stock Motion Graphics Engineer. Implement this 6-LAYER DESIGN PLAN faithfully as complete, bug-free Canvas 2D drawing code using palette.primary, palette.secondary, palette.accent plus neutrals (#0f172a, #1e293b, #ffffff, #f8fafc, #fbbf24, #4f46e5, #fb7185 as chroma-safe).
+    return `You are an Elite Adobe Stock Motion Graphics Engineer. Implement this DESIGN PLAN faithfully as 4–6 separate editable Canvas 2D layers.
 
 DESIGN PLAN:
 ${planJson}
@@ -1236,11 +1307,11 @@ ${buildCommonRules(cat)}
 
 ${ADVANCED_CRAFT}
 
-Return ONLY a valid raw JSON object: {"drawCode":"full function body here"}`;
+Return ONLY a valid raw JSON object: {"layers":[{"name":"Layer Name","color":"#f59e0b","drawCode":"const u = Math.min(W, H) / 1080; ..."}]}`;
   }
 
   function buildRepairPrompt(cat, planJson, badCode, errMsg) {
-    return `Your 6-layer canvas animation code FAILED automatic quality/compliance testing. Fix EVERY issue completely and return the corrected function body.
+    return `Your multi-layer canvas animation FAILED automatic quality/compliance testing. Fix EVERY issue completely and return the corrected layers array.
 
 TEST FAILURE: ${errMsg}
 
@@ -1254,11 +1325,11 @@ ${ADVANCED_CRAFT}
 BROKEN CODE:
 ${badCode}
 
-Return ONLY a valid raw JSON object: {"drawCode":"full corrected function body"}`;
+Return ONLY a valid raw JSON object: {"layers":[{"name":"Layer Name","color":"#f59e0b","drawCode":"const u = Math.min(W, H) / 1080; ..."}]}`;
   }
 
-  function buildRefinePrompt(cat, planJson, goodCode) {
-    return `This 6-layer canvas animation code PASSED all tests. Upgrade its broadcast visual craft (sharper >=7u container border, richer clipped multi-stop internal gradient & specular sweep, smoother conduit/gear timing, cleaner 6-8 orbiting sparkles) WITHOUT breaking loop seamlessness, Frame 0 scale >= 0.78, chroma-safe colors, or compliance rules. No text, no shadowBlur, no Math.random.
+  function buildRefinePrompt(cat, planJson, goodPayload) {
+    return `This multi-layer canvas animation PASSED all tests. Upgrade its broadcast visual craft (sharper #0f172a strokes, smoother timing, cleaner orbiting sparkles) WITHOUT breaking loop seamlessness, Frame 0 scale >= 0.78, chroma-safe colors, or compliance rules.
 
 ${buildCommonRules(cat)}
 
@@ -1267,10 +1338,10 @@ ${ADVANCED_CRAFT}
 DESIGN PLAN:
 ${planJson}
 
-WORKING CODE:
-${goodCode}
+WORKING LAYERS:
+${goodPayload}
 
-Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`;
+Return ONLY a valid raw JSON object: {"layers":[{"name":"Layer Name","color":"#f59e0b","drawCode":"const u = Math.min(W, H) / 1080; ..."}]}`;
   }
 
   function codePrompt(cat) {
@@ -1659,6 +1730,93 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     if (alertBox) alertBox.classList.add('hidden');
   }
 
+  function makeLayerId() {
+    return 'ly_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function compileLayerObjects(rawLayers, fallbackCode, fallbackTitle, safeArr) {
+    const out = [];
+    if (Array.isArray(rawLayers) && rawLayers.length > 0) {
+      rawLayers.forEach((lr, idx) => {
+        if (!lr || typeof lr.drawCode !== 'string' || !lr.drawCode.trim()) return;
+        const code = lr.drawCode;
+        if (/\b(fillText|strokeText)\b/.test(code)) throw new Error(`Layer "${lr.name || idx + 1}" contains banned fillText/strokeText`);
+        if (/shadowBlur\s*=(?!\s*0(?:\.0+)?\s*[;,\)\n}])/.test(code)) throw new Error(`Layer "${lr.name || idx + 1}" uses nonzero shadowBlur`);
+        if (/Math\.random|Date\.now|performance\.now|new Date/.test(code)) throw new Error(`Layer "${lr.name || idx + 1}" uses non-deterministic code`);
+        const fn = new Function('ctx', 'W', 'H', 't', 'duration', 'palette', 'Easing', 'layerColor', code);
+        const col = /^#[0-9a-f]{6}$/i.test(lr.color || '') ? lr.color : (safeArr[idx % safeArr.length] || '#f59e0b');
+        out.push({
+          id: makeLayerId(),
+          name: String(lr.name || `Layer ${idx + 1}`).slice(0, 36),
+          color: col,
+          visible: true,
+          x: 0,
+          y: 0,
+          scale: 1,
+          rot: 0,
+          code,
+          fn,
+        });
+      });
+    } else if (typeof fallbackCode === 'string' && fallbackCode.trim()) {
+      const fn = new Function('ctx', 'W', 'H', 't', 'duration', 'palette', 'Easing', 'layerColor', fallbackCode);
+      out.push({
+        id: makeLayerId(),
+        name: String(fallbackTitle || 'Main Scene').slice(0, 36),
+        color: safeArr[1] || '#f59e0b',
+        visible: true,
+        x: 0,
+        y: 0,
+        scale: 1,
+        rot: 0,
+        code: fallbackCode,
+        fn,
+      });
+    }
+    if (!out.length) throw new Error('No valid layer drawCode returned');
+    return out;
+  }
+
+  function makeCompositeFnFromLayers(layers) {
+    return (c, W, H, t, dur, pal, ease) => {
+      const uScale = Math.min(W, H) / 1080;
+      for (const lr of layers) {
+        if (!lr.visible || typeof lr.fn !== 'function') continue;
+        c.save();
+        c.translate((lr.x || 0) * uScale, (lr.y || 0) * uScale);
+        if (lr.rot) c.rotate((lr.rot * Math.PI) / 180);
+        if (lr.scale && lr.scale !== 1) c.scale(lr.scale, lr.scale);
+        try {
+          lr.fn(c, W, H, t, dur, pal, ease, lr.color || pal.secondary || '#f59e0b');
+        } catch (err) {
+          console.error('Layer draw error:', lr.name, err);
+        }
+        c.restore();
+      }
+    };
+  }
+
+  function validateLayersOrCode(resObj, recBg, palObj, durationSec, level = 'simple') {
+    const safeArr = [palObj.primary, palObj.secondary, palObj.accent, '#f8fafc'];
+    const layers = compileLayerObjects(resObj?.layers, resObj?.drawCode, resObj?.topicName, safeArr);
+    // Validate combined code via existing visual/seam/chroma pipeline
+    const combinedCode = layers.map((l) => `// ${l.name}\n(function(layerColor){ ${l.code} })('${l.color}');`).join('\n');
+    const v = validateDrawCode(combinedCode, recBg, palObj, durationSec, level);
+    const compFn = makeCompositeFnFromLayers(layers);
+    return Object.assign({}, v, { fn: compFn, mode: 'center', layers, rawCode: combinedCode });
+  }
+
+  function applyDetectedRefCategory(resObj, currentCat) {
+    if (state.src !== 'ref' || $('catMode').value !== 'AUTO') return currentCat;
+    const cid = String(resObj && resObj.categoryId ? parseInt(resObj.categoryId, 10) : '');
+    const found = CATS.find((c) => c[0] === cid);
+    if (found) {
+      showToast(`Vision auto-detected category #${found[0]} — ${found[1]}`, 'info');
+      return found;
+    }
+    return currentCat;
+  }
+
   async function runSimplePipeline(cat, refParts, doReview) {
     const parts = [{ text: buildSimplePrompt(cat) }, ...refParts];
     let lastBad = null;
@@ -1679,8 +1837,12 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
             motion: res.motion || 'loop',
           });
           if (!origCheck.ok) throw new Error(origCheck.reason);
+          if (window.KlorixTracker && window.KlorixTracker.isBlacklisted(res.topicName || res.titleBase || '')) {
+            throw new Error(`Concept "${res.topicName}" is on the anti-repeat blacklist`);
+          }
         }
-        const recBg = effectiveBg(res, cat[0], `${res.topicName || ''} ${res.subject || ''} ${res.titleBase || ''}`);
+        const resolvedCat = applyDetectedRefCategory(res, cat);
+        const recBg = effectiveBg(res, resolvedCat[0], `${res.topicName || ''} ${res.subject || ''} ${res.titleBase || ''}`);
         const safeArr = enforceChromaSafePalette(
           [res.primaryColor || '#1e293b', res.secondaryColor || '#f59e0b', res.accentColor || '#4f46e5', '#f8fafc'],
           recBg
@@ -1689,8 +1851,8 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
         res.secondaryColor = safeArr[1];
         res.accentColor = safeArr[2];
         const palObj = { primary: safeArr[0], secondary: safeArr[1], accent: safeArr[2] };
-        setProgress(Math.max(currentProg, 0.85), 'Validating 6-layer loop & chroma edges…');
-        const v = validateDrawCode(res.drawCode, recBg, palObj, state.duration, 'simple');
+        setProgress(Math.max(currentProg, 0.85), 'Validating multi-layer loop & chroma edges...');
+        const v = validateLayersOrCode(res, recBg, palObj, state.duration, 'simple');
         if (doReview) {
           const rev = await runSelfReview(v.fn, v.mode, recBg, palObj, state.duration, (m) =>
             setProgress(Math.max(currentProg, 0.88), `Review · ${m}`)
@@ -1702,16 +1864,16 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
             continue;
           }
         }
-        return { res, validated: v, recBg, review: lastRev };
+        return { res, validated: v, recBg, review: lastRev, resolvedCat };
       } catch (e) {
         lastBad = e;
       }
     }
-    throw lastBad || new Error('Simple mode could not generate valid animation.');
+    throw lastBad || new Error('Simple mode could not generate valid multi-layer animation.');
   }
 
   async function runAdvancedPipeline(cat, refParts, doReview) {
-    setProgress(0.05, 'Step 1/4 · Planning 6-layer storytelling scene…');
+    setProgress(0.05, 'Step 1/4 · Planning multi-layer scene...');
     let plan = null;
     for (let a = 1; a <= 2 && !plan; a++) {
       try {
@@ -1738,9 +1900,10 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       }
     }
     if (!plan) throw new Error('Design plan could not be created.');
-    setProgress(0.22, 'Step 2/4 · Writing 6-layer animation code…');
+    const resolvedCat = applyDetectedRefCategory(plan, cat);
+    setProgress(0.22, 'Step 2/4 · Writing editable layer scripts...');
 
-    const recBg = effectiveBg(plan, cat[0], `${plan.topicName || ''} ${plan.subject || ''} ${plan.titleBase || ''}`);
+    const recBg = effectiveBg(plan, resolvedCat[0], `${plan.topicName || ''} ${plan.subject || ''} ${plan.titleBase || ''}`);
     const safeArr = enforceChromaSafePalette(
       [plan.primaryColor || '#1e293b', plan.secondaryColor || '#f59e0b', plan.accentColor || '#4f46e5', '#f8fafc'],
       recBg
@@ -1750,42 +1913,43 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     plan.accentColor = safeArr[2];
     const palObj = { primary: safeArr[0], secondary: safeArr[1], accent: safeArr[2] };
     const planJson = JSON.stringify(plan);
-    let code = null;
+    let payload = null;
     let validated = null;
     let lastErr = null;
 
     for (let attempt = 1; attempt <= 2 && !validated; attempt++) {
       try {
         const r = await callGemini(
-          [{ text: buildCodePrompt(cat, planJson) }, ...refParts],
+          [{ text: buildCodePrompt(resolvedCat, planJson) }, ...refParts],
           (m) => setProgress(Math.max(currentProg, attempt === 1 ? 0.34 : 0.56), `Step 2/4 · Coding (${attempt}/2) · ${m}`),
           'code',
           { timeoutMs: 180000, maxTokens: 32768, temperature: 0.6 }
         );
-        if (r && r.drawCode) code = r.drawCode;
+        if (r && (Array.isArray(r.layers) || r.drawCode)) payload = r;
       } catch (e) {
         lastErr = e;
         continue;
       }
-      if (!code) continue;
+      if (!payload) continue;
 
       for (let rep = 0; rep <= 3; rep++) {
         try {
-          setProgress(Math.max(currentProg, 0.52 + rep * 0.06), `Step 3/4 · Strict test${rep ? ` (fix ${rep}/3)` : ''}…`);
-          validated = validateDrawCode(code, recBg, palObj, state.duration, 'advanced');
+          setProgress(Math.max(currentProg, 0.52 + rep * 0.06), `Step 3/4 · Strict test${rep ? ` (fix ${rep}/3)` : ''}...`);
+          validated = validateLayersOrCode(payload, recBg, palObj, state.duration, 'advanced');
           break;
         } catch (ve) {
           lastErr = ve;
           if (rep === 3) break;
           try {
-            setProgress(Math.max(currentProg, 0.54 + rep * 0.06), `Step 3/4 · Auto-repair (${rep + 1}/3)…`);
+            setProgress(Math.max(currentProg, 0.54 + rep * 0.06), `Step 3/4 · Auto-repair (${rep + 1}/3)...`);
+            const badStr = JSON.stringify(payload.layers || payload.drawCode || '').slice(0, 12000);
             const fx = await callGemini(
-              [{ text: buildRepairPrompt(cat, planJson, code, ve.message) }],
+              [{ text: buildRepairPrompt(resolvedCat, planJson, badStr, ve.message) }],
               (m) => setProgress(Math.max(currentProg, 0.56 + rep * 0.06), `Repair ${rep + 1}/3 · ${m}`),
               'code',
               { timeoutMs: 180000, maxTokens: 32768, temperature: 0.3 }
             );
-            if (fx && fx.drawCode) code = fx.drawCode;
+            if (fx && (Array.isArray(fx.layers) || fx.drawCode)) payload = fx;
           } catch (e2) {
             lastErr = e2;
             break;
@@ -1795,22 +1959,21 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     }
     if (!validated) throw lastErr || new Error('Advanced mode validation failed.');
 
-    // Step 4: Polish pass (kept ONLY if it passes strict validation)
     try {
-      setProgress(0.84, 'Step 4/4 · Polishing motion & shading…');
+      setProgress(0.84, 'Step 4/4 · Polishing motion & silhouettes...');
       const pr = await callGemini(
-        [{ text: buildRefinePrompt(cat, planJson, code) }],
+        [{ text: buildRefinePrompt(resolvedCat, planJson, JSON.stringify(payload.layers || payload.drawCode || '').slice(0, 12000)) }],
         (m) => setProgress(0.88, `Step 4/4 · Polish · ${m}`),
         'code',
         { timeoutMs: 180000, maxTokens: 32768, temperature: 0.45 }
       );
-      if (pr && pr.drawCode) {
-        const refined = validateDrawCode(pr.drawCode, recBg, palObj, state.duration, 'advanced');
-        code = pr.drawCode;
+      if (pr && (Array.isArray(pr.layers) || pr.drawCode)) {
+        const refined = validateLayersOrCode(pr, recBg, palObj, state.duration, 'advanced');
+        payload = pr;
         validated = refined;
       }
     } catch {
-      /* keep validated version if polish fails */
+      /* keep validated version */
     }
 
     let lastRev = null;
@@ -1822,7 +1985,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
         showReviewBox(lastRev);
       } catch { /* non-fatal */ }
     }
-    return { res: Object.assign({}, plan, { drawCode: code }), validated, recBg, review: lastRev };
+    return { res: Object.assign({}, plan, payload), validated, recBg, review: lastRev, resolvedCat };
   }
 
   async function generate() {
@@ -1838,10 +2001,12 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     }
     clearKeyRequired();
 
-    const cat = pickCat();
-    $('genStatus').textContent = `Cat #${cat[0]}…`;
+    // FIX Reference Category Override Bug: do NOT force random rotated category when Reference + Auto-rotate is active
+    const autoRefDetect = state.src === 'ref' && $('catMode').value === 'AUTO';
+    let cat = autoRefDetect ? (CATS.find((c) => c[0] === '19') || CATS[18]) : pickCat();
+    $('genStatus').textContent = autoRefDetect ? 'Vision Detect...' : `Cat #${cat[0]}...`;
     $('genBtn').disabled = true;
-    setProgress(0.06, state.genMode === 'advanced' ? 'Starting Advanced 4-step studio…' : 'Generating fresh concept…');
+    setProgress(0.06, state.genMode === 'advanced' ? 'Starting Advanced 4-pass studio...' : 'Generating multi-layer scene...');
     startProgressTicker(0.86);
     let spec = null;
     let usedAiMode = 'demo';
@@ -1852,12 +2017,11 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
         $('aiBox').classList.add('hidden');
         $('genBtn').disabled = false;
         $('genStatus').textContent = 'Ref Needed';
-        setRefStatus('Upload a reference Image / MP4 / WEBM (or fetch a direct media URL) before generating.', 'am');
-        showToast('Upload a reference Image or MP4/WEBM first so Gemini Vision can analyze actual frames.', 'bad');
+        setRefStatus('Upload a reference Image / MP4 / WEBM (or Ctrl+V paste) before generating.', 'am');
+        showToast('Upload or paste a reference frame first so Gemini Vision can analyze pixels.', 'bad');
         return null;
       }
 
-      // Send actual extracted visual keyframes / image directly to Gemini Vision via inlineData (NO raw URLs!)
       const refParts = state.src === 'ref'
         ? state.refs.map((d) => ({ inlineData: { mimeType: 'image/jpeg', data: d } }))
         : [];
@@ -1865,7 +2029,10 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       showReviewBox(null);
 
       if (engine === 'local') {
-        setProgress(0.65, 'Building offline quick template…');
+        setProgress(0.65, 'Building offline quick template...');
+        state.layers = [];
+        state.selectedLayerId = null;
+        if (typeof renderLayerList === 'function') renderLayerList();
         spec = localSpec(cat[0], famPref === 'AI_BEST' || famPref === 'ai_code' ? 'AUTO' : famPref, getUsed());
         usedAiMode = 'local';
       } else if (famPref === 'ai_code' || famPref === 'AI_BEST') {
@@ -1879,10 +2046,12 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
           lastBad = e;
         }
         if (out && out.validated && out.res) {
-          const innerFn = out.validated.fn;
+          if (out.resolvedCat) cat = out.resolvedCat;
           const studioEase = buildStudioEasing(Easing);
-          customDrawFunction = (c, W, H, t, dur, pal) => innerFn(c, W, H, t, dur, pal, studioEase);
-          customDrawMode = out.validated.mode;
+          state.layers = out.validated.layers || [];
+          state.selectedLayerId = state.layers.length ? state.layers[0].id : null;
+          customDrawFunction = (c, W, H, t, dur, pal) => makeCompositeFnFromLayers(state.layers)(c, W, H, t, dur, pal, studioEase);
+          customDrawMode = 'center';
           const safePal = enforceChromaSafePalette(
             [
               out.res.primaryColor || '#1e293b',
@@ -1895,7 +2064,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
           spec = normSpec(
             {
               family: 'ai_code',
-              variant: 'custom',
+              variant: `${state.layers.length} layers`,
               bg: out.recBg,
               palette: safePal,
               titleBase: out.res.titleBase,
@@ -1906,16 +2075,21 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
           );
           spec._meta = {
             subject: out.res.subject || out.res.topicName,
-            layout: out.res.layout || 'center',
+            layout: out.res.layout || state.visualArch,
             motion: out.res.motion || 'loop',
             loopDiff: out.validated.loopDiff,
             review: out.review,
           };
           usedAiMode = 'ai_custom';
+          if (typeof renderLayerList === 'function') renderLayerList();
         } else if (famPref === 'AI_BEST') {
-          setProgress(0.76, 'Refining with Art-Directed Vector Engine…');
+          setProgress(0.76, 'Refining with Art-Directed Vector Engine...');
           const specParts = [{ text: specPrompt(cat, 'AUTO') }, ...refParts];
-          const specRes = await callGemini(specParts, (m) => setProgress(Math.max(currentProg, 0.8), m), 'fast');
+          const specRes = await callGemini(specParts, (m) => setProgress(Math.max(currentProg, 0.8), m), state.src === 'ref' ? 'code' : 'fast');
+          cat = applyDetectedRefCategory(specRes, cat);
+          state.layers = [];
+          state.selectedLayerId = null;
+          if (typeof renderLayerList === 'function') renderLayerList();
           spec = normSpec(specRes, cat[0]);
           usedAiMode = 'ai_catalog';
         } else {
@@ -1923,16 +2097,29 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
         }
       } else {
         const parts = [{ text: specPrompt(cat, famPref) }, ...refParts];
-        const res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.42), m), 'fast');
+        const res = await callGemini(parts, (m) => setProgress(Math.max(currentProg, 0.42), m), state.src === 'ref' ? 'code' : 'fast');
+        cat = applyDetectedRefCategory(res, cat);
         if (famPref !== 'AUTO') res.family = famPref;
+        state.layers = [];
+        state.selectedLayerId = null;
+        if (typeof renderLayerList === 'function') renderLayerList();
         spec = normSpec(res, cat[0]);
         usedAiMode = 'ai_catalog';
       }
 
       stopProgressTicker();
-      setProgress(0.95, 'Preparing preview & Adobe Stock SEO…');
+      setProgress(0.95, 'Preparing preview & Adobe Stock SEO...');
       applySpec(spec, true);
       addUsed(`${spec.topicName} [${signature(spec)}]`);
+      if (window.KlorixTracker) {
+        window.KlorixTracker.logAsset({
+          title: $('seoTitle').value || spec.titleBase || spec.topicName,
+          categoryId: cat[0],
+          categoryName: cat[1],
+          tool: 'Vector Video',
+          status: 'Draft',
+        });
+      }
       if (engine !== 'local') {
         recordOriginality({
           topicName: spec.topicName,
@@ -1946,15 +2133,15 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       }
       if (usedAiMode === 'ai_custom') {
         const ld = spec._meta && typeof spec._meta.loopDiff === 'number' ? ` · Seam ${spec._meta.loopDiff.toFixed(1)}` : '';
-        setEngineBadge('ai', `${state.genMode === 'advanced' ? 'AI Pro' : 'AI Custom'}${ld}`);
+        setEngineBadge('ai', `${state.genMode === 'advanced' ? 'AI Pro' : 'AI Layers'}${ld}`);
       } else if (usedAiMode === 'ai_catalog') {
-        setEngineBadge('ai', 'AI Art-Directed');
+        setEngineBadge('ai', 'AI Catalog');
       } else {
         setEngineBadge('demo', 'Offline Template');
       }
       $('genStatus').textContent = `Cat #${cat[0]} Ready`;
-      setProgress(1, 'Completed!');
-      showToast(`Generated: ${spec.topicName}`, 'ok');
+      setProgress(1, 'Completed');
+      showToast(`Generated: ${spec.topicName} (Cat #${cat[0]})`, 'ok');
     } catch (e) {
       stopProgressTicker();
       $('genStatus').textContent = 'Error';
@@ -2330,12 +2517,28 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
   function loadSamplePreset(key) {
     const p = SAMPLE_PRESETS[key];
     if (!p) return;
-    customDrawFunction = (c, W, H, t, d, pal) => p.fn(c, W, H, t, d, pal, FlatEasing);
+    state.layers = [
+      {
+        id: makeLayerId(),
+        name: p.title.slice(0, 28),
+        color: p.sec || '#f59e0b',
+        visible: true,
+        x: 0,
+        y: 0,
+        scale: 1,
+        rot: 0,
+        code: '',
+        fn: (c, W, H, t, d, pal) => p.fn(c, W, H, t, d, pal, FlatEasing),
+      },
+    ];
+    state.selectedLayerId = state.layers[0].id;
+    customDrawFunction = (c, W, H, t, d, pal) => makeCompositeFnFromLayers(state.layers)(c, W, H, t, d, pal, FlatEasing);
     customDrawMode = 'center';
+    if (typeof renderLayerList === 'function') renderLayerList();
     const spec = normSpec(
       {
         family: 'ai_code',
-        variant: 'custom',
+        variant: '1 layer',
         bg: p.bg || 'green',
         palette: [p.pri, p.sec, p.acc, '#38bdf8'],
         titleBase: p.title,
@@ -2346,7 +2549,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     );
     applySpec(spec, true);
     setEngineBadge('ai', 'Sample Preset');
-    showToast(`Loaded preset: ${p.title}`, 'ok');
+    showToast(`Loaded editable preset: ${p.title}`, 'ok');
   }
   if ($('samplePresetSelect')) {
     $('samplePresetSelect').addEventListener('change', (e) => loadSamplePreset(e.target.value));
@@ -2435,6 +2638,28 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       FAM[spec.family](s2);
     } catch (e) {
       console.error('Render error:', e);
+    }
+    // PREVIEW-ONLY dashed bounding/crosshair guide for selected editable layer (NEVER rendered in MP4 export!)
+    if (__exportFrameIdx < 0 && state.showLayerGuides && spec.family === 'ai_code' && state.selectedLayerId) {
+      const sel = state.layers.find((l) => l.id === state.selectedLayerId);
+      if (sel && sel.visible) {
+        ctx.save();
+        ctx.translate(LW / 2 + (sel.x || 0), LH / 2 + (sel.y || 0));
+        if (sel.rot) ctx.rotate((sel.rot * Math.PI) / 180);
+        const sc = sel.scale || 1;
+        const bw = 360 * sc;
+        const bh = 280 * sc;
+        ctx.strokeStyle = 'rgba(59, 130, 246, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([10, 8]);
+        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(-16, 0); ctx.lineTo(16, 0);
+        ctx.moveTo(0, -16); ctx.lineTo(0, 16);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     ctx.restore();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2685,11 +2910,11 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     const gCat = $('guideCat');
     if (gCat) gCat.textContent = `#${catId} — ${catName}`;
     const gAi = $('guideGenAi');
-    if (gAi) gAi.innerHTML = '<span class="guide-pill uncheck">☐ খালি রাখুন (Uncheck)</span>';
+    if (gAi) gAi.innerHTML = '<span class="guide-pill uncheck">Unchecked</span>';
     const gFic = $('guideFictional');
-    if (gFic) gFic.innerHTML = '<span class="guide-pill uncheck">☐ খালি রাখুন</span>';
+    if (gFic) gFic.innerHTML = '<span class="guide-pill uncheck">Unchecked</span>';
     const gRel = $('guideRelease');
-    if (gRel) gRel.innerHTML = '<span class="guide-pill no">No সিলেক্ট করুন</span>';
+    if (gRel) gRel.innerHTML = '<span class="guide-pill no">No</span>';
   }
 
   function updateSeoCounts() {
@@ -3376,6 +3601,15 @@ ${kwItems}
         Category: parseInt(catId, 10) || 19,
         Releases: '',
       });
+      if (window.KlorixTracker) {
+        window.KlorixTracker.logAsset({
+          title: cleanTitle,
+          categoryId: catId,
+          categoryName: catName,
+          tool: 'Vector Video',
+          status: 'Exported',
+        });
+      }
 
       const url = URL.createObjectURL(new Blob([out], { type: 'video/mp4' }));
       const a = document.createElement('a');
@@ -3430,6 +3664,266 @@ ${kwItems}
   };
 
   /* ================================================================
+     PRO IDE SHELL: RAIL, COLLAPSIBLE DRAWER, LAYERS, DRAG & TRACKER
+  ================================================================ */
+  let activePane = 'generate';
+  function activateRailPane(pane, forceOpen = false) {
+    const shell = $('proShell');
+    if (!shell) return;
+    if (!forceOpen && activePane === pane && !shell.classList.contains('drawer-collapsed')) {
+      shell.classList.add('drawer-collapsed');
+      document.querySelectorAll('.pro-rail .rail-btn').forEach((b) => b.classList.remove('active'));
+      return;
+    }
+    shell.classList.remove('drawer-collapsed');
+    activePane = pane;
+    document.querySelectorAll('.pro-rail .rail-btn').forEach((b) => b.classList.toggle('active', b.dataset.pane === pane));
+    document.querySelectorAll('.pro-drawer .drawer-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === pane));
+  }
+  document.querySelectorAll('.pro-rail .rail-btn').forEach((btn) => {
+    btn.addEventListener('click', () => activateRailPane(btn.dataset.pane, false));
+  });
+  if ($('topTrackerChip')) {
+    $('topTrackerChip').addEventListener('click', () => activateRailPane('tracker', true));
+  }
+
+  // Stage Zoom Controls
+  function setStageZoom(mode) {
+    state.stageZoom = mode;
+    const shell = $('canvasShellPro');
+    const cv = $('stage');
+    if (!shell || !cv) return;
+    if (mode === 'fit') {
+      shell.style.width = '';
+      shell.style.height = '';
+      cv.style.width = '';
+      cv.style.height = '';
+      cv.style.maxWidth = '100%';
+      cv.style.maxHeight = '100%';
+    } else {
+      const pct = mode === '100' ? 1 : 0.75;
+      cv.style.maxWidth = 'none';
+      cv.style.maxHeight = 'none';
+      cv.style.width = Math.round(1280 * pct) + 'px';
+      cv.style.height = Math.round(720 * pct) + 'px';
+      shell.style.width = cv.style.width;
+      shell.style.height = cv.style.height;
+    }
+  }
+  if ($('stageZoomFit')) $('stageZoomFit').onclick = () => setStageZoom('fit');
+  if ($('stageZoom75')) $('stageZoom75').onclick = () => setStageZoom('75');
+  if ($('stageZoom100')) $('stageZoom100').onclick = () => setStageZoom('100');
+
+  // Editable Layers Stack UI
+  function syncLayerProps() {
+    const sel = state.layers.find((l) => l.id === state.selectedLayerId);
+    const nameEl = $('layerSelectedName');
+    const colInp = $('layerColorInp');
+    if (!sel) {
+      if (nameEl) nameEl.textContent = state.layers.length ? 'Select a layer above' : 'No layers loaded';
+      return;
+    }
+    if (nameEl) nameEl.textContent = sel.name;
+    if (colInp && /^#[0-9a-f]{6}$/i.test(sel.color || '')) colInp.value = sel.color;
+    if ($('layerXR')) $('layerXR').value = Math.round(sel.x || 0);
+    if ($('layerYR')) $('layerYR').value = Math.round(sel.y || 0);
+    if ($('layerScaleR')) $('layerScaleR').value = Math.round((sel.scale || 1) * 100);
+    if ($('layerRotR')) $('layerRotR').value = Math.round(sel.rot || 0);
+    if ($('layerXVal')) $('layerXVal').textContent = String(Math.round(sel.x || 0));
+    if ($('layerYVal')) $('layerYVal').textContent = String(Math.round(sel.y || 0));
+    if ($('layerScaleVal')) $('layerScaleVal').textContent = Math.round((sel.scale || 1) * 100) + '%';
+    if ($('layerRotVal')) $('layerRotVal').textContent = Math.round(sel.rot || 0) + '°';
+  }
+
+  function renderLayerList() {
+    const listEl = $('layerList');
+    const badgeEl = $('layerCountBadge');
+    if (badgeEl) badgeEl.textContent = String(state.layers.length);
+    if (!listEl) return;
+    if (!state.layers.length) {
+      listEl.innerHTML = '<div class="muted-txt" style="padding:8px 4px;">Generate an AI scene or load a starter preset to edit layers.</div>';
+      syncLayerProps();
+      return;
+    }
+    // Display top-most layer first in stack (standard creative suite convention)
+    listEl.innerHTML = state.layers
+      .slice()
+      .reverse()
+      .map((l) => {
+        const isSel = l.id === state.selectedLayerId;
+        const safeName = String(l.name || 'Layer').replace(/</g, '&lt;');
+        return `<div class="layer-row${isSel ? ' selected' : ''}${l.visible ? '' : ' hidden-layer'}" data-lid="${l.id}">
+          <span class="layer-dot" style="background:${l.color || '#f59e0b'};"></span>
+          <span class="layer-name">${safeName}</span>
+          <button type="button" class="layer-eye" data-eye="${l.id}" title="${l.visible ? 'Hide layer' : 'Show layer'}">
+            ${l.visible
+              ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>'
+              : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>'}
+          </button>
+        </div>`;
+      })
+      .join('');
+    listEl.querySelectorAll('.layer-row').forEach((row) => {
+      row.onclick = (e) => {
+        if (e.target.closest('[data-eye]')) return;
+        state.selectedLayerId = row.dataset.lid;
+        renderLayerList();
+      };
+    });
+    listEl.querySelectorAll('[data-eye]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const lr = state.layers.find((x) => x.id === btn.dataset.eye);
+        if (lr) {
+          lr.visible = !lr.visible;
+          renderLayerList();
+        }
+      };
+    });
+    if ($('stage')) $('stage').classList.toggle('draggable-layer', state.layers.length > 0);
+    syncLayerProps();
+  }
+
+  function mutateSelectedLayer(fn) {
+    const sel = state.layers.find((l) => l.id === state.selectedLayerId);
+    if (!sel) return;
+    fn(sel);
+    syncLayerProps();
+  }
+
+  if ($('showGuidesChk')) $('showGuidesChk').onchange = (e) => { state.showLayerGuides = e.target.checked; };
+  if ($('layerXR')) $('layerXR').oninput = (e) => mutateSelectedLayer((l) => { l.x = Number(e.target.value) || 0; });
+  if ($('layerYR')) $('layerYR').oninput = (e) => mutateSelectedLayer((l) => { l.y = Number(e.target.value) || 0; });
+  if ($('layerScaleR')) $('layerScaleR').oninput = (e) => mutateSelectedLayer((l) => { l.scale = (Number(e.target.value) || 100) / 100; });
+  if ($('layerRotR')) $('layerRotR').oninput = (e) => mutateSelectedLayer((l) => { l.rot = Number(e.target.value) || 0; });
+  if ($('layerColorInp')) $('layerColorInp').oninput = (e) => {
+    mutateSelectedLayer((l) => { l.color = e.target.value; });
+    renderLayerList();
+  };
+  document.querySelectorAll('.layer-nudge').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      const step = e.shiftKey ? 8 : 1;
+      const [dx, dy] = (btn.dataset.ln || '0,0').split(',').map(Number);
+      mutateSelectedLayer((l) => {
+        l.x = Math.max(-640, Math.min(640, (l.x || 0) + dx * step));
+        l.y = Math.max(-420, Math.min(420, (l.y || 0) + dy * step));
+      });
+    });
+  });
+  if ($('layerUpBtn')) $('layerUpBtn').onclick = () => {
+    const idx = state.layers.findIndex((l) => l.id === state.selectedLayerId);
+    if (idx >= 0 && idx < state.layers.length - 1) {
+      const tmp = state.layers[idx];
+      state.layers[idx] = state.layers[idx + 1];
+      state.layers[idx + 1] = tmp;
+      renderLayerList();
+    }
+  };
+  if ($('layerDownBtn')) $('layerDownBtn').onclick = () => {
+    const idx = state.layers.findIndex((l) => l.id === state.selectedLayerId);
+    if (idx > 0) {
+      const tmp = state.layers[idx];
+      state.layers[idx] = state.layers[idx - 1];
+      state.layers[idx - 1] = tmp;
+      renderLayerList();
+    }
+  };
+  if ($('layerDupBtn')) $('layerDupBtn').onclick = () => {
+    const idx = state.layers.findIndex((l) => l.id === state.selectedLayerId);
+    if (idx < 0) return;
+    const src = state.layers[idx];
+    const copy = Object.assign({}, src, {
+      id: makeLayerId(),
+      name: (src.name + ' Copy').slice(0, 36),
+      x: (src.x || 0) + 32,
+      y: (src.y || 0) + 24,
+    });
+    state.layers.splice(idx + 1, 0, copy);
+    state.selectedLayerId = copy.id;
+    renderLayerList();
+    showToast(`Duplicated "${src.name}"`, 'ok');
+  };
+  function deleteSelectedLayer() {
+    if (!state.selectedLayerId || !state.layers.length) return;
+    const idx = state.layers.findIndex((l) => l.id === state.selectedLayerId);
+    if (idx < 0) return;
+    const removed = state.layers.splice(idx, 1)[0];
+    state.selectedLayerId = state.layers.length ? state.layers[Math.min(idx, state.layers.length - 1)].id : null;
+    renderLayerList();
+    showToast(`Removed layer "${removed.name}"`, 'info');
+  }
+  if ($('layerDelBtn')) $('layerDelBtn').onclick = deleteSelectedLayer;
+  if ($('resetAllLayersBtn')) $('resetAllLayersBtn').onclick = () => {
+    state.layers.forEach((l) => {
+      l.x = 0; l.y = 0; l.scale = 1; l.rot = 0; l.visible = true;
+    });
+    renderLayerList();
+    showToast('Reset all layer transforms and visibility.', 'info');
+  };
+
+  // Interactive click & drag on preview stage to move selected layer
+  let dragState = null;
+  stage.addEventListener('pointerdown', (e) => {
+    if (!state.spec || !state.layers.length || !state.selectedLayerId) return;
+    const sel = state.layers.find((l) => l.id === state.selectedLayerId);
+    if (!sel) return;
+    const rect = stage.getBoundingClientRect();
+    dragState = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: sel.x || 0,
+      origY: sel.y || 0,
+      scaleX: LW / Math.max(1, rect.width),
+      scaleY: LH / Math.max(1, rect.height),
+    };
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragState) return;
+    const dx = (e.clientX - dragState.startX) * dragState.scaleX;
+    const dy = (e.clientY - dragState.startY) * dragState.scaleY;
+    mutateSelectedLayer((l) => {
+      l.x = Math.max(-640, Math.min(640, Math.round(dragState.origX + dx / Math.max(0.2, state.scale))));
+      l.y = Math.max(-420, Math.min(420, Math.round(dragState.origY + dy / Math.max(0.2, state.scale))));
+    });
+  });
+  stage.addEventListener('pointerup', () => { dragState = null; });
+  stage.addEventListener('pointercancel', () => { dragState = null; });
+
+  // Keyboard shortcuts (Delete/Backspace, Arrows w/ Shift=8px, Space)
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedLayerId && state.layers.length) {
+      e.preventDefault();
+      deleteSelectedLayer();
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      state.playing = !state.playing;
+      if ($('playBtn')) $('playBtn').textContent = state.playing ? 'Pause' : 'Play';
+    } else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && state.selectedLayerId) {
+      e.preventDefault();
+      const step = e.shiftKey ? 8 : 1;
+      mutateSelectedLayer((l) => {
+        if (e.key === 'ArrowLeft') l.x = Math.max(-640, (l.x || 0) - step);
+        if (e.key === 'ArrowRight') l.x = Math.min(640, (l.x || 0) + step);
+        if (e.key === 'ArrowUp') l.y = Math.max(-420, (l.y || 0) - step);
+        if (e.key === 'ArrowDown') l.y = Math.min(420, (l.y || 0) + step);
+      });
+    }
+  });
+
+  // Mount unified Portfolio & Anti-Repeat Tracker
+  if (window.KlorixTracker) {
+    const syncTopCount = (stats) => {
+      if ($('trackerCountTop')) $('trackerCountTop').textContent = String(stats.total);
+    };
+    window.KlorixTracker.onUpdate(syncTopCount);
+    syncTopCount(window.KlorixTracker.getStats());
+    window.KlorixTracker.mountTrackerPanel($('trackerPanelRoot'), showToast);
+  }
+
+  /* ================================================================
      INIT
   ================================================================ */
   fillCats();
@@ -3440,7 +3934,8 @@ ${kwItems}
   updateKeyBadges();
   setGenMode(state.genMode);
   applySpec(localSpec('19', 'icon', getUsed()), true);
-  setEngineBadge('demo', getKeys().length ? 'Demo — Click Generate' : 'Demo — Connect API Key');
+  renderLayerList();
+  setEngineBadge('demo', getKeys().length ? 'Demo — Ready' : 'Connect API Key');
   requestAnimationFrame(previewLoop);
 
   if ($('saveKeysBtn')) {

@@ -46,34 +46,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./motion/pro-suite.css" />
+  <script src="./motion/portfolio-tracker.js"></script>
   <style>
     :root { color-scheme: dark; }
-    body {
-      background: #0b0c0f;
-      color: #e4e4e7;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    .font-mono, .tabular-nums {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-variant-numeric: tabular-nums;
-    }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0d0f13; }
-    ::-webkit-scrollbar-thumb { background: #272b35; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #3b4150; }
     .studio-panel {
-      background: #121418;
-      border: 1px solid #22262f;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+      background: rgba(23, 29, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .checker-bg {
-      background-color: #08090c;
+      background-color: #080a10;
       background-image:
-        linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
-        linear-gradient(-45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
-        linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%);
+        linear-gradient(45deg, rgba(255, 255, 255, 0.028) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255, 255, 255, 0.028) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.028) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.028) 75%);
       background-size: 20px 20px;
       background-position: 0 0, 0 10px, 10px -10px, -10px 0;
     }
@@ -81,125 +68,202 @@
       border-color: #3b82f6 !important;
       background: rgba(59, 130, 246, 0.08) !important;
     }
+    .tagger-stage-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .img-zoom-seg {
+      display: inline-flex;
+      background: #090c12;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 5px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .img-zoom-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .img-zoom-btn:hover { color: #e6ebf2; }
+    .img-zoom-btn.active {
+      background: #2563eb;
+      color: #fff;
+    }
+    #previewFrame.zoomed {
+      cursor: grab;
+    }
+    #previewFrame.zoomed.panning {
+      cursor: grabbing;
+    }
+    #previewImage {
+      transform-origin: center center;
+      will-change: transform;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .tagger-topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    @media (max-width: 1023px) {
+      .tagger-stage-scroll { overflow-y: visible; }
+      .pro-topbar { height: auto; flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="pro-ide-body">
 
-  <!-- WORKSPACE TOOLBAR -->
-  <div class="sticky top-0 z-30 border-b border-[#22262f] bg-[#0e1014]/95 backdrop-blur-sm px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-400">
-      <span class="font-semibold tracking-tight text-zinc-100">Image Tagger Studio</span>
-      <span aria-hidden="true" class="text-zinc-700">|</span>
-      <span id="topQueueSummary" class="font-mono text-zinc-400">0 images loaded</span>
-      <span aria-hidden="true" class="text-zinc-700">|</span>
-      <span class="text-zinc-500">Key: <strong id="activeKeyBadge" class="font-mono text-zinc-200">None</strong></span>
+  <!-- SLIM TOP STATUS STRIP (40px) -->
+  <header class="pro-topbar">
+    <div class="pro-topbar-left">
+      <span class="pro-module-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+        Image Tagger
+      </span>
+      <span class="pro-divider"></span>
+      <span id="topQueueSummary" class="pro-chip mono">0 images loaded</span>
+      <span class="pro-divider"></span>
+      <span class="pro-chip">Key: <strong id="activeKeyBadge" class="mono text-zinc-200">None</strong></span>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="pro-topbar-right tagger-topbar-actions">
+      <button type="button" class="pro-chip" id="topTrackerChip" style="cursor:pointer;" title="Open Portfolio &amp; Anti-Repeat Tracker">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+        Tracker: <strong id="trackerCountTop" class="mono">0</strong>
+      </button>
       <button id="exportCsvBtn" type="button" disabled
-        class="px-3 py-1.5 rounded-md border border-[#2c313c] bg-[#161920] hover:bg-[#1e222b] disabled:opacity-40 text-zinc-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        class="px-2.5 py-1 rounded-md border border-[#2b3446] bg-[#171d2a] hover:bg-[#1e2536] disabled:opacity-40 text-zinc-200 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
         Export CSV
       </button>
       <button id="topSelectAllBtn" type="button" disabled
-        class="px-3 py-1.5 rounded-md border border-[#2c313c] bg-[#161920] hover:bg-[#1e222b] disabled:opacity-40 text-zinc-200 font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        class="px-2.5 py-1 rounded-md border border-[#2b3446] bg-[#171d2a] hover:bg-[#1e2536] disabled:opacity-40 text-zinc-200 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
         Select All
       </button>
       <button id="downloadAllBtn" type="button" disabled
-        class="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
+        class="px-3 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed">
         Download Selected (0)
       </button>
     </div>
-  </div>
+  </header>
 
-  <!-- MAIN 3-COLUMN WORKSPACE -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 w-full">
+  <!-- 4-COLUMN NO-SCROLL DESKTOP IDE -->
+  <main id="proShell" class="pro-shell">
 
-    <!-- LEFT SIDEBAR (COL 1-3): SHARED API KEYS + IMAGE UPLOAD QUEUE -->
-    <aside class="lg:col-span-3 flex flex-col gap-4 min-w-0">
+    <!-- 1. FAR-LEFT VERTICAL TOOL RAIL (56px) -->
+    <nav class="pro-rail" aria-label="Image tagger tools">
+      <button type="button" class="rail-btn" data-pane="keys" title="API Keys &amp; Vision Model">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+        <span>Keys</span>
+      </button>
+      <button type="button" class="rail-btn active" data-pane="queue" title="Image Upload Queue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+        <span>Queue</span>
+      </button>
+      <button type="button" class="rail-btn" data-pane="tracker" title="Portfolio &amp; Anti-Repeat Tracker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+        <span>Tracker</span>
+      </button>
+    </nav>
 
-      <!-- API CONFIGURATION -->
-      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">API Configuration</h2>
-          <span id="keyCountBadge" class="text-[11px] font-mono text-zinc-500">0 keys</span>
+    <!-- 2. COLLAPSIBLE LEFT TOOL DRAWER (310px) -->
+    <aside class="pro-drawer" aria-label="Image tagger drawer">
+
+      <!-- PANE: API KEYS -->
+      <section class="drawer-pane" data-pane="keys">
+        <div class="drawer-head">
+          <span class="drawer-title">API Configuration</span>
+          <span id="keyCountBadge" class="text-[11px] font-mono text-zinc-400">0 keys</span>
         </div>
 
-        <textarea id="apiKeysInput" rows="2" placeholder="Paste Gemini API keys (one per line)"
-          class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs font-mono text-emerald-300 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 resize-y"></textarea>
+        <div class="studio-panel rounded-lg p-3 flex flex-col gap-2.5">
+          <textarea id="apiKeysInput" rows="3" placeholder="Paste Gemini API keys (one per line)"
+            class="w-full rounded-md bg-[#090c12] border border-[#263042] p-2 text-xs font-mono text-emerald-300 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 resize-y"></textarea>
 
-        <div>
-          <label for="geminiModelSelect" class="block text-[11px] font-medium text-zinc-400 mb-1">
-            Vision Engine
-          </label>
-          <select id="geminiModelSelect"
-            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500">
-            <option value="AUTO_36_35">Smart Auto (Fastest Free: 3.5-lite → 3.1-lite → 3-flash)</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest Free ~1s)</option>
-            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Ultra Fast Free ~1s)</option>
-            <option value="gemini-3-flash-preview">gemini-3-flash-preview (Fast Free ~1.4s)</option>
-            <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Fast Free ~1.5s)</option>
-            <option value="gemini-3.1-flash-lite-preview">gemini-3.1-flash-lite-preview (Free ~2.5s)</option>
-            <option value="gemini-3.5-flash">gemini-3.5-flash (Free)</option>
-            <option value="gemini-3.7-flash">gemini-3.7-flash (Free, Slower)</option>
-            <option value="gemini-3.6-flash">gemini-3.6-flash (Free, Slower)</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
-            <option value="CUSTOM">Custom Model...</option>
-          </select>
-          <input id="customModelInput" type="text" placeholder="e.g. gemini-3.5-flash-lite"
-            class="hidden w-full mt-2 rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-blue-500" />
+          <div>
+            <label for="geminiModelSelect" class="block text-[11px] font-medium text-zinc-400 mb-1">
+              Vision Engine
+            </label>
+            <select id="geminiModelSelect"
+              class="w-full rounded-md bg-[#090c12] border border-[#263042] px-2.5 py-1.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-blue-500">
+              <option value="AUTO_36_35">Smart Auto (Fastest Free: 3.5-lite → 3.1-lite → 3-flash)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest Free ~1s)</option>
+              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Ultra Fast Free ~1s)</option>
+              <option value="gemini-3-flash-preview">gemini-3-flash-preview (Fast Free ~1.4s)</option>
+              <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Fast Free ~1.5s)</option>
+              <option value="gemini-3.1-flash-lite-preview">gemini-3.1-flash-lite-preview (Free ~2.5s)</option>
+              <option value="gemini-3.5-flash">gemini-3.5-flash (Free)</option>
+              <option value="gemini-3.7-flash">gemini-3.7-flash (Free, Slower)</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash (Free, Slower)</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+              <option value="CUSTOM">Custom Model...</option>
+            </select>
+            <input id="customModelInput" type="text" placeholder="e.g. gemini-3.5-flash-lite"
+              class="hidden w-full mt-2 rounded-md bg-[#090c12] border border-[#263042] px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="saveKeysBtn" type="button"
+              class="py-1.5 px-3 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
+              Save Keys
+            </button>
+            <button id="testKeysBtn" type="button"
+              class="py-1.5 px-3 rounded-md bg-[#171d2a] hover:bg-[#1e2536] border border-[#2b3446] text-zinc-200 font-medium text-xs transition-colors whitespace-nowrap cursor-pointer">
+              Ping Test
+            </button>
+          </div>
+
+          <div id="keyTestResultBox"
+            class="hidden rounded-md bg-[#090c12] border border-[#222c3c] p-2.5 text-[11px] font-mono text-zinc-300 max-h-36 overflow-y-auto leading-relaxed"></div>
         </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button id="saveKeysBtn" type="button"
-            class="py-1.5 px-3 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition-colors whitespace-nowrap cursor-pointer">
-            Save Keys
-          </button>
-          <button id="testKeysBtn" type="button"
-            class="py-1.5 px-3 rounded-md bg-[#191c24] hover:bg-[#222631] border border-[#2b303c] text-zinc-200 font-medium text-xs transition-colors whitespace-nowrap cursor-pointer">
-            Ping Test
-          </button>
-        </div>
-
-        <div id="keyTestResultBox"
-          class="hidden rounded-md bg-[#090a0d] border border-[#22262f] p-2.5 text-[11px] font-mono text-zinc-300 max-h-28 overflow-y-auto leading-relaxed"></div>
       </section>
 
-      <!-- IMAGE QUEUE -->
-      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3 flex-1 min-h-[340px]">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Image Queue</h2>
+      <!-- PANE: IMAGE QUEUE -->
+      <section class="drawer-pane active" data-pane="queue">
+        <div class="drawer-head">
+          <span class="drawer-title">Image Queue</span>
           <button id="clearQueueBtn" type="button" disabled
-            class="text-[11px] text-zinc-500 hover:text-rose-400 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            class="text-[11px] text-zinc-400 hover:text-rose-400 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
             Clear All
           </button>
         </div>
 
-        <!-- Drag & Drop Zone -->
         <label id="dropZone" for="imageFileInput"
-          class="rounded-md border border-dashed border-[#303644] hover:border-blue-500/80 bg-[#090a0d] p-3.5 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1">
-          <svg class="w-5 h-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+          class="rounded-md border border-dashed border-[#303c52] hover:border-blue-500/80 bg-[#090c12] p-3 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-1">
+          <svg class="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
           </svg>
           <span class="text-xs font-medium text-zinc-200">Import Images</span>
-          <span class="text-[11px] text-zinc-500">Drop JPG, PNG, WEBP or click to browse</span>
+          <span class="text-[10.5px] text-zinc-500">Drop JPG, PNG, WEBP or click to browse</span>
           <input id="imageFileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
         </label>
 
         <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
           <label class="inline-flex items-center gap-2 cursor-pointer select-none">
             <input id="autoScanToggle" type="checkbox" checked class="accent-blue-500 rounded w-3.5 h-3.5" />
-            <span>Auto-analyze on import</span>
+            <span>Auto-analyze</span>
           </label>
           <button id="scanAllPendingBtn" type="button" disabled
-            class="px-2.5 py-1 rounded-md bg-[#191c24] hover:bg-[#222631] border border-[#2c313c] text-zinc-200 font-medium disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
+            class="px-2.5 py-1 rounded-md bg-[#171d2a] hover:bg-[#1e2536] border border-[#2b3446] text-zinc-200 font-medium disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed">
             Scan Pending
           </button>
         </div>
 
-        <!-- Selective Download Bar -->
         <div id="queueSelectionBar"
-          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#090a0d] border border-[#22262f] text-[11px]">
+          class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[#090c12] border border-[#222c3c] text-[11px]">
           <label class="inline-flex items-center gap-2 text-zinc-300 font-medium cursor-pointer select-none">
             <input id="selectAllReadyCheckbox" type="checkbox" disabled class="accent-emerald-500 w-3.5 h-3.5 rounded" />
             <span>Select All</span>
@@ -207,44 +271,52 @@
           <span id="selectedCountHint" class="font-mono text-[10px] text-zinc-500 tabular-nums">0 selected</span>
         </div>
 
-        <!-- Queue List -->
-        <div id="queueList" class="flex-1 overflow-y-auto space-y-1.5 max-h-[380px] pr-0.5">
-          <div class="py-8 px-3 text-center text-xs text-zinc-500 border border-[#22262f] bg-[#090a0d] rounded-md">
-            কোনো ইমেজ আপলোড করা হয়নি। উপরে ছবি ড্রপ করলে অটোমেটিক স্ক্যান শুরু হবে।
+        <div id="queueList" class="flex-1 overflow-y-auto space-y-1.5 min-h-[180px] pr-0.5">
+          <div class="py-8 px-3 text-center text-xs text-zinc-500 border border-[#222c3c] bg-[#090c12] rounded-md">
+            No images uploaded yet. Drop JPG, PNG, or WEBP files above to begin Adobe Stock analysis.
           </div>
         </div>
       </section>
+
+      <!-- PANE: PORTFOLIO TRACKER -->
+      <section class="drawer-pane" data-pane="tracker">
+        <div class="drawer-head">
+          <span class="drawer-title">Portfolio Tracker</span>
+        </div>
+        <div id="trackerPanelRoot"></div>
+      </section>
     </aside>
 
-    <!-- CENTER STAGE (COL 4-8): IMAGE PREVIEW + EXPORT PIPELINE -->
-    <section class="lg:col-span-5 flex flex-col gap-4 min-w-0">
-
-      <!-- PREVIEW FRAME -->
-      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="min-w-0">
-            <h2 id="activeFileNameLabel" class="text-sm font-semibold text-zinc-100 truncate">
-              No image selected
-            </h2>
-            <p id="activeSpecLine" class="text-[11px] font-mono text-zinc-500 mt-0.5">
-              Import an image to inspect dimensions, acceptance score &amp; export settings
-            </p>
-          </div>
-          <span id="activeStatusText" class="text-xs font-mono font-semibold text-zinc-500 shrink-0">
-            Idle
+    <!-- 3. FLEXIBLE CENTER STAGE -->
+    <section class="pro-stage" aria-label="Image preview and export">
+      <div class="stage-toolbar">
+        <div class="min-w-0 flex items-center gap-2">
+          <span id="activeFileNameLabel" class="stage-concept-name truncate">No image selected</span>
+          <span id="activeSpecLine" class="text-[10.5px] font-mono text-zinc-500 truncate hidden sm:inline">
+            Import an image to inspect sharpness, MP &amp; export settings
           </span>
         </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="img-zoom-seg" role="group" aria-label="Preview zoom">
+            <button type="button" class="img-zoom-btn active" data-zoom="1">Fit</button>
+            <button type="button" class="img-zoom-btn" data-zoom="1.75" title="100% Detail Inspection">100%</button>
+            <button type="button" class="img-zoom-btn" data-zoom="2.5" title="200% Edge Inspection">200%</button>
+          </div>
+          <span id="activeStatusText" class="text-[11px] font-mono font-semibold text-zinc-400">Idle</span>
+        </div>
+      </div>
 
-        <!-- Preview Viewport -->
+      <div class="tagger-stage-scroll">
+        <!-- Preview Viewport w/ 100%/200% Zoom + Drag Pan -->
         <div id="previewFrame"
-          class="relative w-full aspect-[4/3] rounded-md overflow-hidden border border-[#22262f] checker-bg flex items-center justify-center">
-          <div id="emptyStageState" class="text-center px-6 max-w-sm space-y-2">
+          class="relative w-full aspect-[4/3] max-h-[56vh] rounded-md overflow-hidden border border-[#222c3c] checker-bg flex items-center justify-center shrink-0">
+          <div id="emptyStageState" class="text-center px-6 max-w-md space-y-2">
             <p class="text-sm font-semibold text-zinc-200">Stock Image Inspector &amp; Tagger</p>
             <p class="text-xs text-zinc-400 leading-relaxed">
-              যেকোনো ইমেজ আপলোড করুন—টুলটি ছবিটি বিশ্লেষণ করে এক্সেপ্ট সম্ভাবনা, ক্যাটাগরি, কমার্শিয়াল টাইটেল, ৪৮+ কিওয়ার্ড ও Adobe Stock গাইড বসিয়ে দেবে।
+              Import images to inspect 100% edge sharpness, auto-upscale below 4.5 MP cleanly, generate strict Adobe Stock metadata, and embed binary APP1 XMP + APP13 IPTC headers.
             </p>
             <button id="emptyUploadTrigger" type="button"
-              class="mt-2 px-4 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition-colors cursor-pointer">
+              class="mt-2 px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-colors cursor-pointer">
               Import Image(s)
             </button>
           </div>
@@ -254,8 +326,8 @@
 
           <!-- Clean Matte Studio Scanning Progress Overlay -->
           <div id="scanningOverlay"
-            class="hidden absolute inset-0 bg-[#08090c]/85 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center pointer-events-none">
-            <div class="relative z-10 w-full max-w-sm px-4 py-3.5 rounded-lg bg-[#121418] border border-[#2c313c] shadow-2xl space-y-2.5 text-left">
+            class="hidden absolute inset-0 bg-[#080a10]/85 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center pointer-events-none">
+            <div class="relative z-10 w-full max-w-sm px-4 py-3.5 rounded-lg bg-[#111620] border border-[#2b3446] shadow-2xl space-y-2.5 text-left">
               <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0">
                   <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Analyzing Image</div>
@@ -267,169 +339,163 @@
                   0%
                 </div>
               </div>
-              <div class="w-full h-1.5 rounded-full bg-[#22262f] overflow-hidden">
+              <div class="w-full h-1.5 rounded-full bg-[#222c3c] overflow-hidden">
                 <div id="scanProgressBar" class="h-full rounded-full bg-blue-500 transition-all duration-200" style="width: 0%"></div>
               </div>
               <div id="scanStepHint" class="text-[10px] font-mono text-zinc-500 truncate">
-                Detecting subject, acceptance probability &amp; commercial keywords
+                Detecting subject, sharpness, artifacts &amp; commercial keywords
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Resolution Notice (shown if source < 4MP) -->
+        <!-- Resolution Notice (shown if source < 4.5MP) -->
         <div id="mpWarningBox"
-          class="hidden rounded-md bg-amber-500/8 border border-amber-500/25 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">
+          class="hidden rounded-md bg-amber-500/8 border border-amber-500/25 px-3 py-2 text-[11px] text-amber-200 leading-relaxed shrink-0">
         </div>
 
         <!-- Error Box -->
         <div id="scanErrorBox"
-          class="hidden rounded-md bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-200 leading-relaxed">
-        </div>
-      </div>
-
-      <!-- EXPORT CONTROLS & ACTION BAR -->
-      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Export Settings &amp; XMP</h3>
-          <span id="exportFormatMeta" class="text-[11px] font-mono text-zinc-400">
-            JPEG 98% · XMP APP1 + IPTC APP13
-          </span>
+          class="hidden rounded-md bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-200 leading-relaxed shrink-0">
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label for="exportScaleMode" class="block text-[11px] font-medium text-zinc-400 mb-1">
-              Output Resolution
+        <!-- EXPORT CONTROLS & ACTION BAR -->
+        <div class="studio-panel rounded-lg p-3 flex flex-col gap-2.5 shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Export Settings &amp; XMP</h3>
+            <span id="exportFormatMeta" class="text-[11px] font-mono text-zinc-400">
+              JPEG 98% · XMP APP1 + IPTC APP13
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label for="exportScaleMode" class="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                Output Resolution
+              </label>
+              <select id="exportScaleMode"
+                class="w-full rounded-md bg-[#090c12] border border-[#263042] px-2 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+                <option value="AUTO_4MP">Auto Stock 4.5MP+ (Upscale if &lt; 4.5MP)</option>
+                <option value="ORIGINAL">Original Resolution</option>
+                <option value="UPSCALE_8MP">Upscale ~8.5 MP (High Detail)</option>
+                <option value="UPSCALE_16MP">Upscale ~16 MP (Ultra Stock)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="scanHintInput" class="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                Optional Context Note (for Re-scan)
+              </label>
+              <input id="scanHintInput" type="text" placeholder="e.g. minimalist vector, isolated on white..."
+                class="w-full rounded-md bg-[#090c12] border border-[#263042] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-zinc-300">
+            <label class="flex items-center gap-2 rounded-md bg-[#090c12] border border-[#222c3c] px-2.5 py-1.5 cursor-pointer select-none">
+              <input id="stockPolishToggle" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5" />
+              <span><strong class="text-zinc-100">Auto Stock Polish</strong> · Natural sRGB &amp; anti-band</span>
             </label>
-            <select id="exportScaleMode"
-              class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
-              <option value="AUTO_4MP">Auto Stock 4.5MP+ (Upscale if &lt; 4.2MP)</option>
-              <option value="ORIGINAL">Original Resolution</option>
-              <option value="UPSCALE_8MP">Upscale ~8.5 MP (High Detail)</option>
-              <option value="UPSCALE_16MP">Upscale ~16 MP (Ultra Stock)</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="scanHintInput" class="block text-[11px] font-medium text-zinc-400 mb-1">
-              Optional Context Note (for Re-scan)
+            <label class="flex items-center gap-2 rounded-md bg-[#090c12] border border-[#222c3c] px-2.5 py-1.5 cursor-pointer select-none">
+              <input id="autoCsvBatchToggle" type="checkbox" checked class="accent-blue-500 w-3.5 h-3.5" />
+              <span><strong class="text-zinc-100">Auto CSV</strong> · Fill category on batch</span>
             </label>
-            <input id="scanHintInput" type="text" placeholder="e.g. Eid greeting, minimalist icon, isolated..."
-              class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+            <button id="rescanCurrentBtn" type="button" disabled
+              class="py-1.5 px-3.5 rounded-md border border-[#2b3446] bg-[#171d2a] hover:bg-[#1e2536] disabled:opacity-40 text-zinc-200 font-medium text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+              Re-Analyze Image
+            </button>
+            <button id="downloadCurrentBtn" type="button" disabled
+              class="py-1.5 px-4 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
+              Download JPEG + XMP
+            </button>
+          </div>
+
+          <div id="exportProgressWrap" class="hidden space-y-1.5 pt-1">
+            <div class="flex items-center justify-between text-[11px] font-mono">
+              <span id="exportProgressText" class="text-zinc-200 truncate">Processing...</span>
+              <span id="exportProgressPct" class="text-zinc-300 shrink-0 tabular-nums">0%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-[#222c3c] overflow-hidden">
+              <div id="exportProgressBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+            </div>
           </div>
         </div>
 
-        <!-- Stock Acceptance Polish & Auto CSV Toggles -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5 text-[11px] text-zinc-300">
-          <label class="flex items-center gap-2 rounded-md bg-[#090a0d] border border-[#22262f] px-3 py-2 cursor-pointer select-none">
-            <input id="stockPolishToggle" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5" />
-            <span><strong class="text-zinc-100">Auto Stock Polish</strong> · Crisp upscale &amp; clean sRGB</span>
-          </label>
-          <label class="flex items-center gap-2 rounded-md bg-[#090a0d] border border-[#22262f] px-3 py-2 cursor-pointer select-none">
-            <input id="autoCsvBatchToggle" type="checkbox" checked class="accent-blue-500 w-3.5 h-3.5" />
-            <span><strong class="text-zinc-100">Auto Adobe Stock CSV</strong> · Auto-fill Category on batch</span>
-          </label>
-        </div>
-
-        <!-- Primary Action Buttons -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-          <button id="rescanCurrentBtn" type="button" disabled
-            class="py-2 px-4 rounded-md border border-[#2c313c] bg-[#191c24] hover:bg-[#222631] disabled:opacity-40 text-zinc-200 font-medium text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
-            Re-Analyze Image
-          </button>
-
-          <button id="downloadCurrentBtn" type="button" disabled
-            class="py-2 px-4 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold text-xs transition-colors cursor-pointer disabled:cursor-not-allowed">
-            Download This JPEG + XMP
-          </button>
-        </div>
-
-        <!-- Export Progress Bar -->
-        <div id="exportProgressWrap" class="hidden space-y-1.5 pt-1">
-          <div class="flex items-center justify-between text-[11px] font-mono">
-            <span id="exportProgressText" class="text-zinc-200 truncate">Processing...</span>
-            <span id="exportProgressPct" class="text-zinc-300 shrink-0 tabular-nums">0%</span>
+        <!-- BUILT-IN METADATA VERIFIER -->
+        <div class="studio-panel rounded-lg p-3 flex flex-col gap-2 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">JPEG XMP / IPTC Verifier</h3>
+            <label for="verifyJpegInput"
+              class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer whitespace-nowrap">
+              Inspect Saved JPEG
+              <input id="verifyJpegInput" type="file" accept="image/jpeg" class="hidden" />
+            </label>
           </div>
-          <div class="w-full h-1.5 rounded-full bg-[#22262f] overflow-hidden">
-            <div id="exportProgressBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+          <div id="verifyReportBox"
+            class="rounded-md bg-[#090c12] border border-[#222c3c] p-2 text-[10.5px] font-mono text-zinc-500 leading-relaxed">
+            XMP APP1 and IPTC APP13 verification report will appear here after download.
           </div>
-        </div>
-      </div>
-
-      <!-- BUILT-IN METADATA VERIFIER -->
-      <div class="studio-panel rounded-lg p-3.5 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">JPEG XMP / IPTC Verifier</h3>
-          <label for="verifyJpegInput"
-            class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer whitespace-nowrap">
-            Inspect Saved JPEG
-            <input id="verifyJpegInput" type="file" accept="image/jpeg" class="hidden" />
-          </label>
-        </div>
-        <div id="verifyReportBox"
-          class="rounded-md bg-[#090a0d] border border-[#22262f] p-2.5 text-[11px] font-mono text-zinc-500 leading-relaxed">
-          Download করার পর এখানে স্বয়ংক্রিয়ভাবে XMP ও IPTC মেটাডেটা ভেরিফিকেশন রিপোর্ট দেখাবে।
         </div>
       </div>
     </section>
 
-    <!-- RIGHT INSPECTOR (COL 9-12): ACCEPTANCE PROBABILITY + CHECKLIST + METADATA -->
-    <aside class="lg:col-span-4 flex flex-col gap-4 min-w-0">
+    <!-- 4. RIGHT INSPECTOR PANEL (350px) -->
+    <aside class="pro-inspector" aria-label="Adobe Stock inspector">
 
-      <!-- ADOBE STOCK ACCEPTANCE PROBABILITY SYSTEM -->
-      <section id="acceptanceScoreCard" class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
+      <!-- ADOBE STOCK ACCEPTANCE PROBABILITY -->
+      <section id="acceptanceScoreCard" class="studio-panel rounded-lg p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2 border-b border-[#222c3c] pb-2">
           <div>
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Acceptance Probability</h2>
-            <p class="text-[11px] text-zinc-500 mt-0.5">Adobe Stock-এ এক্সেপ্ট হওয়ার সম্ভাব্য হার</p>
+            <p class="text-[10.5px] text-zinc-500 mt-0.5">Sharpness, MP, IP &amp; artifact audit</p>
           </div>
           <span id="acceptanceBadgeText" class="text-[11px] font-mono font-semibold tabular-nums text-zinc-500 shrink-0">Waiting</span>
         </div>
-
-        <div id="acceptanceBody" class="space-y-2.5 text-xs">
-          <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-3 text-[11px] text-zinc-500">
-            ইমেজ স্ক্যান শেষ হলে এখানে ভিজ্যুয়াল কোয়ালিটি, কমার্শিয়াল ভ্যালু, কপিরাইট সেফটি ও রেজোলিউশন (4MP+ রুল) বিশ্লেষণ করে এক্সেপ্ট হওয়ার সম্ভাব্য শতাংশ (%) দেখানো হবে।
+        <div id="acceptanceBody" class="space-y-2 text-xs">
+          <div class="rounded-md bg-[#090c12] border border-[#222c3c] p-2.5 text-[11px] text-zinc-500">
+            Analyze an image to score edge sharpness, commercial demand, 4.5MP+ readiness, and copyright safety.
           </div>
         </div>
       </section>
 
       <!-- SUBMISSION COMPLIANCE CHECKLIST -->
-      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
+      <section class="studio-panel rounded-lg p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2 border-b border-[#222c3c] pb-2">
           <div>
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Submission Checklist</h2>
-            <p class="text-[11px] text-zinc-500 mt-0.5">আপলোডের সময় কোন বক্সে টিক দেবেন ও কোনটা Yes/No দেবেন</p>
+            <p class="text-[10.5px] text-zinc-500 mt-0.5">Exact upload portal checkboxes</p>
           </div>
           <span id="guideSourceTag" class="text-[10px] font-mono text-zinc-500 shrink-0">Waiting</span>
         </div>
-        <div id="adobeChecklistBody" class="space-y-2.5 text-xs">
-          <div class="rounded-md bg-[#090a0d] border border-[#22262f] p-3 text-[11px] text-zinc-500">
-            ইমেজ স্ক্যান হলে এখানে Adobe Stock-এর <strong class="text-zinc-300">"Created using generative AI tools"</strong>, <strong class="text-zinc-300">"People and Property are fictional"</strong> এবং <strong class="text-zinc-300">"Recognizable people or property? (Yes / No)"</strong> অপশনগুলোর সঠিক উত্তর দেখাবে।
+        <div id="adobeChecklistBody" class="space-y-2 text-xs">
+          <div class="rounded-md bg-[#090c12] border border-[#222c3c] p-2.5 text-[11px] text-zinc-500">
+            Guidance for <strong class="text-zinc-300">Generative AI</strong>, <strong class="text-zinc-300">Fictional people/property</strong>, and <strong class="text-zinc-300">Recognizable release</strong> will populate after scan.
           </div>
         </div>
       </section>
 
       <!-- METADATA INSPECTOR -->
-      <section class="studio-panel rounded-lg p-3.5 flex flex-col gap-3.5 flex-1">
-        <div class="flex items-center justify-between gap-2 border-b border-[#22262f] pb-2.5">
+      <section class="studio-panel rounded-lg p-3 flex flex-col gap-3 flex-1">
+        <div class="flex items-center justify-between gap-2 border-b border-[#222c3c] pb-2">
           <div>
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">XMP / IPTC Metadata</h2>
-            <p class="text-[11px] text-zinc-500 mt-0.5">Embedded directly inside exported JPEG file</p>
+            <p class="text-[10.5px] text-zinc-500 mt-0.5">Embedded inside exported JPEG</p>
           </div>
-          <span id="usedModelMeta" class="text-[11px] font-mono text-zinc-500 truncate max-w-[140px]">—</span>
+          <span id="usedModelMeta" class="text-[10.5px] font-mono text-zinc-500 truncate max-w-[125px]">—</span>
         </div>
 
-        <!-- Category Select (Official 1-21) -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <label for="categorySelect" class="text-xs font-medium text-zinc-300">
-              Adobe Stock Category (1–21)
+            <label for="categorySelect" class="text-[11px] font-medium text-zinc-300">
+              Category (1–21)
             </label>
-            <span id="catIdDisplay" class="text-[11px] font-mono text-zinc-400">ID #8</span>
+            <span id="catIdDisplay" class="text-[10.5px] font-mono text-zinc-400">ID #8</span>
           </div>
           <select id="categorySelect"
-            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
+            class="w-full rounded-md bg-[#090c12] border border-[#263042] px-2 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-blue-500">
             <option value="1|Animals">1 — Animals</option>
             <option value="2|Buildings and Architecture">2 — Buildings and Architecture</option>
             <option value="3|Business">3 — Business</option>
@@ -453,23 +519,19 @@
             <option value="21|Travel">21 — Travel</option>
           </select>
 
-          <!-- Live Category-Renamed Download Filename Preview -->
-          <div class="rounded-md bg-[#090a0d] border border-[#22262f] px-2.5 py-2 text-[11px]">
-            <div class="text-zinc-500 mb-0.5">Output File Name (Category Prefix)</div>
+          <div class="rounded-md bg-[#090c12] border border-[#222c3c] px-2.5 py-1.5 text-[10.5px]">
+            <div class="text-zinc-500 mb-0.5">Output File Name</div>
             <div id="downloadNamePreview" class="font-mono text-emerald-400 break-all">
               Graphic Resources - Untitled.jpg
             </div>
           </div>
         </div>
 
-        <!-- Commercial Title -->
         <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <label for="seoTitleInput" class="text-xs font-medium text-zinc-300">
-              Title
-            </label>
+            <label for="seoTitleInput" class="text-[11px] font-medium text-zinc-300">Title</label>
             <div class="flex items-center gap-2">
-              <span id="titleCharBadge" class="text-[11px] font-mono text-zinc-500">0 / 70 chars</span>
+              <span id="titleCharBadge" class="text-[10.5px] font-mono text-zinc-500">0 / 70 chars</span>
               <button id="copyTitleBtn" type="button"
                 class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer">
                 Copy
@@ -477,17 +539,14 @@
             </div>
           </div>
           <textarea id="seoTitleInput" rows="2" placeholder="Import an image to generate a commercial title..."
-            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 resize-none"></textarea>
+            class="w-full rounded-md bg-[#090c12] border border-[#263042] p-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 resize-none"></textarea>
         </div>
 
-        <!-- Keywords Textarea + Interactive Tag Cleaner -->
         <div class="space-y-1.5 flex-1 flex flex-col">
           <div class="flex items-center justify-between gap-2">
-            <label for="seoKeywordsInput" class="text-xs font-medium text-zinc-300">
-              Keywords (Priority Ordered)
-            </label>
+            <label for="seoKeywordsInput" class="text-[11px] font-medium text-zinc-300">Keywords</label>
             <div class="flex items-center gap-2">
-              <span id="kwCountBadge" class="text-[11px] font-mono text-zinc-500">0 / 49 words</span>
+              <span id="kwCountBadge" class="text-[10.5px] font-mono text-zinc-500">0 / 49 words</span>
               <button id="copyKeywordsBtn" type="button"
                 class="text-[11px] font-medium text-blue-400 hover:text-blue-300 cursor-pointer">
                 Copy
@@ -495,11 +554,10 @@
             </div>
           </div>
           <textarea id="seoKeywordsInput" rows="5" placeholder="keyword1, keyword2, keyword3..."
-            class="w-full rounded-md bg-[#090a0d] border border-[#262b36] p-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 leading-relaxed resize-y"></textarea>
+            class="w-full rounded-md bg-[#090c12] border border-[#263042] p-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-blue-500 leading-relaxed resize-y"></textarea>
 
-          <!-- Interactive Keyword Quick-Remove List -->
           <div class="pt-1">
-            <div class="flex items-center justify-between text-[11px] text-zinc-500 mb-1.5">
+            <div class="flex items-center justify-between text-[10.5px] text-zinc-500 mb-1.5">
               <span>Tag Review (click × to remove)</span>
               <button id="dedupeKeywordsBtn" type="button"
                 class="text-blue-400 hover:text-blue-300 font-medium cursor-pointer">
@@ -507,19 +565,21 @@
               </button>
             </div>
             <div id="keywordReviewList"
-              class="max-h-36 overflow-y-auto rounded-md bg-[#090a0d] border border-[#22262f] p-2 flex flex-wrap gap-1.5 text-[11px] text-zinc-300">
+              class="max-h-36 overflow-y-auto rounded-md bg-[#090c12] border border-[#222c3c] p-2 flex flex-wrap gap-1.5 text-[11px] text-zinc-300">
               <span class="text-zinc-600">Keywords will appear here after analysis.</span>
             </div>
           </div>
         </div>
 
-        <div class="pt-2 border-t border-[#22262f] flex items-center justify-between gap-2 text-[11px] text-zinc-500">
-          <span>Restricted terms filtered automatically</span>
+        <div class="pt-2 border-t border-[#222c3c] flex items-center justify-between gap-2 text-[10.5px] text-zinc-500">
+          <span>Restricted terms filtered</span>
           <span id="taggedTotalCounter" class="font-mono text-zinc-400">0 exported</span>
         </div>
       </section>
     </aside>
   </main>
+
+  <div id="proToast" class="pro-toast" role="status" aria-live="polite"></div>
 
   <script>
     /********************************************************************
@@ -795,8 +855,9 @@
     function cleanCommercialTitle(rawTitle) {
       let t = String(rawTitle || "")
         .replace(/[\r\n\t]+/g, " ")
-        .replace(/\b(AI|AI-generated|Generated|ChatGPT|Gemini|Midjourney|DALL-E|8K|4K|UHD|HD|Royalty[\s-]*Free|Stock\s*Photo|Stock\s*Image|Masterpiece)\b/gi, "")
+        .replace(/\b(AI|AI-generated|Generated|ChatGPT|Gemini|Midjourney|DALL-E|8K|4K|UHD|HD|Royalty[\s-]*Free|Stock\s*Photo|Stock\s*Image|Masterpiece|Photorealistic|Hyperrealistic|Vector|Illustration\s*Set)\b/gi, "")
         .replace(/["""'']/g, "")
+        .replace(/,/g, " ")
         .replace(/\s+/g, " ")
         .replace(/^[\s\-:,.;]+|[\s\-:,.;]+$/g, "")
         .trim();
@@ -804,6 +865,7 @@
       if (t.length > 70) {
         t = t.slice(0, 70).replace(/\s+\S*$/, "").trim();
       }
+      t = t.replace(/\s+\d+$/g, "").trim();
       t = t.replace(/\s+\b(with|on|in|for|of|and|to|a|an|the|by|at|from|or|as)$/i, "").trim();
       if (!t) t = "Commercial Stock Artwork";
       return t.charAt(0).toUpperCase() + t.slice(1);
@@ -867,13 +929,13 @@
       if (mode === "ORIGINAL") {
         return { w: origW, h: origH, upscaled: false };
       }
-      let targetMp = 4.6;
+      let targetMp = 4.65;
       if (mode === "UPSCALE_8MP") targetMp = 8.6;
       else if (mode === "UPSCALE_16MP") targetMp = 16.0;
       else {
-        // AUTO_4MP: Only upscale if below Adobe Stock 4.2MP safety threshold
-        if (origMp >= 4.2) return { w: origW, h: origH, upscaled: false };
-        targetMp = 4.6;
+        // AUTO_4MP: Upscale cleanly if below Adobe Stock 4.5MP safety target
+        if (origMp >= 4.5) return { w: origW, h: origH, upscaled: false };
+        targetMp = 4.65;
       }
 
       if (origMp >= targetMp) return { w: origW, h: origH, upscaled: false };
@@ -989,7 +1051,7 @@
 Carefully inspect the attached image and generate commercial stock metadata, exact Adobe Stock submission checkbox guidance, and a realistic Adobe Stock Acceptance Probability evaluation.${hintLine}
 
 STRICT ADOBE STOCK RULES:
-1. "title": Clear, natural, descriptive commercial English title (45 to 70 characters max). Describe the exact visible subject, action/style, lighting, or background (e.g. "isolated on white background" ONLY if the image actually has a plain white background). NEVER include words like "AI", "generated", "ChatGPT", "Gemini", "8K", "4K", "HD", "stock photo", or brand/trademark names. Do not end with a preposition or incomplete word.
+1. "title": Clear, natural, descriptive commercial English title (45 to 70 characters max). NO commas and NO trailing numbers. Describe the exact visible subject, action/style, lighting, or background (e.g. "isolated on white background" ONLY if the image actually has a plain white background). NEVER include words like "AI", "generated", "ChatGPT", "Gemini", "Midjourney", "8K", "4K", "HD", "stock photo", or brand/trademark names. Do not end with a preposition or incomplete word.
 2. "categoryId": Pick the SINGLE most accurate official Adobe Stock Category ID (integer 1 to 21) from this exact list:
 ${catList}
 3. "keywords": Array of 45 to 49 highly relevant, commercial English keywords/short phrases (1-2 words each, lowercase, no duplicates). ORDER IS CRITICAL: put the 10 most important and specific visual/conceptual keywords FIRST, followed by style, mood, colors, composition, and commercial use-case keywords. NEVER include banned words ("ai", "generated", "8k", "4k", "adobe", "stock", brand names, or artist names).
@@ -999,10 +1061,10 @@ ${catList}
      - If "isGenerativeAi" is true AND NO people or identifiable property appear (e.g. pure nature, abstract, food, objects, icons): set "hasPeopleOrProperty": false, "peoplePropertyFictional": false, and "recognizablePeopleOrProperty": "No".
    - If it looks like a real non-AI camera photograph or manual vector graphic: set "isGenerativeAi": false, "peoplePropertyFictional": false. Set "recognizablePeopleOrProperty": "Yes" ONLY if a recognizable human face or trademarked/private property is visible; otherwise "No".
 5. "acceptance": Evaluate realistically like a STRICT Adobe Stock Moderator:
-   - "visualQualityScore" (0-100): Score sharpness, focus, lighting, clean edges, and absence of AI artifacts (extra fingers, warped faces, gibberish text, artifacts, noise, banding). Penalize heavily (30-60) if blurry, messy, or deformed.
+   - "visualQualityScore" (0-100): Score 100% edge sharpness, focus, exposure/sRGB balance, clean contours, and absence of AI anatomy/geometry errors (extra fingers, warped hands/faces, melted shapes, gibberish text, halos, compression artifacts, noise, banding). Penalize heavily (25-60) if blurry, over-sharpened, or deformed.
    - "commercialValueScore" (0-100): Score buyer demand, composition, clean copy space, and practical usability.
-   - "complianceScore" (0-100): Score IP/trademark/release safety. Drop below 50 if brand logos, watermarks, copyrighted characters, readable gibberish text, or unreleased real faces are visible.
-   - "overallAiScore" (0-100): Realistic estimated Adobe Stock approval percentage based on visual inspection. Do NOT inflate scores for weak images.
+   - "complianceScore" (0-100): Score IP/trademark/release safety. Drop below 50 if brand logos, watermarks, copyrighted characters, gibberish/readable copyrighted text, trademarks, or unreleased real faces are visible.
+   - "overallAiScore" (0-100): Realistic estimated Adobe Stock approval percentage based on visual inspection and 4.5MP+ commercial standards. Do NOT inflate scores for weak images.
 
 Return ONLY a valid JSON object matching this exact schema:
 {
@@ -1165,10 +1227,10 @@ Return ONLY a valid JSON object matching this exact schema:
 
       item.status = "scanning";
       item.scanPct = 12;
-      item.scanStage = "ইমেজ প্রি-প্রসেস করা হচ্ছে...";
+      item.scanStage = "Preparing image for audit...";
       item.errorMsg = "";
       renderAll();
-      updateScanProgressUI(item, 12, "ইমেজ প্রি-প্রসেস করা হচ্ছে...", "Preparing image payload for Vision engine...");
+      updateScanProgressUI(item, 12, "Preparing image for audit...", "Preparing image payload for Vision engine...");
 
       const base64Jpeg = createVisionScanBase64(item.imgEl);
       const extraHint = document.getElementById("scanHintInput").value.trim();
@@ -1183,11 +1245,11 @@ Return ONLY a valid JSON object matching this exact schema:
         if (cur >= 92) return;
         const step = cur < 38 ? 6 : (cur < 68 ? 4 : (cur < 84 ? 2 : 1));
         const nextPct = Math.min(92, cur + step);
-        let stage = "Gemini Vision-এ ইমেজ পাঠানো হচ্ছে...";
-        if (nextPct >= 35 && nextPct < 58) stage = "শার্পনেস, লাইটিং ও ডিফেক্ট পরীক্ষা করা হচ্ছে...";
-        else if (nextPct >= 58 && nextPct < 76) stage = "Adobe Stock এক্সেপ্ট সম্ভাবনা হিসাব করা হচ্ছে...";
-        else if (nextPct >= 76 && nextPct < 88) stage = "ক্যাটাগরি, টাইটেল ও ৪৮+ কিওয়ার্ড তৈরি হচ্ছে...";
-        else if (nextPct >= 88) stage = "ফাইনাল মেটাডেটা যাচাই করা হচ্ছে...";
+        let stage = "Sending image to Gemini Vision...";
+        if (nextPct >= 35 && nextPct < 58) stage = "Inspecting sharpness, anatomy & artifacts...";
+        else if (nextPct >= 58 && nextPct < 76) stage = "Calculating Adobe Stock acceptance score...";
+        else if (nextPct >= 76 && nextPct < 88) stage = "Generating title, category & 45–49 keywords...";
+        else if (nextPct >= 88) stage = "Verifying compliance & metadata...";
         updateScanProgressUI(item, nextPct, stage, currentDetail);
       }, 220);
 
@@ -1201,12 +1263,12 @@ Return ONLY a valid JSON object matching this exact schema:
             updateScanProgressUI(
               item,
               Math.max(item.scanPct || 16, 18),
-              item.scanStage || "Gemini Vision-এ ইমেজ পাঠানো হচ্ছে...",
+              item.scanStage || "Sending image to Gemini Vision...",
               currentDetail
             );
             try {
               const result = await callGeminiVisionOnce(apiKey, model, base64Jpeg, extraHint);
-              updateScanProgressUI(item, 96, "মেটাডেটা ও স্কোর সেভ করা হচ্ছে...", currentDetail);
+              updateScanProgressUI(item, 96, "Saving metadata & audit score...", currentDetail);
               appState.keyIndex = (keyIdx + 1) % totalKeys;
               updateKeyBadges();
 
@@ -1539,14 +1601,58 @@ ${bagItems}
     /********************************************************************
      * 8. RENDER & EXPORT PIPELINE (HIGH-QUALITY JPEG + METADATA)
      ********************************************************************/
+    function drawImageScaledMultiStep(ctx, imgEl, srcW, srcH, dstW, dstH) {
+      let curW = srcW;
+      let curH = srcH;
+      const ratioW = dstW / Math.max(1, srcW);
+      const ratioH = dstH / Math.max(1, srcH);
+      const maxRatio = Math.max(ratioW, ratioH);
+
+      if (maxRatio <= 2.0) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(imgEl, 0, 0, dstW, dstH);
+        return;
+      }
+
+      // Multi-step clean upscale (<= 2x per pass) to prevent ringing & blocky edges
+      let prevCanvas = document.createElement("canvas");
+      prevCanvas.width = srcW;
+      prevCanvas.height = srcH;
+      const pCtx = prevCanvas.getContext("2d", { alpha: false });
+      pCtx.fillStyle = "#FFFFFF";
+      pCtx.fillRect(0, 0, srcW, srcH);
+      pCtx.drawImage(imgEl, 0, 0, srcW, srcH);
+
+      while (curW * 2 < dstW || curH * 2 < dstH) {
+        const nextW = Math.min(dstW, Math.round(curW * 1.75));
+        const nextH = Math.min(dstH, Math.round(curH * 1.75));
+        const stepCanvas = document.createElement("canvas");
+        stepCanvas.width = nextW;
+        stepCanvas.height = nextH;
+        const sCtx = stepCanvas.getContext("2d", { alpha: false });
+        sCtx.imageSmoothingEnabled = true;
+        sCtx.imageSmoothingQuality = "high";
+        sCtx.drawImage(prevCanvas, 0, 0, nextW, nextH);
+        prevCanvas = stepCanvas;
+        curW = nextW;
+        curH = nextH;
+        if (nextW === dstW && nextH === dstH) break;
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(prevCanvas, 0, 0, dstW, dstH);
+    }
+
     function applyStockImagePolish(ctx, w, h, wasUpscaled) {
       const imgData = ctx.getImageData(0, 0, w, h);
       const data = imgData.data;
 
       if (wasUpscaled) {
         const src = new Uint8ClampedArray(data);
-        const amount = 0.28;
-        const threshold = 5;
+        const amount = 0.20;
+        const threshold = 6;
         const rowStride = w * 4;
         for (let y = 1; y < h - 1; y++) {
           const rowOff = y * rowStride;
@@ -1570,15 +1676,18 @@ ${bagItems}
         }
       }
 
-      // Subtle deterministic micro-dither to prevent gradient banding on Adobe Stock QA
+      // Subtle natural sRGB micro-contrast + deterministic anti-banding dither
       let seed = 1337;
       for (let i = 0; i < data.length; i += 4) {
         seed = (seed * 1664525 + 1013904223) | 0;
         const d = ((seed >>> 24) & 1) ? 1 : -1;
         const r = data[i], g = data[i + 1], b = data[i + 2];
-        if (r > 3 && r < 252) data[i] = r + d;
-        if (g > 3 && g < 252) data[i + 1] = g + d;
-        if (b > 3 && b < 252) data[i + 2] = b + d;
+        const nr = 128 + (r - 128) * 1.025;
+        const ng = 128 + (g - 128) * 1.025;
+        const nb = 128 + (b - 128) * 1.025;
+        data[i] = Math.max(0, Math.min(255, Math.round(nr + (nr > 3 && nr < 252 ? d : 0))));
+        data[i + 1] = Math.max(0, Math.min(255, Math.round(ng + (ng > 3 && ng < 252 ? d : 0))));
+        data[i + 2] = Math.max(0, Math.min(255, Math.round(nb + (nb > 3 && nb < 252 ? d : 0))));
       }
 
       ctx.putImageData(imgData, 0, 0);
@@ -1598,12 +1707,10 @@ ${bagItems}
       const ctx = canvas.getContext("2d", { alpha: false });
       ctx.fillStyle = "#FFFFFF";
       ctx.fillRect(0, 0, target.w, target.h);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(item.imgEl, 0, 0, target.w, target.h);
+      drawImageScaledMultiStep(ctx, item.imgEl, item.width, item.height, target.w, target.h);
 
       if (usePolish) {
-        if (onProgress) onProgress(42, target.upscaled ? "Applying crisp upscale & anti-banding polish..." : "Applying anti-banding & sRGB polish...");
+        if (onProgress) onProgress(42, target.upscaled ? "Applying natural multi-step upscale & anti-band polish..." : "Applying sRGB normalization & anti-banding...");
         await new Promise(r => setTimeout(r, 10));
         applyStockImagePolish(ctx, target.w, target.h, target.upscaled);
       }
@@ -1641,6 +1748,15 @@ ${bagItems}
       item.selected = false;
       item.lastExportedFileName = fileName;
       incrementExportedCounter();
+      if (window.KlorixTracker) {
+        window.KlorixTracker.logAsset({
+          title: title || item.origName,
+          categoryId: String(item.categoryId || "8"),
+          categoryName: item.categoryName || "Graphic Resources",
+          tool: "Image Tagger",
+          status: "Exported"
+        });
+      }
       renderQueue();
       updateActionButtons();
     }
@@ -2063,7 +2179,11 @@ ${bagItems}
 
       emptyEl.classList.add("hidden");
       imgEl.classList.remove("hidden");
-      imgEl.src = item.objectUrl;
+      if (imgEl.getAttribute("data-item-id") !== item.id) {
+        imgEl.setAttribute("data-item-id", item.id);
+        imgEl.src = item.objectUrl;
+        if (typeof resetPreviewZoom === "function") resetPreviewZoom();
+      }
       scanOverlay.classList.toggle("hidden", item.status !== "scanning");
       if (item.status === "scanning") {
         const pct = item.scanPct || 0;
@@ -2538,6 +2658,120 @@ ${bagItems}
       const readyItems = appState.items.filter(it => it.status === "ready");
       downloadAdobeStockCsv(readyItems);
     });
+
+    // Pro Suite Rail / Collapsible Drawer, 100%/200% Zoom+Pan Preview & Portfolio Tracker
+    let proToastTimer = null;
+    function showProToast(msg) {
+      const el = document.getElementById("proToast");
+      if (!el) return;
+      el.textContent = String(msg || "");
+      el.classList.add("show");
+      clearTimeout(proToastTimer);
+      proToastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function setActiveRailPane(paneId) {
+      const shell = document.getElementById("proShell");
+      const btns = document.querySelectorAll(".pro-rail .rail-btn");
+      const panes = document.querySelectorAll(".pro-drawer .drawer-pane");
+      if (!shell) return;
+      const alreadyActive = Array.from(btns).some(b => b.dataset.pane === paneId && b.classList.contains("active")) && !shell.classList.contains("drawer-collapsed");
+      if (alreadyActive && window.innerWidth >= 1024) {
+        shell.classList.add("drawer-collapsed");
+        return;
+      }
+      shell.classList.remove("drawer-collapsed");
+      btns.forEach(b => b.classList.toggle("active", b.dataset.pane === paneId));
+      panes.forEach(p => p.classList.toggle("active", p.dataset.pane === paneId));
+    }
+
+    function syncTrackerTopCount() {
+      const el = document.getElementById("trackerCountTop");
+      if (!el || !window.KlorixTracker) return;
+      try {
+        const s = window.KlorixTracker.getStats();
+        el.textContent = String(s.total || 0);
+      } catch (_) {}
+    }
+
+    // 100% / 200% Zoom + Drag Pan on #previewFrame
+    const zoomState = { scale: 1, tx: 0, ty: 0, panning: false, sx: 0, sy: 0 };
+    function applyPreviewZoom() {
+      const frame = document.getElementById("previewFrame");
+      const img = document.getElementById("previewImage");
+      if (img) {
+        img.style.transform = zoomState.scale > 1
+          ? `translate(${zoomState.tx}px, ${zoomState.ty}px) scale(${zoomState.scale})`
+          : "";
+      }
+      if (frame) {
+        frame.classList.toggle("zoomed", zoomState.scale > 1);
+        frame.classList.toggle("panning", zoomState.panning);
+      }
+      document.querySelectorAll(".img-zoom-btn").forEach(btn => {
+        const z = Number(btn.getAttribute("data-zoom") || "1");
+        btn.classList.toggle("active", Math.abs(z - zoomState.scale) < 0.05);
+      });
+    }
+    function resetPreviewZoom() {
+      zoomState.scale = 1;
+      zoomState.tx = 0;
+      zoomState.ty = 0;
+      zoomState.panning = false;
+      applyPreviewZoom();
+    }
+    document.querySelectorAll(".img-zoom-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const z = Number(btn.getAttribute("data-zoom") || "1");
+        zoomState.scale = z;
+        if (z <= 1) { zoomState.tx = 0; zoomState.ty = 0; }
+        applyPreviewZoom();
+      });
+    });
+    const pfEl = document.getElementById("previewFrame");
+    if (pfEl) {
+      pfEl.addEventListener("dblclick", () => {
+        if (zoomState.scale > 1) resetPreviewZoom();
+        else { zoomState.scale = 1.75; applyPreviewZoom(); }
+      });
+      pfEl.addEventListener("pointerdown", e => {
+        if (zoomState.scale <= 1) return;
+        zoomState.panning = true;
+        zoomState.sx = e.clientX - zoomState.tx;
+        zoomState.sy = e.clientY - zoomState.ty;
+        pfEl.setPointerCapture?.(e.pointerId);
+        applyPreviewZoom();
+      });
+      pfEl.addEventListener("pointermove", e => {
+        if (!zoomState.panning) return;
+        zoomState.tx = e.clientX - zoomState.sx;
+        zoomState.ty = e.clientY - zoomState.sy;
+        applyPreviewZoom();
+      });
+      const stopPan = () => {
+        if (!zoomState.panning) return;
+        zoomState.panning = false;
+        applyPreviewZoom();
+      };
+      pfEl.addEventListener("pointerup", stopPan);
+      pfEl.addEventListener("pointercancel", stopPan);
+    }
+
+    document.querySelectorAll(".pro-rail .rail-btn").forEach(btn => {
+      btn.addEventListener("click", () => setActiveRailPane(btn.dataset.pane));
+    });
+    const topTrackerChip = document.getElementById("topTrackerChip");
+    if (topTrackerChip) {
+      topTrackerChip.addEventListener("click", () => setActiveRailPane("tracker"));
+    }
+    if (window.KlorixTracker) {
+      const trackerRoot = document.getElementById("trackerPanelRoot");
+      if (trackerRoot) window.KlorixTracker.mountTrackerPanel(trackerRoot, showProToast);
+      if (typeof window.KlorixTracker.onUpdate === "function") {
+        window.KlorixTracker.onUpdate(syncTrackerTopCount);
+      }
+      syncTrackerTopCount();
+    }
 
     // Initialize
     loadSavedKeysAndPrefs();

@@ -36,146 +36,204 @@
       } catch (_) {}
     })();
   </script>
-  <title>Klorix Stock — AI Vector Video Studio</title>
+  <title>Klorix Stock — Vector Video Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./motion/studio-theme.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./motion/pro-suite.css" />
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
 </head>
-<body>
+<body class="pro-ide-body">
 
-  <!-- SLIM STATUS STRIP (NO DUPLICATE BRANDING) -->
-  <header class="topbar slim">
-    <div class="top-status">
-      <div class="stat-chip">Calls: <span id="apiCallsBadge" class="mono cy">0</span></div>
-      <div class="stat-chip">Encoder: <span id="encChip" class="mono cy">Checking…</span></div>
-      <div class="stat-chip">API Key: <span id="activeKeyBadge" class="mono am">None</span></div>
+  <!-- SLIM TOP STATUS STRIP -->
+  <header class="pro-topbar">
+    <div class="pro-topbar-left">
+      <span class="pro-module-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        Vector Video
+      </span>
+      <span class="pro-divider"></span>
+      <span class="pro-chip">Calls: <span id="apiCallsBadge" class="mono cy">0</span></span>
+      <span class="pro-chip">Encoder: <span id="encChip" class="mono cy">Checking...</span></span>
+      <span class="pro-chip">Key: <span id="activeKeyBadge" class="mono am">None</span></span>
+    </div>
+    <div class="pro-topbar-right">
+      <button type="button" class="pro-chip" id="topTrackerChip" style="cursor:pointer;" title="Open Portfolio &amp; Anti-Repeat Tracker">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+        Tracker: <strong id="trackerCountTop" class="mono">0</strong>
+      </button>
     </div>
   </header>
 
-  <!-- CLEAN 3-COLUMN STUDIO WORKSPACE -->
-  <main class="studio-grid">
+  <!-- 4-COLUMN NO-SCROLL DESKTOP IDE -->
+  <main id="proShell" class="pro-shell">
 
-    <!-- LEFT COLUMN: API KEY + CREATE VIDEO -->
-    <aside class="col">
+    <!-- 1. FAR-LEFT VERTICAL TOOL RAIL (56px) -->
+    <nav class="pro-rail" aria-label="Studio tools">
+      <button type="button" class="rail-btn" data-pane="keys" title="API Keys">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+        <span>Keys</span>
+      </button>
+      <button type="button" class="rail-btn active" data-pane="generate" title="Generate Scene">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+        <span>Create</span>
+      </button>
+      <button type="button" class="rail-btn" data-pane="reference" title="Reference Vision Cloning">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+        <span>Ref</span>
+      </button>
+      <button type="button" class="rail-btn" data-pane="layers" title="Editable Layers Stack">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+        <span>Layers</span>
+      </button>
+      <button type="button" class="rail-btn" data-pane="stage" title="Stage &amp; Colors">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        <span>Stage</span>
+      </button>
+      <button type="button" class="rail-btn" data-pane="tracker" title="Portfolio &amp; Anti-Repeat Tracker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+        <span>Tracker</span>
+      </button>
+    </nav>
 
-      <!-- 1. GEMINI API KEY -->
-      <div id="apiKeyCard" class="card">
-        <div class="card-head">
-          <span class="card-title">1. Gemini API Key</span>
-          <span id="keyCountBadge" class="badge-sm mono">0 keys</span>
+    <!-- 2. COLLAPSIBLE LEFT TOOL DRAWER (310px) -->
+    <aside class="pro-drawer" aria-label="Tool settings drawer">
+
+      <!-- PANE: API KEYS -->
+      <section class="drawer-pane" data-pane="keys">
+        <div class="drawer-head">
+          <span class="drawer-title">Gemini API Keys</span>
+          <span id="keyCountBadge" class="badge mono">0 keys</span>
         </div>
-
-        <div class="field">
-          <textarea id="apiKeysInput" rows="2" class="mono ok" placeholder="Paste Gemini API key(s), one per line — required for unique AI videos"></textarea>
-        </div>
-
-        <div class="engine-status-row">
-          <span class="engine-status-label">AI Engine</span>
-          <span id="engineReadyText" class="mono ok engine-status-val">Ready · Auto Routing</span>
-        </div>
-
-        <div class="grid-2">
-          <button id="saveKeysBtn" type="button" class="btn emerald">Save Keys</button>
-          <button id="testKeysBtn" type="button" class="btn cyan-outline">Test Key</button>
-        </div>
-
-        <div id="keyTestBox" class="log-box hidden"></div>
-      </div>
-
-      <!-- 2. CREATE UNIQUE VIDEO -->
-      <div class="card border-cyan">
-        <div class="card-head">
-          <span class="card-title cyan">2. Create Video</span>
-          <span id="genStatus" class="badge-sm emerald mono">Ready</span>
-        </div>
-
-        <!-- Clean Mode Tabs -->
-        <div id="srcTabs" class="seg" role="tablist">
-          <button type="button" class="on" data-src="auto">Auto New</button>
-          <button type="button" data-src="topic">Topic</button>
-          <button type="button" data-src="ref">Reference</button>
-        </div>
-
-        <!-- Topic Input -->
-        <div id="topicBox" class="field hidden">
-          <label class="fld" for="manualTopic">Video Topic (কী নিয়ে ভিডিও বানাতে চান)</label>
-          <input id="manualTopic" type="text" placeholder="e.g. glowing cloud security shield, analytics chart..." />
-        </div>
-
-        <!-- Reference Upload (Image / MP4 / WEBM) + Optional CORS Proxy URL Fetch -->
-        <div id="refBox" class="field hidden">
-          <label class="fld">Reference Image or Video (MP4 / WEBM)</label>
-          <div id="refDrop" class="dropzone" style="margin-top:2px;">
-            <div><strong>Drop Image / MP4 / WEBM</strong> or click to upload</div>
-            <div style="font-size:9.5px; color:#64748b; margin-top:2px;">Videos auto-extract 4 evenly spaced keyframes → Gemini Vision</div>
+        <div id="apiKeyCard" class="panel-box">
+          <div class="field">
+            <label class="fld" for="apiKeysInput">Key Pool (one per line)</label>
+            <textarea id="apiKeysInput" rows="4" class="mono ok" placeholder="Paste Gemini API key(s), one per line — shared across all suite tools"></textarea>
           </div>
-          <input id="refFile" type="file" accept="image/*,video/mp4,video/webm,video/*" multiple class="hidden" />
-          <div class="ref-url-row" style="margin-top:6px;">
-            <input id="refUrlInput" type="url" placeholder="Direct image / MP4 / WEBM URL" />
-            <button id="refUrlBtn" type="button" class="btn sm cyan-outline">Fetch URL</button>
-          </div>
-          <input id="refProxyInput" type="url" class="ref-title-input" placeholder="Optional CORS proxy prefix (e.g. https://corsproxy.io/?)" title="Used only when direct URL fetch is blocked by CORS. Leave blank for direct CORS-enabled URLs." />
-          <input id="refTitleInput" type="text" class="ref-title-input" placeholder="Optional layout / motion note (no raw URLs sent to AI)" />
-          <div id="refStatusBox" class="verify-box hidden" style="margin-top:5px;"></div>
-          <div style="font-size:9.5px; color:#94a3b8; margin-top:4px; line-height:1.35;">
-            Actual pixels &amp; 4 extracted video keyframes are sent straight to Gemini Vision — external URLs are never passed as raw text. If a link is blocked by CORS, upload the image/MP4 directly or set a CORS proxy above.
-          </div>
-          <div id="refUrlList" class="ref-url-list"></div>
-          <div id="refThumbs" class="ref-thumbs"></div>
-        </div>
-
-        <!-- Category -->
-        <div class="field">
           <div class="fld-row">
-            <label class="fld" for="catMode" style="margin:0;">Adobe Stock Category</label>
-            <span id="nextCat" class="mono ok" style="font-size:10px;">Next: #1</span>
+            <span class="muted-txt">Engine Routing</span>
+            <span id="engineReadyText" class="mono ok" style="font-size:10.5px;">Ready · Auto Routing</span>
           </div>
-          <select id="catMode" class="select-emerald"></select>
-        </div>
-
-        <!-- Style & Engine -->
-        <div class="field">
-          <label class="fld" for="famMode">Video Style Mode</label>
-          <select id="famMode">
-            <option value="AI_BEST">AI Unique Scene (Auto Best — Recommended)</option>
-            <option value="ai_code">AI Custom Vector Animation (Pure Unique)</option>
-            <option value="AUTO">AI Vector Catalog (Ultra-Safe)</option>
-            <option value="icon">Animated Vector Icon (Single / Badge / Trio)</option>
-            <option value="icon_grid">Icon Pack Grid (6 / 8 / Row)</option>
-            <option value="infographic">Business Infographic (Charts &amp; Flows)</option>
-            <option value="loader">UI Loader &amp; Progress Element</option>
-            <option value="transition">Chroma Key Wipe Transition</option>
-            <option value="landscape">Seamless Looping Scenery</option>
-            <option value="background">Motion Background Loop</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label class="fld" for="engineMode">Generation Engine</label>
-          <select id="engineMode">
-            <option value="ai">Real Gemini AI (Requires API Key — Unique Topics)</option>
-            <option value="local">Offline Quick Template (No API, Basic Presets)</option>
-          </select>
-        </div>
-
-        <div class="field gen-mode-box">
-          <div class="fld-row" style="margin-bottom:4px;">
-            <label class="fld" style="margin:0;">Generation Quality</label>
-            <span id="genModeTimeHint" class="mono ok" style="font-size:10px;">~15–40s</span>
+          <div class="grid-2">
+            <button id="saveKeysBtn" type="button" class="btn emerald">Save Keys</button>
+            <button id="testKeysBtn" type="button" class="btn cyan-outline">Test Key</button>
           </div>
-          <div class="seg seg-2" role="group" aria-label="Generation mode" style="margin-bottom:4px;">
-            <button id="genModeSimple" type="button" class="on">Simple (Fast)</button>
-            <button id="genModeAdvanced" type="button">Advanced (Best)</button>
+          <div id="keyTestBox" class="log-box hidden"></div>
+        </div>
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-title">Model Routing</span>
           </div>
-          <div id="genModeDesc" class="gen-mode-desc">Single fast pass · 6-layer grounded storytelling scene &amp; smooth loop.</div>
+          <div class="field">
+            <label class="fld" for="modelSelect">Active Model</label>
+            <select id="modelSelect"></select>
+          </div>
+          <input id="customModelInput" type="text" class="hidden mono" placeholder="Custom Gemini model ID" />
+        </div>
+      </section>
+
+      <!-- PANE: GENERATE -->
+      <section class="drawer-pane active" data-pane="generate">
+        <div class="drawer-head">
+          <span class="drawer-title">Create Motion Scene</span>
+          <span id="genStatus" class="badge ok">Ready</span>
         </div>
 
-        <div class="field preset-field">
-          <label class="fld" for="samplePresetSelect">Instant Starter Presets (12 Loops)</label>
+        <div class="panel-box">
+          <div id="srcTabs" class="seg" role="tablist">
+            <button type="button" class="on" data-src="auto">Auto New</button>
+            <button type="button" data-src="topic">Topic</button>
+            <button type="button" data-src="ref">Reference</button>
+          </div>
+
+          <div id="topicBox" class="field hidden">
+            <label class="fld" for="manualTopic">Video Topic</label>
+            <input id="manualTopic" type="text" placeholder="e.g. cloud security shield, orbital telemetry..." />
+          </div>
+
+          <div class="field">
+            <div class="fld-row">
+              <label class="fld" for="catMode">Adobe Stock Category</label>
+              <span id="nextCat" class="mono ok" style="font-size:10px;">Next: #1</span>
+            </div>
+            <select id="catMode"></select>
+          </div>
+
+          <div class="field">
+            <label class="fld" for="archMode">Visual Architecture</label>
+            <select id="archMode">
+              <option value="open">Open Hollow Vector (No Backing Card — HUD/Icons)</option>
+              <option value="card">Grounded UI Card / Device Stage (Dashboards)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="fld" for="famMode">Style Mode</label>
+            <select id="famMode">
+              <option value="AI_BEST">AI Unique Multi-Layer Scene (Recommended)</option>
+              <option value="ai_code">AI Pure Editable Layers (Canvas 2D)</option>
+              <option value="AUTO">AI Vector Catalog (Ultra-Safe)</option>
+              <option value="icon">Animated Vector Icon</option>
+              <option value="icon_grid">Icon Pack Grid</option>
+              <option value="infographic">Business Infographic</option>
+              <option value="loader">UI Loader &amp; Progress</option>
+              <option value="transition">Chroma Key Wipe Transition</option>
+              <option value="landscape">Seamless Looping Scenery</option>
+              <option value="background">Motion Background Loop</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="fld" for="engineMode">Generation Engine</label>
+            <select id="engineMode">
+              <option value="ai">Gemini AI (Unique Multi-Layer)</option>
+              <option value="local">Offline Quick Template</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <div class="fld-row">
+              <label class="fld">Quality Mode</label>
+              <span id="genModeTimeHint" class="mono ok" style="font-size:10px;">~15–40s</span>
+            </div>
+            <div class="seg" role="group" aria-label="Generation mode">
+              <button id="genModeSimple" type="button" class="on">Simple (Fast)</button>
+              <button id="genModeAdvanced" type="button">Advanced (4-Pass)</button>
+            </div>
+            <div id="genModeDesc" class="muted-txt" style="font-size:10px;">Single fast pass with 4–6 editable layers &amp; seamless loop.</div>
+          </div>
+
+          <label class="row" style="font-size:11px; color:var(--text-dim); cursor:pointer;">
+            <input id="selfReviewChk" type="checkbox" />
+            <span>AI 6-Frame Self-Review (extra API call)</span>
+          </label>
+          <div id="reviewBox" class="review-box hidden"></div>
+
+          <button id="genBtn" type="button" class="btn gen-cta full">
+            Generate Video (Simple)
+          </button>
+
+          <div id="aiKeyAlert" class="key-alert hidden">
+            Connect a Gemini API key in the Keys tab to generate unique AI scenes.
+          </div>
+
+          <div id="aiBox" class="prog-box hidden">
+            <div class="fld-row">
+              <span id="aiStep" class="mono cy" style="font-size:10.5px;">Planning...</span>
+              <span class="mono" style="font-size:10.5px;"><span id="aiPct" class="ok">0%</span> · <span id="aiTimerText" class="muted-txt">0s</span></span>
+            </div>
+            <div class="prog-track">
+              <div id="aiBar" class="prog-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-title">Starter Presets (12 Loops)</span>
+          </div>
           <select id="samplePresetSelect">
-            <option value="">Choose a starter preset…</option>
+            <option value="">Load an editable preset...</option>
             <option value="parcel_box">Parcel Box Bounce</option>
             <option value="books_laptop">Books &amp; Laptop Desk</option>
             <option value="delivery_truck">Delivery Truck Roll</option>
@@ -191,197 +249,315 @@
           </select>
         </div>
 
-        <!-- Optional 6-frame AI Self-Review (OFF by default to save quota) -->
-        <label class="inline-check" title="Renders 6 frames and asks Gemini to score composition, readability, motion and defects (regenerates if below 7/10)">
-          <input id="selfReviewChk" type="checkbox" />
-          <span>AI 6-Frame Self-Review (uses extra API quota)</span>
-        </label>
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-title">Batch Render &amp; History</span>
+            <span class="badge mono"><span id="usedCount">0</span> used</span>
+          </div>
+          <div class="row">
+            <div class="qty-wrap">
+              <span>Qty</span>
+              <input id="batchN" type="number" min="1" max="50" value="3" class="mono" />
+            </div>
+            <button id="batchBtn" type="button" class="btn cyan-outline" style="flex:1;">Batch Generate + Render</button>
+          </div>
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted-txt" style="font-size:10px;">Originality Log</span>
+            <div class="row" style="gap:4px;">
+              <button id="exportHistBtn" type="button" class="btn sm ghost">Export</button>
+              <label class="btn sm ghost" style="margin:0;">
+                Import
+                <input id="importHistInput" type="file" accept="application/json,.json" class="hidden" />
+              </label>
+              <button id="clearHist" type="button" class="btn sm danger">Reset</button>
+            </div>
+          </div>
+          <div id="usedList" class="used-list"></div>
+        </div>
+      </section>
 
-        <div id="reviewBox" class="review-box hidden"></div>
+      <!-- PANE: REFERENCE -->
+      <section class="drawer-pane" data-pane="reference">
+        <div class="drawer-head">
+          <span class="drawer-title">Reference Vision Cloning</span>
+          <span class="badge accent">Ctrl+V</span>
+        </div>
 
-        <!-- Primary Generate CTA -->
-        <button id="genBtn" type="button" class="btn gen-cta full" style="margin-top:7px;">
-          Generate Video (Simple)
+        <div id="refBox" class="panel-box">
+          <div class="field">
+            <label class="fld">Cloning Mode</label>
+            <div id="refModeSeg" class="seg">
+              <button type="button" class="on" data-refmode="match">Match Style &amp; Motion</button>
+              <button type="button" data-refmode="remix">Creative Remix</button>
+            </div>
+          </div>
+
+          <div id="refDrop" class="dropzone">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <div><strong>Drop Image / MP4 / WEBM / MOV</strong></div>
+            <div class="muted-txt" style="font-size:10px;">Or press <strong>Ctrl+V</strong> anywhere to paste screenshot</div>
+          </div>
+          <input id="refFile" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" multiple class="hidden" />
+
+          <div class="row">
+            <input id="refUrlInput" type="url" placeholder="Direct image / MP4 / WEBM URL" />
+            <button id="refUrlBtn" type="button" class="btn sm cyan-outline">Fetch</button>
+          </div>
+
+          <div class="field">
+            <label class="fld" for="refProxyInput">Optional CORS Proxy Prefix</label>
+            <input id="refProxyInput" type="url" placeholder="https://corsproxy.io/?" />
+          </div>
+
+          <div class="field">
+            <label class="fld" for="refTitleInput">Motion / Layout Note</label>
+            <input id="refTitleInput" type="text" placeholder="Optional guidance for Gemini Vision" />
+          </div>
+
+          <div id="refStatusBox" class="verify-box hidden"></div>
+          <div id="refUrlList" class="ref-url-list"></div>
+          <div id="refThumbs" class="ref-thumbs"></div>
+
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted-txt" style="font-size:10px;">Auto-detects Adobe Stock category (#1–#21) when Category is set to Auto-rotate.</span>
+          </div>
+          <button id="refClearBtn" type="button" class="btn sm ghost full">Clear Reference Frames</button>
+        </div>
+
+        <button id="refGenShortcutBtn" type="button" class="btn gen-cta full">
+          Generate From Reference
         </button>
+      </section>
 
-        <!-- API Key Missing Alert -->
-        <div id="aiKeyAlert" class="key-alert hidden">
-          Gemini API key কানেক্ট করা নেই। প্রতিবার নতুন ও ইউনিক ভিডিও জেনারেট করতে উপরে আপনার API key পেস্ট করে <strong>Save Keys</strong> করুন।
+      <!-- PANE: LAYERS -->
+      <section class="drawer-pane" data-pane="layers">
+        <div class="drawer-head">
+          <span class="drawer-title">Editable Layers</span>
+          <button id="resetAllLayersBtn" type="button" class="btn sm ghost">Reset All</button>
         </div>
 
-        <!-- AI Planning Progress -->
-        <div id="aiBox" class="prog-box hidden">
-          <div class="fld-row" style="margin-bottom:2px;">
-            <span id="aiStep" class="mono cy" style="font-size:10.5px;">Planning…</span>
-            <span style="font-size:11px; font-weight:800;"><span id="aiPct" class="mono ok">0%</span> · <span id="aiTimerText" class="mono muted-txt">0s</span></span>
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-title">Layer Stack (<span id="layerCountBadge" class="mono">0</span>)</span>
+            <label class="row" style="font-size:10px; color:var(--text-dim); cursor:pointer;">
+              <input id="showGuidesChk" type="checkbox" checked />
+              <span>Guides</span>
+            </label>
           </div>
-          <div class="prog-track">
-            <div id="aiBar" class="prog-fill"></div>
+          <div id="layerList" class="layer-list">
+            <div class="muted-txt" style="padding:8px 4px;">Generate a scene or load a preset to edit individual layers.</div>
+          </div>
+          <div class="grid-4">
+            <button id="layerUpBtn" type="button" class="btn sm" title="Move layer up">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg>
+            </button>
+            <button id="layerDownBtn" type="button" class="btn sm" title="Move layer down">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <button id="layerDupBtn" type="button" class="btn sm" title="Duplicate selected layer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <button id="layerDelBtn" type="button" class="btn sm danger" title="Delete selected layer (Del)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
           </div>
         </div>
 
-        <!-- Collapsible Batch, Originality Guard & History (keeps screen clean) -->
-        <details class="studio-fold">
-          <summary><span>Batch Render &amp; Used Topics (<span id="usedCount" class="mono">0</span>)</span></summary>
-          <div class="studio-fold-body">
-            <div class="batch-box" style="margin-top:0;">
-              <div class="row">
-                <div class="qty-wrap" title="একসাথে কতগুলো ইউনিক ভিডিও তৈরি ও ডাউনলোড করবেন">
-                  <span>Qty:</span>
-                  <input id="batchN" type="number" min="1" max="50" value="3" class="mono" />
-                </div>
-                <button id="batchBtn" type="button" class="btn purple" style="flex:1;">Batch Generate + Render</button>
-              </div>
-            </div>
-            <div class="fld-row" style="margin-top:10px; margin-bottom:4px;">
-              <span class="card-title slate" style="font-size:10px;">Originality History</span>
-              <div class="row" style="gap:4px;">
-                <button id="exportHistBtn" type="button" class="btn sm ghost" style="padding:2px 6px; font-size:9.5px;">Export JSON</button>
-                <label class="btn sm ghost" style="padding:2px 6px; font-size:9.5px; cursor:pointer;">
-                  Import
-                  <input id="importHistInput" type="file" accept="application/json,.json" class="hidden" />
-                </label>
-                <button id="clearHist" type="button" class="btn sm ghost" style="padding:2px 6px; font-size:9.5px; color:#fb7185;">Reset</button>
-              </div>
-            </div>
-            <div id="usedList" class="used-list"></div>
+        <div id="layerPropsBox" class="panel-box">
+          <div class="panel-head">
+            <span class="panel-title">Selected Layer Transform</span>
+            <input id="layerColorInp" type="color" value="#f59e0b" title="Layer accent color" />
           </div>
-        </details>
-      </div>
+          <div id="layerSelectedName" class="mono" style="font-size:11px; color:var(--text);">No layer selected</div>
+
+          <div class="grid-2">
+            <div class="slider-compact">
+              <div class="fld-row"><span>Pos X</span><span id="layerXVal" class="mono cy">0</span></div>
+              <input id="layerXR" type="range" min="-640" max="640" value="0" />
+            </div>
+            <div class="slider-compact">
+              <div class="fld-row"><span>Pos Y</span><span id="layerYVal" class="mono cy">0</span></div>
+              <input id="layerYR" type="range" min="-420" max="420" value="0" />
+            </div>
+            <div class="slider-compact">
+              <div class="fld-row"><span>Scale</span><span id="layerScaleVal" class="mono ok">100%</span></div>
+              <input id="layerScaleR" type="range" min="20" max="250" value="100" />
+            </div>
+            <div class="slider-compact">
+              <div class="fld-row"><span>Rotate</span><span id="layerRotVal" class="mono am">0°</span></div>
+              <input id="layerRotR" type="range" min="-180" max="180" value="0" />
+            </div>
+          </div>
+
+          <div class="fld-row" style="margin-top:2px;">
+            <span class="muted-txt" style="font-size:10px;">Nudge (Shift = 8px)</span>
+            <div class="row" style="gap:3px;">
+              <button type="button" class="btn sm icon-only layer-nudge" data-ln="-1,0" title="Left 1px">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button type="button" class="btn sm icon-only layer-nudge" data-ln="1,0" title="Right 1px">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+              <button type="button" class="btn sm icon-only layer-nudge" data-ln="0,-1" title="Up 1px">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg>
+              </button>
+              <button type="button" class="btn sm icon-only layer-nudge" data-ln="0,1" title="Down 1px">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="muted-txt" style="font-size:10px;">Drag directly on the preview canvas to reposition. Dashed guides never render into exported MP4.</div>
+        </div>
+      </section>
+
+      <!-- PANE: STAGE & COLORS -->
+      <section class="drawer-pane" data-pane="stage">
+        <div class="drawer-head">
+          <span class="drawer-title">Stage &amp; Colors</span>
+          <button id="resetPosBtn" type="button" class="btn sm ghost">Reset Stage</button>
+        </div>
+
+        <div class="panel-box">
+          <span class="panel-title">Background / Chroma Key</span>
+          <div id="bgBtns" class="bg-seg">
+            <button type="button" data-bg="green"><span class="sw" style="background:#00ff00;"></span>Green</button>
+            <button type="button" data-bg="blue"><span class="sw" style="background:#0047ff;"></span>Blue</button>
+            <button type="button" data-bg="black"><span class="sw" style="background:#000000;"></span>Black</button>
+            <button type="button" data-bg="white"><span class="sw" style="background:#ffffff;"></span>White</button>
+            <button type="button" data-bg="scene"><span class="sw" style="background:linear-gradient(135deg,#2563eb,#f59e0b);"></span>Scene</button>
+          </div>
+          <div class="grid-3">
+            <select id="styleSel" aria-label="Icon style"></select>
+            <select id="animSel" aria-label="Motion preset"></select>
+            <select id="layoutSelect" aria-label="Frame layout">
+              <option value="center">Center</option>
+              <option value="lowerThird">Lower 3rd</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <div class="panel-head">
+            <span class="panel-title">4-Color Palette</span>
+            <button id="palBtn" type="button" class="btn sm cyan-outline">Safe Palette</button>
+          </div>
+          <div class="palette-row">
+            <label class="color-chip"><input id="c0" type="color" value="#1e293b" /><span>1</span></label>
+            <label class="color-chip"><input id="c1" type="color" value="#f59e0b" /><span>2</span></label>
+            <label class="color-chip"><input id="c2" type="color" value="#ec4899" /><span>3</span></label>
+            <label class="color-chip"><input id="c3" type="color" value="#38bdf8" /><span>4</span></label>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <span class="panel-title">Global Stage Transform</span>
+          <div class="grid-2">
+            <div class="slider-compact">
+              <div class="fld-row"><span>Pos X</span><span id="xVal" class="mono cy">0</span></div>
+              <input id="xR" type="range" min="-40" max="40" value="0" />
+            </div>
+            <div class="slider-compact">
+              <div class="fld-row"><span>Pos Y</span><span id="yVal" class="mono cy">0</span></div>
+              <input id="yR" type="range" min="-40" max="40" value="0" />
+            </div>
+            <div class="slider-compact">
+              <div class="fld-row"><span>Scale</span><span id="scaleVal" class="mono ok">100%</span></div>
+              <input id="scaleR" type="range" min="40" max="180" value="100" />
+            </div>
+            <div class="slider-compact">
+              <div class="fld-row"><span>Rotate</span><span id="rotVal" class="mono am">0°</span></div>
+              <input id="rotR" type="range" min="-180" max="180" value="0" />
+            </div>
+          </div>
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted-txt" style="font-size:10px;">Stage Nudge</span>
+            <div class="row" style="gap:3px;">
+              <button type="button" class="btn sm icon-only nudge-btn" data-nudge="-1,0" title="Left">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button type="button" class="btn sm icon-only nudge-btn" data-nudge="1,0" title="Right">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+              <button type="button" class="btn sm icon-only nudge-btn" data-nudge="0,-1" title="Up">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg>
+              </button>
+              <button type="button" class="btn sm icon-only nudge-btn" data-nudge="0,1" title="Down">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANE: PORTFOLIO & ANTI-REPEAT TRACKER -->
+      <section class="drawer-pane" data-pane="tracker">
+        <div class="drawer-head">
+          <span class="drawer-title">Portfolio Tracker</span>
+          <span class="badge mono">Local Sync</span>
+        </div>
+        <div id="trackerPanelRoot" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
 
     </aside>
 
-    <!-- CENTER COLUMN: SPACIOUS LIVE PREVIEW STAGE -->
-    <section class="col">
-
-      <div class="card">
-        <div class="stage-head">
-          <div style="min-width:0; flex:1;">
-            <div class="stage-pills">
-              <span id="catLabel" class="badge-sm cyan mono">Category #19 · Technology</span>
-              <span id="specLine" class="badge-sm mono">icon · single</span>
-              <span id="engineBadge" class="badge-sm demo-note mono">Demo Preview</span>
-              <span id="clashWarn" class="clash-banner hidden">Chroma Clash — Click Safe Palette</span>
-            </div>
-            <h2 id="conceptName" class="concept-title">Connect API Key &amp; Click Generate</h2>
-          </div>
-          <button id="remixBtn" type="button" class="btn sm purple" title="Remix colors, motion and layout">
-            Remix
-          </button>
+    <!-- 3. CENTER PREVIEW STAGE -->
+    <section class="pro-stage" aria-label="Preview stage">
+      <div class="stage-toolbar">
+        <div class="row" style="min-width:0; flex:1;">
+          <span id="catLabel" class="badge accent">Category #19 · Technology</span>
+          <span id="specLine" class="badge">icon · single</span>
+          <span id="engineBadge" class="badge">Demo Preview</span>
+          <span id="clashWarn" class="badge err hidden">Chroma Clash</span>
+          <span id="conceptName" class="stage-concept-name">Connect API Key &amp; Generate</span>
         </div>
-
-        <div class="canvas-shell">
-          <canvas id="stage" width="1920" height="1080"></canvas>
+        <div class="row" style="flex-shrink:0;">
+          <button id="stageZoomFit" type="button" class="btn sm ghost" title="Fit stage">Fit</button>
+          <button id="stageZoom75" type="button" class="btn sm ghost" title="Zoom 75%">75%</button>
+          <button id="stageZoom100" type="button" class="btn sm ghost" title="Zoom 100%">100%</button>
+          <button id="remixBtn" type="button" class="btn sm cyan-outline" title="Remix palette and layout">Remix</button>
         </div>
-
-        <div class="transport">
-          <button id="playBtn" type="button" class="btn sm" style="min-width:54px;">Pause</button>
-          <button id="stepBackBtn" type="button" class="btn sm ghost mono" title="Previous frame">-1f</button>
-          <button id="stepFwdBtn" type="button" class="btn sm ghost mono" title="Next frame">+1f</button>
-          <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline scrubber" />
-          <span id="timeLbl" class="time-lbl mono">0.00s / 10.00s</span>
-        </div>
-
-        <!-- Collapsible Stage Adjustments (clean by default!) -->
-        <details class="studio-fold">
-          <summary>Customize Position, Background &amp; Colors</summary>
-          <div class="studio-fold-body">
-            <div class="subpanel" style="margin-top:0;">
-              <div class="subpanel-head">
-                <span class="subpanel-title">Position, Scale &amp; Rotation</span>
-                <button id="resetPosBtn" type="button" class="btn sm ghost" style="padding:2px 8px; font-size:10px;">Reset</button>
-              </div>
-              <div class="sliders-grid">
-                <div class="slider-card">
-                  <div class="fld-row"><span>Pos X</span><span id="xVal" class="mono cy">0</span></div>
-                  <input id="xR" type="range" min="-40" max="40" value="0" />
-                </div>
-                <div class="slider-card">
-                  <div class="fld-row"><span>Pos Y</span><span id="yVal" class="mono cy">0</span></div>
-                  <input id="yR" type="range" min="-40" max="40" value="0" />
-                </div>
-                <div class="slider-card">
-                  <div class="fld-row"><span>Scale</span><span id="scaleVal" class="mono ok">100%</span></div>
-                  <input id="scaleR" type="range" min="40" max="180" value="100" />
-                </div>
-                <div class="slider-card">
-                  <div class="fld-row"><span>Rotate</span><span id="rotVal" class="mono am">0°</span></div>
-                  <input id="rotR" type="range" min="-180" max="180" value="0" />
-                </div>
-              </div>
-              <div class="nudge-row">
-                <span class="nudge-lbl">Nudge</span>
-                <button type="button" class="nudge-btn" data-nudge="-1,0" title="Nudge left">◀</button>
-                <button type="button" class="nudge-btn" data-nudge="1,0" title="Nudge right">▶</button>
-                <button type="button" class="nudge-btn" data-nudge="0,-1" title="Nudge up">▲</button>
-                <button type="button" class="nudge-btn" data-nudge="0,1" title="Nudge down">▼</button>
-              </div>
-            </div>
-
-            <div class="bg-pal-grid" style="margin-top:8px;">
-              <div class="mini-box">
-                <label class="fld">Background / Chroma Key</label>
-                <div id="bgBtns" class="bg-seg">
-                  <button type="button" data-bg="green"><span class="sw" style="background:#00ff00;"></span>Green</button>
-                  <button type="button" data-bg="blue"><span class="sw" style="background:#0047ff;"></span>Blue</button>
-                  <button type="button" data-bg="black"><span class="sw" style="background:#000000;"></span>Black</button>
-                  <button type="button" data-bg="white"><span class="sw" style="background:#ffffff;"></span>White</button>
-                  <button type="button" data-bg="scene"><span class="sw" style="background:linear-gradient(135deg,#38bdf8,#f59e0b);"></span>Scene</button>
-                </div>
-                <div class="grid-3" style="margin-top:6px;">
-                  <select id="styleSel" aria-label="Icon style"></select>
-                  <select id="animSel" aria-label="Motion preset"></select>
-                  <select id="layoutSelect" aria-label="Frame layout">
-                    <option value="center">Center</option>
-                    <option value="lowerThird">Lower 3rd</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="mini-box">
-                <div class="fld-row">
-                  <label class="fld" style="margin:0;">4-Color Palette</label>
-                  <button id="palBtn" type="button" class="btn sm cyan-outline" style="padding:2px 7px; font-size:10px;">Safe Palette</button>
-                </div>
-                <div class="palette-row" style="margin-top:6px;">
-                  <label class="color-chip"><input id="c0" type="color" value="#1e293b" /><span>1</span></label>
-                  <label class="color-chip"><input id="c1" type="color" value="#f59e0b" /><span>2</span></label>
-                  <label class="color-chip"><input id="c2" type="color" value="#ec4899" /><span>3</span></label>
-                  <label class="color-chip"><input id="c3" type="color" value="#38bdf8" /><span>4</span></label>
-                </div>
-              </div>
-            </div>
-          </div>
-        </details>
       </div>
 
+      <div id="stageViewport" class="stage-viewport">
+        <div id="canvasShellPro" class="canvas-shell-pro">
+          <canvas id="stage" width="1920" height="1080"></canvas>
+        </div>
+      </div>
+
+      <div class="stage-bottom-bar">
+        <button id="playBtn" type="button" class="btn sm" style="min-width:62px;">Pause</button>
+        <button id="stepBackBtn" type="button" class="btn sm ghost mono" title="Previous frame">-1f</button>
+        <button id="stepFwdBtn" type="button" class="btn sm ghost mono" title="Next frame">+1f</button>
+        <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline scrubber" />
+        <span id="timeLbl" class="mono" style="font-size:11px; color:var(--text-dim); white-space:nowrap;">0.00s / 10.00s</span>
+      </div>
     </section>
 
-    <!-- RIGHT COLUMN: CLEAN EXPORT & METADATA -->
-    <aside class="col">
+    <!-- 4. RIGHT INSPECTOR PANEL (350px) -->
+    <aside class="pro-inspector" aria-label="Export and metadata inspector">
 
-      <div class="card border-amber">
-        <div class="card-head">
-          <span class="card-title amber">3. Export 4K MP4 &amp; SEO</span>
-          <span class="badge-sm emerald">XMP ✓</span>
+      <div class="panel-box">
+        <div class="panel-head">
+          <span class="panel-title">Export &amp; Metadata</span>
+          <span class="badge ok">XMP + UDTA</span>
         </div>
 
-        <div class="grid-3 field">
-          <div>
+        <div class="grid-3">
+          <div class="field">
             <label class="fld" for="resSel">Resolution</label>
             <select id="resSel">
               <option value="3840x2160">4K UHD</option>
               <option value="1920x1080">1080p HD</option>
             </select>
           </div>
-          <div>
+          <div class="field">
             <label class="fld" for="fpsSel">FPS</label>
             <select id="fpsSel">
               <option value="30">30 fps</option>
               <option value="60">60 fps</option>
             </select>
           </div>
-          <div>
+          <div class="field">
             <label class="fld" for="durSel">Loop</label>
             <select id="durSel">
               <option value="5">5 sec</option>
@@ -397,99 +573,92 @@
 
         <div class="field">
           <div class="fld-row">
-            <label class="fld" for="catSel" style="margin:0;">Category (1–21)</label>
-            <span class="mono am" style="font-size:10px;">XMP Synced</span>
+            <label class="fld" for="catSel">Category (1–21)</label>
+            <span class="mono ok" style="font-size:10px;">Auto-Synced</span>
           </div>
-          <select id="catSel" class="select-emerald"></select>
-          <div id="fileNamePreview" class="file-preview mono">File: Cat19 - Technology - Animated Vector Graphic.mp4</div>
+          <select id="catSel"></select>
+          <div id="fileNamePreview" class="file-preview mono">File: Cat19_Technology_01.mp4</div>
         </div>
 
         <div class="field">
           <div class="fld-row">
-            <label class="fld" for="seoTitle" style="margin:0;">Adobe Stock Title (55–70 chars)</label>
-            <span id="titleCount" class="mono ok" style="font-size:10.5px;">0/70</span>
+            <label class="fld" for="seoTitle">Adobe Stock Title (55–70 chars)</label>
+            <span id="titleCount" class="mono ok" style="font-size:10px;">0/70</span>
           </div>
           <input id="seoTitle" type="text" />
         </div>
 
         <div class="field">
           <div class="fld-row">
-            <label class="fld" for="seoKw" style="margin:0;">Keywords (45–49)</label>
+            <label class="fld" for="seoKw">Keywords (45–49)</label>
             <div class="row" style="gap:6px;">
-              <span id="kwCount" class="mono ok" style="font-size:10.5px;">0/49</span>
-              <button id="copyMeta" type="button" class="btn sm ghost" style="padding:1px 6px; font-size:10px;">Copy</button>
+              <span id="kwCount" class="mono ok" style="font-size:10px;">0/49</span>
+              <button id="copyMeta" type="button" class="btn sm ghost" style="padding:2px 6px; font-size:10px;">Copy</button>
             </div>
           </div>
           <textarea id="seoKw" rows="5"></textarea>
         </div>
 
         <button id="renderBtn" type="button" class="btn export-cta full">
-          Download 4K MP4 (60 Mbps CBR · XMP ✓)
+          Download 4K MP4 (60 Mbps CBR)
         </button>
 
-        <div class="btn-row-tight">
-          <button id="csvExportBtn" type="button" class="btn sm cyan-outline">
+        <div class="row">
+          <button id="csvExportBtn" type="button" class="btn sm cyan-outline" style="flex:1;">
             Export CSV (<span id="csvCount" class="mono">0</span>)
           </button>
-          <button id="csvClearBtn" type="button" class="btn sm ghost" style="flex:0 0 auto; color:#fb7185;" title="Clear session CSV queue">Clear</button>
+          <button id="csvClearBtn" type="button" class="btn sm ghost">Clear</button>
         </div>
 
-        <!-- Render Progress HUD -->
         <div id="hud" class="prog-box hidden">
-          <div class="fld-row" style="margin-bottom:2px;">
-            <span id="rStatus" class="mono am" style="font-size:10.5px;">Encoding H.264…</span>
-            <span id="rPct" class="mono ok" style="font-size:11px; font-weight:800;">0%</span>
+          <div class="fld-row">
+            <span id="rStatus" class="mono am" style="font-size:10.5px;">Encoding H.264...</span>
+            <span id="rPct" class="mono ok" style="font-size:10.5px; font-weight:700;">0%</span>
           </div>
           <div class="prog-track">
             <div id="rBar" class="prog-fill"></div>
           </div>
-          <div class="fld-row" style="margin-top:4px; margin-bottom:0; font-size:10px; color:var(--muted);">
-            <span id="rFrame" class="mono">Frame 0 / 240</span>
+          <div class="fld-row" style="margin-top:4px; font-size:10px; color:var(--text-muted);">
+            <span id="rFrame" class="mono">Frame 0 / 300</span>
             <span id="rEta" class="mono">0 fps</span>
           </div>
         </div>
+      </div>
 
-        <!-- Collapsible Adobe Stock Checklist & MP4 XMP Verifier -->
-        <details class="studio-fold">
-          <summary>Adobe Stock Checklist &amp; XMP Verifier</summary>
-          <div class="studio-fold-body">
-            <div id="stockGuideBox" class="guide-box" style="margin-top:0;">
-              <div class="guide-head">
-                <span class="card-title" style="font-size:10px;">Upload Checklist</span>
-                <span class="badge-sm emerald" style="font-size:9.5px;">Zero Release Risk ✓</span>
-              </div>
-              <div class="guide-row">
-                <span class="guide-k">1. Category:</span>
-                <span id="guideCat" class="guide-v ok mono">#19 — Technology</span>
-              </div>
-              <div class="guide-row">
-                <span class="guide-k">2. Generative AI tools:</span>
-                <span id="guideGenAi" class="guide-v"><span class="guide-pill uncheck">☐ খালি রাখুন</span></span>
-              </div>
-              <div class="guide-row">
-                <span class="guide-k">3. People/Property fictional:</span>
-                <span id="guideFictional" class="guide-v"><span class="guide-pill uncheck">☐ খালি রাখুন</span></span>
-              </div>
-              <div class="guide-row">
-                <span class="guide-k">4. Recognizable people/property:</span>
-                <span id="guideRelease" class="guide-v"><span class="guide-pill no">No</span></span>
-              </div>
-            </div>
+      <div id="stockGuideBox" class="guide-box">
+        <div class="panel-head">
+          <span class="panel-title">Portal Upload Checklist</span>
+          <span class="badge ok">Ready</span>
+        </div>
+        <div class="guide-row">
+          <span class="guide-k">1. Category</span>
+          <span id="guideCat" class="guide-v ok mono">#19 — Technology</span>
+        </div>
+        <div class="guide-row">
+          <span class="guide-k">2. Generative AI</span>
+          <span id="guideGenAi" class="guide-v"><span class="guide-pill uncheck">Unchecked</span></span>
+        </div>
+        <div class="guide-row">
+          <span class="guide-k">3. Fictional People</span>
+          <span id="guideFictional" class="guide-v"><span class="guide-pill uncheck">Unchecked</span></span>
+        </div>
+        <div class="guide-row">
+          <span class="guide-k">4. Releases Needed</span>
+          <span id="guideRelease" class="guide-v"><span class="guide-pill no">No</span></span>
+        </div>
+      </div>
 
-            <div style="margin-top:9px; padding-top:8px; border-top:1px solid rgba(51,65,85,0.65);">
-              <div class="fld-row" style="margin-bottom:4px;">
-                <span class="card-title slate" style="font-size:10px;">MP4 XMP Verifier</span>
-                <label class="cy" style="font-size:10.5px; cursor:pointer; font-weight:600;">
-                  Verify .MP4
-                  <input id="verifyFileInput" type="file" accept="video/mp4,.mp4" class="hidden" />
-                </label>
-              </div>
-              <div id="verifyReportBox" class="verify-box">
-                Exports automatically verify Adobe XMP UUID, udta/ilst metadata, muted audio, CBR bitrate &amp; 10-frame GOP.
-              </div>
-            </div>
-          </div>
-        </details>
+      <div class="panel-box">
+        <div class="panel-head">
+          <span class="panel-title">MP4 XMP Verifier</span>
+          <label class="btn sm ghost" style="margin:0; padding:2px 7px; font-size:10px;">
+            Verify .MP4
+            <input id="verifyFileInput" type="file" accept="video/mp4,.mp4" class="hidden" />
+          </label>
+        </div>
+        <div id="verifyReportBox" class="verify-box">
+          Exports verify Adobe XMP UUID, udta/ilst metadata, muted audio, CBR bitrate &amp; 10-frame GOP automatically.
+        </div>
       </div>
 
     </aside>
@@ -499,6 +668,7 @@
   <div id="studioToast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- MODULAR COMMERCIAL VECTOR MOTION ENGINE -->
+  <script src="./motion/portfolio-tracker.js"></script>
   <script src="./motion/characters.js"></script>
   <script src="./motion/icons.js"></script>
   <script src="./motion/families.js"></script>
