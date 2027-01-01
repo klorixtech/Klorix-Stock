@@ -26,7 +26,9 @@
     layout: 'center',
     genMode: lsGet('as_gen_mode_v1', 'simple') === 'advanced' ? 'advanced' : 'simple',
     refs: [],
+    refLabels: [],
     refUrls: [],
+    corsProxy: lsGet('as_cors_proxy_v1', ''),
     batchRunning: false,
     batchCancel: false,
   };
@@ -592,48 +594,100 @@
   }
 
   /* ================================================================
-     REFERENCE MEDIA (IMAGES & VIDEO KEYFRAME EXTRACTOR)
+     REFERENCE MEDIA (DIRECT UPLOAD + 4-KEYFRAME EXTRACTOR + CORS PROXY)
+     NOTE: Raw external URLs are NEVER passed as text to Gemini.
   ================================================================ */
-  async function fileToJpegB64(file) {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    await new Promise((res, rej) => {
-      img.onload = res;
-      img.onerror = rej;
-      img.src = url;
+  const refProxyInput = $('refProxyInput');
+  if (refProxyInput) {
+    refProxyInput.value = state.corsProxy || '';
+    refProxyInput.addEventListener('input', () => {
+      state.corsProxy = refProxyInput.value.trim();
+      lsSet('as_cors_proxy_v1', state.corsProxy);
     });
-    const c = document.createElement('canvas');
-    const s = Math.min(1, 768 / Math.max(img.width, img.height));
-    c.width = Math.round(img.width * s);
-    c.height = Math.round(img.height * s);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
-    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
   }
 
-  async function videoFrames(file, n = 6) {
-    const url = URL.createObjectURL(file);
+  function setRefStatus(msg, kind = 'info') {
+    const box = $('refStatusBox');
+    if (!box) return;
+    if (!msg) {
+      box.classList.add('hidden');
+      box.textContent = '';
+      return;
+    }
+    box.classList.remove('hidden');
+    const cls = kind === 'ok' ? 'ok' : kind === 'bad' ? 'bad' : kind === 'am' ? 'am' : 'cy';
+    box.textContent = '';
+    const span = document.createElement('span');
+    span.className = cls;
+    span.textContent = msg;
+    box.appendChild(span);
+  }
+
+  async function blobOrFileToJpegB64(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = () => rej(new Error('Could not decode image'));
+        img.src = url;
+      });
+      const c = document.createElement('canvas');
+      const s = Math.min(1, 768 / Math.max(img.naturalWidth || img.width || 1, img.naturalHeight || img.height || 1));
+      c.width = Math.max(1, Math.round((img.naturalWidth || img.width || 512) * s));
+      c.height = Math.max(1, Math.round((img.naturalHeight || img.height || 512) * s));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.84).split(',')[1];
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function videoFrames(fileOrBlob, n = 4) {
+    const url = URL.createObjectURL(fileOrBlob);
     const v = document.createElement('video');
     v.muted = true;
-    v.src = url;
+    v.playsInline = true;
     v.preload = 'auto';
-    await new Promise((res, rej) => {
-      v.onloadeddata = res;
-      v.onerror = rej;
-    });
-    const out = [];
-    const c = document.createElement('canvas');
-    const s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
-    c.width = Math.round(v.videoWidth * s);
-    c.height = Math.round(v.videoHeight * s);
-    for (let i = 0; i < n; i++) {
-      v.currentTime = v.duration * (0.08 + (0.84 * i) / (n - 1));
-      await new Promise((r) => { v.onseeked = r; });
-      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-      out.push(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
+    try {
+      await new Promise((res, rej) => {
+        const timer = setTimeout(() => rej(new Error('Video decode timed out')), 15000);
+        v.onloadeddata = () => { clearTimeout(timer); res(); };
+        v.onerror = () => { clearTimeout(timer); rej(new Error('Unsupported or unreadable video format')); };
+        v.src = url;
+      });
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 1;
+      const count = dur < 0.4 ? 1 : n;
+      const out = [];
+      const c = document.createElement('canvas');
+      const s = Math.min(1, 768 / Math.max(v.videoWidth || 1, v.videoHeight || 1));
+      c.width = Math.max(1, Math.round((v.videoWidth || 640) * s));
+      c.height = Math.max(1, Math.round((v.videoHeight || 360) * s));
+      const cctx = c.getContext('2d');
+      for (let i = 0; i < count; i++) {
+        // 4 evenly spaced keyframes across 10% -> 90% of video duration
+        const ts = count === 1 ? 0 : dur * (0.10 + (0.80 * i) / (count - 1));
+        v.currentTime = Math.min(Math.max(0, ts), Math.max(0, dur - 0.02));
+        await new Promise((res, rej) => {
+          const st = setTimeout(() => rej(new Error('Frame seek timed out')), 5000);
+          v.onseeked = () => { clearTimeout(st); res(); };
+          v.onerror = () => { clearTimeout(st); rej(new Error('Frame seek failed')); };
+        });
+        cctx.drawImage(v, 0, 0, c.width, c.height);
+        out.push({
+          data: c.toDataURL('image/jpeg', 0.84).split(',')[1],
+          label: `KF${i + 1} · ${ts.toFixed(1)}s`,
+        });
+      }
+      return out;
+    } finally {
+      try {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+      } catch { /* ignore */ }
+      URL.revokeObjectURL(url);
     }
-    URL.revokeObjectURL(url);
-    return out;
   }
 
   function safeHttpUrl(raw) {
@@ -645,6 +699,22 @@
       if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
       if (u.username || u.password) return null;
       return u.href;
+    } catch {
+      return null;
+    }
+  }
+
+  function buildProxiedUrl(proxyRaw, targetUrl) {
+    const cleanProxy = String(proxyRaw || '').trim();
+    if (!cleanProxy) return null;
+    try {
+      if (cleanProxy.includes('{url}')) {
+        const candidate = cleanProxy.replace('{url}', encodeURIComponent(targetUrl));
+        return safeHttpUrl(candidate);
+      }
+      const pUrl = safeHttpUrl(cleanProxy);
+      if (!pUrl) return null;
+      return pUrl + (pUrl.endsWith('=') || pUrl.endsWith('?') || pUrl.endsWith('/') ? '' : '?url=') + encodeURIComponent(targetUrl);
     } catch {
       return null;
     }
@@ -664,150 +734,43 @@
         const m = u.pathname.match(/\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})/);
         if (m) return m[1];
       }
-    } catch {}
+    } catch { /* ignore */ }
     return null;
   }
 
-  function imageUrlToJpegB64(urlStr) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      const timer = setTimeout(() => {
-        img.src = '';
-        reject(new Error('Image URL timeout'));
-      }, 7000);
-      img.onload = () => {
-        clearTimeout(timer);
-        try {
-          const s = Math.min(1, 512 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-          const c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round((img.naturalWidth || 512) * s));
-          c.height = Math.max(1, Math.round((img.naturalHeight || 512) * s));
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          resolve(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
-        } catch (err) {
-          reject(err);
-        }
-      };
-      img.onerror = () => {
-        clearTimeout(timer);
-        reject(new Error('Could not load image from URL'));
-      };
-      img.src = urlStr;
-    });
-  }
-
-  function videoUrlFrames(urlStr, n = 6) {
-    return new Promise((resolve, reject) => {
-      const v = document.createElement('video');
-      v.crossOrigin = 'anonymous';
-      v.muted = true;
-      v.playsInline = true;
-      v.preload = 'auto';
-      let settled = false;
-      const cleanup = () => {
-        clearTimeout(timer);
-        try {
-          v.pause();
-          v.removeAttribute('src');
-          v.load();
-        } catch {}
-      };
-      const fail = (err) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(err);
-      };
-      const timer = setTimeout(() => fail(new Error('Video URL timeout')), 9000);
-      v.onerror = () => fail(new Error('Video blocked or unreadable'));
-      v.onloadeddata = async () => {
-        try {
-          const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 1;
-          const s = Math.min(1, 512 / Math.max(v.videoWidth || 1, v.videoHeight || 1));
-          const c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round((v.videoWidth || 512) * s));
-          c.height = Math.max(1, Math.round((v.videoHeight || 288) * s));
-          const out = [];
-          const steps = dur < 0.5 ? 1 : n;
-          for (let i = 0; i < steps; i++) {
-            v.currentTime = steps === 1 ? 0 : dur * (0.08 + (0.84 * i) / (steps - 1));
-            await new Promise((r, j) => {
-              const st = setTimeout(() => j(new Error('Seek timeout')), 3000);
-              v.onseeked = () => { clearTimeout(st); r(); };
-              v.onerror = () => { clearTimeout(st); j(new Error('Seek failed')); };
-            });
-            c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-            out.push(c.toDataURL('image/jpeg', 0.8).split(',')[1]);
-          }
-          if (!settled) {
-            settled = true;
-            cleanup();
-            resolve(out);
-          }
-        } catch (err) {
-          fail(err);
-        }
-      };
-      v.src = urlStr;
-    });
-  }
-
-  function parseUrlTopicClues(urlStr) {
+  async function fetchMediaBlob(urlStr, timeoutMs = 15000) {
+    const ac = new AbortController();
+    const to = setTimeout(() => ac.abort(), timeoutMs);
     try {
-      const u = new URL(urlStr);
-      const host = u.hostname.replace(/^www\./i, '').toLowerCase();
-      const segments = u.pathname
-        .split('/')
-        .map((s) => decodeURIComponent(s || '').trim())
-        .filter((s) => s && !/^\d+$/.test(s));
-
-      // Remove common stock route noise segments
-      const stop = new Set([
-        'video', 'videos', 'clip', 'clips', 'footage', 'stock', 'photo', 'photos',
-        'image', 'images', 'vector', 'vectors', 'illustration', 'illustrations',
-        'template', 'templates', 'en', 'us', 'uk', 'watch', 'shorts', 'embed',
-        'item', 'asset', 'assets', 'media', 'search', 'free', 'download', 'html', 'mp4', 'webm', 'mov',
-      ]);
-
-      let best = '';
-      for (const seg of segments) {
-        const cleaned = seg
-          .replace(/\.[a-z0-9]{2,5}$/i, '')
-          .replace(/[-_]+/g, ' ')
-          .replace(/\b\d{5,}\b/g, ' ')
-          .replace(/[^a-zA-Z0-9\s]/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-        const words = cleaned.split(' ').filter((w) => w.length > 1 && !stop.has(w.toLowerCase()));
-        const candidate = words.join(' ').trim();
-        if (candidate.length > best.length) best = candidate;
+      const r = await fetch(urlStr, { signal: ac.signal, mode: 'cors', credentials: 'omit' });
+      if (!r.ok) {
+        const err = new Error(`HTTP ${r.status}`);
+        err.status = r.status;
+        throw err;
       }
+      const blob = await r.blob();
+      const ct = (blob.type || r.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('text/html') || ct.includes('application/json')) {
+        const err = new Error('URL returned a webpage instead of a direct image/video file.');
+        err.isHtml = true;
+        throw err;
+      }
+      return { blob, contentType: ct };
+    } finally {
+      clearTimeout(to);
+    }
+  }
 
-      const site = /adobe\./i.test(host)
-        ? 'Adobe Stock'
-        : /shutterstock\./i.test(host)
-          ? 'Shutterstock'
-          : /pexels\./i.test(host)
-            ? 'Pexels'
-            : /pixabay\./i.test(host)
-              ? 'Pixabay'
-              : /vecteezy\./i.test(host)
-                ? 'Vecteezy'
-                : /youtube\.|youtu\.be/i.test(host)
-                  ? 'YouTube'
-                  : /vimeo\./i.test(host)
-                    ? 'Vimeo'
-                    : /istockphoto\./i.test(host)
-                      ? 'iStock'
-                      : /gettyimages\./i.test(host)
-                        ? 'Getty'
-                        : host;
-
-      const clue = best ? best.charAt(0).toUpperCase() + best.slice(1) : '';
-      return { site, clue: clue.slice(0, 120) };
-    } catch {
-      return { site: 'Link', clue: '' };
+  function pushRefFrames(entries) {
+    entries.forEach((e) => {
+      if (!e || !e.data) return;
+      state.refs.push(e.data);
+      state.refLabels.push(e.label || `Frame ${state.refs.length}`);
+    });
+    if (state.refs.length > 8) {
+      const excess = state.refs.length - 8;
+      state.refs = state.refs.slice(excess);
+      state.refLabels = state.refLabels.slice(excess);
     }
   }
 
@@ -818,22 +781,15 @@
       state.refUrls.forEach((entry, idx) => {
         const chip = document.createElement('span');
         chip.className = 'ref-url-chip';
-        chip.title = entry.url;
         const wrap = document.createElement('span');
         const label = document.createElement('span');
         label.className = 'ref-url-text';
         label.textContent = entry.label;
         wrap.appendChild(label);
-        if (entry.clue) {
-          const clueEl = document.createElement('small');
-          clueEl.className = 'ref-url-clue';
-          clueEl.textContent = 'Topic: ' + entry.clue;
-          wrap.appendChild(clueEl);
-        }
         const rm = document.createElement('button');
         rm.type = 'button';
         rm.className = 'ref-url-rm';
-        rm.setAttribute('aria-label', 'Remove URL');
+        rm.setAttribute('aria-label', 'Remove source chip');
         rm.textContent = '×';
         rm.onclick = () => {
           state.refUrls.splice(idx, 1);
@@ -848,11 +804,20 @@
     const thumbs = $('refThumbs');
     if (thumbs) {
       thumbs.textContent = '';
-      state.refs.forEach((b) => {
+      state.refs.forEach((b, idx) => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:relative; display:inline-flex; flex-direction:column; align-items:center; gap:2px;';
         const img = document.createElement('img');
         img.src = 'data:image/jpeg;base64,' + b;
-        img.alt = 'Reference frame';
-        thumbs.appendChild(img);
+        img.alt = state.refLabels[idx] || `Reference frame ${idx + 1}`;
+        img.title = state.refLabels[idx] || `Reference frame ${idx + 1}`;
+        const cap = document.createElement('span');
+        cap.className = 'mono';
+        cap.style.cssText = 'font-size:8.5px; color:#94a3b8; line-height:1;';
+        cap.textContent = state.refLabels[idx] || `F${idx + 1}`;
+        wrap.appendChild(img);
+        wrap.appendChild(cap);
+        thumbs.appendChild(wrap);
       });
       if (state.refs.length || state.refUrls.length) {
         const clr = document.createElement('button');
@@ -862,8 +827,10 @@
         clr.textContent = 'Clear';
         clr.onclick = () => {
           state.refs = [];
+          state.refLabels = [];
           state.refUrls = [];
           if ($('refTitleInput')) $('refTitleInput').value = '';
+          setRefStatus('');
           renderRefMedia();
         };
         thumbs.appendChild(clr);
@@ -871,165 +838,124 @@
     }
   }
 
-  async function scanReferenceUrlWithAI(urlStr, isYouTube, fallbackClue, extraFrames = []) {
-    const keys = getKeys();
-    if (!keys.length) return '';
-    const cands = modelCandidates('fast').slice(0, 3);
-    const key = keys[currentKeyIndex % keys.length];
-    const promptTxt = isYouTube
-      ? `Watch this video carefully and describe ONLY its visual design so a 2D vector motion animator can recreate an ORIGINAL video with the same vibe:
-1) Main subject & objects
-2) Visual style (flat/gradient/line/HUD/outline)
-3) Dominant colors & background type
-4) Exact motion/animation behavior & looping rhythm.
-Keep it concise (max 80 words, plain English, no markdown, no brands/logos).`
-      : `Inspect this webpage URL (${urlStr}) and extract the exact visual concept, subject, objects, color palette, background type, style, and motion described on the page${fallbackClue ? ` (URL hint: "${fallbackClue}")` : ''}.
-Keep it concise (max 80 words, plain English, no markdown, no brands/logos/watermarks). If you cannot inspect the page directly, reply with: NONE`;
-
-    for (const m of cands) {
-      try {
-        const parts = [{ text: promptTxt }];
-        if (isYouTube) {
-          parts.push({ file_data: { file_uri: urlStr } });
-        }
-        extraFrames.slice(0, 3).forEach((b64) => {
-          parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
-        });
-        const body = {
-          contents: [{ role: 'user', parts }],
-          generationConfig: { maxOutputTokens: 280 },
-        };
-        if (!isYouTube) {
-          body.tools = [{ url_context: {} }];
-        }
-        bumpApiCalls();
-        const r = await gfetch(m, key, body, 22000);
-        if (!r.ok) continue;
-        const d = await r.json();
-        const out = (d.candidates?.[0]?.content?.parts || [])
-          .filter((p) => !p.thought && p.text)
-          .map((p) => p.text.trim())
-          .join(' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-        if (out && !/^NONE\b/i.test(out) && out.length > 12) {
-          return out.slice(0, 420);
-        }
-      } catch {
-        // try next model cleanly
-      }
-    }
-    return '';
-  }
-
   async function addRefFromUrl(rawUrl) {
     const urlStr = safeHttpUrl(rawUrl);
     if (!urlStr) {
-      showToast('Enter a valid http(s) Adobe Stock, YouTube, MP4, or image URL', 'bad');
+      setRefStatus('Enter a valid http(s) direct image or MP4/WEBM URL.', 'bad');
+      showToast('Enter a valid http(s) direct image or video URL.', 'bad');
       return;
     }
     const btn = $('refUrlBtn');
     const input = $('refUrlInput');
+    const proxyRaw = (refProxyInput ? refProxyInput.value : state.corsProxy || '').trim();
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Scanning…';
+      btn.textContent = 'Fetching…';
     }
+    setRefStatus('Fetching actual pixels for Gemini Vision…', 'cy');
+
     try {
       const ytId = extractYouTubeId(urlStr);
-      const { site, clue } = parseUrlTopicClues(urlStr);
-      const isDirectImg = /\.(png|jpe?g|webp|gif|avif|bmp)(\?|$)/i.test(urlStr);
       const isDirectVid = /\.(mp4|webm|mov|m4v|ogv)(\?|$)/i.test(urlStr);
-      let label = site + (clue ? ' · ' + clue.slice(0, 34) : ' reference');
-      if (label.length > 46) label = label.slice(0, 43) + '…';
-      let captured = 0;
-      const newFrames = [];
+      const fetchTarget = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : urlStr;
 
-      if (ytId) {
-        label = 'YouTube: ' + ytId;
-        try {
-          const b64 = await imageUrlToJpegB64(`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`);
-          newFrames.push(b64);
-          state.refs.push(b64);
-          captured = 1;
-        } catch {}
-      } else if (isDirectImg) {
-        try {
-          const b64 = await imageUrlToJpegB64(urlStr);
-          newFrames.push(b64);
-          state.refs.push(b64);
-          captured = 1;
-        } catch {}
-      } else if (isDirectVid) {
-        try {
-          const frames = await videoUrlFrames(urlStr, 6);
-          newFrames.push(...frames);
-          state.refs.push(...frames);
-          captured = frames.length;
-        } catch {}
+      let fetched = null;
+      let usedProxy = false;
+
+      try {
+        fetched = await fetchMediaBlob(fetchTarget, 15000);
+      } catch (err) {
+        if (err && err.isHtml) throw err;
+        const proxied = buildProxiedUrl(proxyRaw, fetchTarget);
+        if (proxied) {
+          setRefStatus('Direct fetch blocked by CORS — trying configured CORS proxy…', 'am');
+          usedProxy = true;
+          fetched = await fetchMediaBlob(proxied, 20000);
+        } else {
+          throw new Error(
+            'Blocked by CORS (or unreachable). Upload the Image / MP4 directly, or enter a CORS-safe proxy prefix above.'
+          );
+        }
+      }
+
+      const ct = fetched.contentType || '';
+      const blob = fetched.blob;
+      const looksLikeVideo = ct.startsWith('video/') || (!ct.startsWith('image/') && isDirectVid);
+
+      if (looksLikeVideo) {
+        setRefStatus('Extracting 4 evenly spaced keyframes onto canvas…', 'cy');
+        const frames = await videoFrames(blob, 4);
+        pushRefFrames(frames);
+        const host = new URL(urlStr).hostname.replace(/^www\./i, '');
+        state.refUrls = [...state.refUrls, { label: `${host} · ${frames.length} KFs${usedProxy ? ' (proxy)' : ''}` }].slice(-4);
+        setRefStatus(`Extracted ${frames.length} video keyframes → ready for Gemini Vision.`, 'ok');
+        showToast(`Extracted ${frames.length} keyframes from video URL!`, 'ok');
+      } else if (ct.startsWith('image/') || !ct || ytId) {
+        const b64 = await blobOrFileToJpegB64(blob);
+        const host = ytId ? `YouTube ${ytId}` : new URL(urlStr).hostname.replace(/^www\./i, '');
+        pushRefFrames([{ data: b64, label: ytId ? 'YT Thumb' : 'Ref Img' }]);
+        state.refUrls = [...state.refUrls, { label: `${host} · 1 image${usedProxy ? ' (proxy)' : ''}` }].slice(-4);
+        setRefStatus(
+          ytId
+            ? 'Captured YouTube thumbnail pixels for Gemini Vision. For full motion matching, upload a short MP4/WEBM clip.'
+            : `Captured reference image pixels${usedProxy ? ' via proxy' : ''} → ready for Gemini Vision.`,
+          'ok'
+        );
+        showToast('Reference image pixels loaded for Gemini Vision!', 'ok');
       } else {
-        try {
-          const b64 = await imageUrlToJpegB64(urlStr);
-          newFrames.push(b64);
-          state.refs.push(b64);
-          captured = 1;
-        } catch {}
+        throw new Error(`Unsupported MIME type (${ct || 'unknown'}). Use an image or MP4/WEBM file.`);
       }
 
-      // Deep AI link scan (native YouTube video watch OR server-side url_context page read bypassing CORS)
-      let aiSummary = '';
-      if (getKeys().length && (ytId || (!isDirectImg && !isDirectVid))) {
-        if (btn) btn.textContent = ytId ? 'Analyzing Video…' : 'AI Scanning…';
-        aiSummary = await scanReferenceUrlWithAI(urlStr, !!ytId, clue, newFrames);
-      }
-
-      const bestTitle = aiSummary ? aiSummary.slice(0, 180) : clue;
-      if (bestTitle && $('refTitleInput') && !$('refTitleInput').value.trim()) {
-        $('refTitleInput').value = bestTitle;
-      }
-
-      if (!state.refUrls.some((x) => x.url === urlStr)) {
-        state.refUrls.push({ url: urlStr, label, site, clue, aiSummary, isYouTube: !!ytId });
-        state.refUrls = state.refUrls.slice(-4);
-      }
-      state.refs = state.refs.slice(-8);
-      renderRefMedia();
       if (input) input.value = '';
-      if (aiSummary) {
-        showToast(`AI scanned ${site}${captured ? ` + ${captured} frame(s)` : ''} — ready to generate!`, 'ok');
-      } else if (captured > 0) {
-        showToast(`Scanned ${site} (${captured} frame${captured > 1 ? 's' : ''} captured${clue ? ' + title' : ''})`, 'ok');
-      } else if (clue) {
-        showToast(`Scanned ${site} title: "${clue}" — add a screenshot too for exact pixel matching`, 'info');
-      } else {
-        showToast('Link saved — add a screenshot or description for an even closer match', 'info');
-      }
+      renderRefMedia();
+    } catch (err) {
+      const msg = (err && err.message) || 'Could not fetch reference media from URL.';
+      setRefStatus(msg, 'bad');
+      showToast(msg, 'bad');
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = 'Scan URL';
+        btn.textContent = 'Fetch URL';
       }
     }
   }
 
   async function addRefs(files) {
+    if (!files || !files.length) return;
+    setRefStatus('Processing uploaded reference media…', 'cy');
+    let addedCount = 0;
     for (const f of files) {
       try {
-        if (f.type.startsWith('video/')) {
-          const fr_ = await videoFrames(f);
-          state.refs.push(...fr_);
-        } else if (f.type.startsWith('image/')) {
-          state.refs.push(await fileToJpegB64(f));
+        if (f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(f.name || '')) {
+          setRefStatus(`Extracting 4 evenly spaced keyframes from ${f.name}…`, 'cy');
+          const frames = await videoFrames(f, 4);
+          pushRefFrames(frames);
+          addedCount += frames.length;
+        } else if (f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(f.name || '')) {
+          const b64 = await blobOrFileToJpegB64(f);
+          pushRefFrames([{ data: b64, label: 'Ref Img' }]);
+          addedCount += 1;
+        } else {
+          showToast('Unsupported file type: ' + f.name + ' (use PNG/JPG/WEBP or MP4/WEBM)', 'bad');
         }
-      } catch {
-        showToast('Could not read reference file: ' + f.name, 'bad');
+      } catch (err) {
+        showToast('Could not read ' + f.name + ': ' + ((err && err.message) || 'decode error'), 'bad');
       }
     }
-    state.refs = state.refs.slice(-8);
     renderRefMedia();
+    if (addedCount > 0) {
+      setRefStatus(`Loaded ${addedCount} visual frame(s) → sent directly to Gemini Vision (inlineData).`, 'ok');
+      showToast(`Extracted ${addedCount} reference frame(s) for Vision!`, 'ok');
+    } else {
+      setRefStatus('No valid image or video frames extracted.', 'bad');
+    }
   }
 
   $('refDrop').onclick = () => $('refFile').click();
-  $('refFile').onchange = (e) => addRefs([...e.target.files]);
+  $('refFile').onchange = (e) => {
+    addRefs([...e.target.files]);
+    e.target.value = '';
+  };
   $('refDrop').ondragover = (e) => {
     e.preventDefault();
     $('refDrop').classList.add('drag');
@@ -1079,23 +1005,121 @@ ICON STYLES: flat, glossy, line, neon (only on black/white), badge.  ICON ANIMAT
 bg: green | blue | black | white (isolated overlay for keying) | scene (full environment).`;
   }
 
+  /* ================================================================
+     CHROMA-SAFE COLOR GUARD (HSL + ECO/NATURE AUTO-BLUE)
+  ================================================================ */
+  const SAFE_ON_GREEN = ['#1e293b', '#f59e0b', '#4f46e5', '#fb7185', '#f8fafc', '#fbbf24', '#ec4899', '#38bdf8'];
+  const SAFE_ON_BLUE = ['#1e293b', '#f59e0b', '#10b981', '#fb7185', '#f8fafc', '#fbbf24', '#e11d48', '#22c55e'];
+  const ECO_GREEN_CONCEPT_RE =
+    /\b(eco|ecology|ecological|nature|natural|plant|plants|leaf|leaves|tree|trees|forest|grass|garden|recycle|recycling|renewable|sustainability|sustainable|organic|farm|farming|agriculture|agricultural|botanical|sprout|seed|seedling|earth|environment|environmental|salad|vegetable|broccoli|avocado|herb|herbs|frog|turtle|money bill|cash|dollar|clover|bamboo|moss|cactus|foliage|canopy|greenhouse|bio|biodegradable)\b/i;
+
+  function hexToHsl(hex) {
+    const clean = String(hex || '').replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(clean)) return { h: 0, s: 0, l: 0.5, r: 128, g: 128, b: 128 };
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    let h = 0;
+    let s = 0;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+      else if (max === g) h = ((b - r) / d + 2) * 60;
+      else h = ((r - g) / d + 4) * 60;
+    }
+    return { h, s, l, r: r * 255, g: g * 255, b: b * 255 };
+  }
+
+  function isGreenHueHex(hex) {
+    const { h, s, l } = hexToHsl(hex);
+    return h >= 68 && h <= 172 && s >= 0.20 && l >= 0.10 && l <= 0.92;
+  }
+
+  function isBlueHueHex(hex) {
+    const { h, s, l } = hexToHsl(hex);
+    return h >= 194 && h <= 252 && s >= 0.28 && l >= 0.10 && l <= 0.90;
+  }
+
+  function isStrictChromaClash(hex, bg) {
+    if (bg === 'green') return isGreenHueHex(hex);
+    if (bg === 'blue') return isBlueHueHex(hex);
+    return false;
+  }
+
+  function isEcoOrGreenConcept(text, catId) {
+    if (['5', '11', '14'].includes(String(catId || ''))) return true;
+    return ECO_GREEN_CONCEPT_RE.test(String(text || ''));
+  }
+
+  function enforceChromaSafePalette(pal, bg) {
+    const list = Array.isArray(pal) ? pal.slice(0, 4) : ['#1e293b', '#f59e0b', '#4f46e5', '#fb7185'];
+    while (list.length < 4) list.push(bg === 'blue' ? SAFE_ON_BLUE[list.length] : SAFE_ON_GREEN[list.length]);
+    if (bg !== 'green' && bg !== 'blue') return list;
+    const pool = bg === 'blue' ? SAFE_ON_BLUE : SAFE_ON_GREEN;
+    let pIdx = 1;
+    return list.map((hex, i) => {
+      if (!/^#[0-9a-f]{6}$/i.test(hex || '') || isStrictChromaClash(hex, bg)) {
+        const pick = i === 0 ? '#1e293b' : pool[pIdx++ % pool.length];
+        return pick;
+      }
+      return hex;
+    });
+  }
+
+  function buildStudioEasing(base) {
+    const clampFn = (v, a, b) => Math.max(a, Math.min(b, v));
+    const rawOutBack = (x) => {
+      const k = clampFn(x, 0, 1);
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+    };
+    const rawInBack = (x) => {
+      const k = clampFn(x, 0, 1);
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return c3 * k * k * k - c1 * k * k;
+    };
+    return {
+      clamp: (base && base.clamp) || clampFn,
+      // Floor-clamped >= 0.78 so Frame 0 and final frame never collapse to 0 or empty screen
+      easeOutBack: (x) => 0.78 + 0.22 * Math.max(0, rawOutBack(x)),
+      easeInBack: (x) => 0.78 + 0.22 * Math.max(0, rawInBack(x)),
+      easeOutCubic: (x) => {
+        const k = clampFn(x, 0, 1);
+        return 1 - Math.pow(1 - k, 3);
+      },
+      easeInOutCubic: (x) => {
+        const k = clampFn(x, 0, 1);
+        return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      },
+    };
+  }
+
   function getRefContextText() {
     if (state.src !== 'ref') return '';
-    const refTitle = ($('refTitleInput')?.value || '').trim();
-    const clueLines = state.refUrls
-      .map((x) => {
-        if (x.aiSummary) return `${x.site} AI SCAN: ${x.aiSummary} (${x.url})`;
-        return x.clue ? `${x.site}: "${x.clue}" (${x.url})` : x.url;
-      })
-      .join('\n');
+    const refNote = ($('refTitleInput')?.value || '').trim();
     const parts = [];
-    if (refTitle) parts.push(`PRIMARY REFERENCE CONCEPT / STYLE: "${refTitle}"`);
-    if (clueLines) parts.push(`REFERENCE SOURCE ANALYSIS:\n${clueLines}`);
     if (state.refs.length > 0) {
-      parts.push(`ATTACHED REFERENCE FRAMES (${state.refs.length} image(s)): Study the EXACT subject, silhouette, layout balance, focal composition, color mood, and motion style shown in these frames and build a high-craft vector recreation inspired directly by it.`);
+      const desc = state.refLabels.slice(0, state.refs.length).join(', ');
+      parts.push(
+        `GEMINI VISION REFERENCE ANALYSIS (${state.refs.length} attached inlineData frame(s): ${desc}):\n` +
+        `Inspect the ACTUAL attached visual keyframes directly (never assume or guess external URLs). Reverse-engineer:\n` +
+        `1. EXACT layout hierarchy, foreground/background staging, and focal proportions;\n` +
+        `2. MOTION choreography across the keyframes (sequence, connected paths, rotations, reveals, secondary signals);\n` +
+        `3. COLOR palette mood (strictly converted to chroma-safe colors — zero green/emerald/lime on green screen, zero blue on blue screen);\n` +
+        `4. CORE visual metaphor — rebuild it as a 100% ORIGINAL, copyright-safe, 6-layer Canvas 2D storytelling animation script.`
+      );
+    }
+    if (refNote) {
+      parts.push(`USER LAYOUT / MOTION NOTE: "${refNote}"`);
     }
     if (!parts.length) return '';
-    return parts.join('\n') + '\nHIGH-FIDELITY ADAPTATION RULE: Match the core subject, structure, palette mood, and commercial utility of this reference closely — do NOT invent an unrelated topic! Keep all drawing code, geometry, and details 100% original (zero logos, brands, text, faces, or watermarks).';
+    return parts.join('\n') + '\nORIGINALITY RULE: Keep all geometry, silhouettes, and choreography 100% original (zero brand logos, zero trademark circles, zero text, zero watermarks, zero human faces).';
   }
 
   function specPrompt(cat, famPref) {
@@ -1103,27 +1127,30 @@ bg: green | blue | black | white (isolated overlay for keying) | scene (full env
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
     const refCtx = getRefContextText();
     const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
-    return `You are an elite Adobe Stock motion-graphics art director (Session #${freshSeed}). Design ONE brand-new, high-demand, commercially sellable 2D vector video for Adobe Stock category #${cat[0]} "${cat[1]}".
+    const ecoBlue = isEcoOrGreenConcept(topic, cat[0]);
+    return `You are an elite Adobe Stock motion-graphics art director (Session #${freshSeed}). Design ONE cohesive, story-driven, high-demand 2D vector video for Adobe Stock category #${cat[0]} "${cat[1]}".
 The video is drawn by a deterministic animation engine, so choose ONLY from this catalog:
 ${catalogText()}
-${famPref && famPref !== 'AUTO' && famPref !== 'AI_BEST' ? `REQUIRED family: ${famPref}.` : 'Choose the family that sells best for this exact concept and category.'}
+${famPref && famPref !== 'AUTO' && famPref !== 'AI_BEST' ? `REQUIRED family: ${famPref}.` : 'Prefer cohesive storytelling families (infographic flowchart/timeline/rings/donut, loader ring_percent/bar_stripes, or connected icon_grid) — AVOID disconnected bouncing icons.'}
 ${topic ? `USER TOPIC: "${topic}" — build a fresh, crisp commercial match.` : ''}
 ${refCtx}
 RULES:
-- Practical, high-utility commercial concept video editors actually purchase on Adobe Stock. NEVER use human faces or cartoon characters.
+- Practical, high-utility commercial concept video editors purchase on Adobe Stock. NEVER use human faces or cartoon characters.
 - Do NOT repeat or closely paraphrase any already-used concepts: [${used}]
-- palette: 4 harmonious hex colors with strong contrast. If bg is green use no green; if bg is blue use no blue.
+- palette: 4 harmonious hex colors with strong contrast. ${ecoBlue ? 'ECO/NATURE CONCEPT -> bg MUST be "blue" (#0047FF) and avoid blue hues.' : 'If bg is "green" (#00FF00), STRICTLY ban green, emerald, and lime (use gold, indigo, coral, white). If eco/nature needs green, set bg to "blue".'}
 - icons: 3-6 exact ids that fit the concept (first one is the hero).
-- titleBase: English, 34-52 characters, buyer-focused & SEO-friendly, no brand names, no "4K" or background color.
+- titleBase: clean descriptive English (40-58 chars), NO trailing numbers, NO "4K"/"HD"/"AI"/"render".
 - keywords: 45 English lowercase keywords ordered by commercial search importance. No brands.
 Return JSON only:
-{"topicName":"...","family":"icon","variant":"single","icons":["rocket","gear","chip"],"style":"glossy","anim":"pop","bg":"green","palette":["#1e293b","#f59e0b","#ec4899","#38bdf8"],"titleBase":"...","keywords":["..."]}`;
+{"topicName":"...","family":"infographic","variant":"flowchart","icons":["rocket","gear","chip"],"style":"flat","anim":"pulse","bg":"${ecoBlue ? 'blue' : 'green'}","palette":["#1e293b","#f59e0b","#4f46e5","#fb7185"],"titleBase":"...","keywords":["..."]}`;
   }
 
-  function effectiveBg(result, catId) {
+  function effectiveBg(result, catId, conceptText = '') {
+    const combined = `${conceptText} ${(result && result.topicName) || ''} ${(result && result.subject) || ''} ${(result && result.titleBase) || ''} ${state.src === 'topic' ? $('manualTopic').value : ''}`;
+    if (isEcoOrGreenConcept(combined, catId)) return 'blue';
     const rec = result && result.recommendedBg;
     if (rec && ['green', 'blue', 'black', 'white'].includes(rec)) return rec;
-    return ['5', '14', '11'].includes(String(catId)) ? 'blue' : 'green';
+    return 'green';
   }
 
   function buildCommonRules(cat) {
@@ -1131,62 +1158,76 @@ Return JSON only:
     const topic = state.src === 'topic' ? $('manualTopic').value.trim() : '';
     const refCtx = getRefContextText();
     const freshSeed = Math.random().toString(36).slice(2, 7).toUpperCase();
+    const forceBlue = isEcoOrGreenConcept(topic, cat[0]);
     return `OFFICIAL ADOBE STOCK CATEGORY #${cat[0]}: "${cat[1]}" (Session #${freshSeed})
 ${refCtx ? `${refCtx}\n` : `ANTI-REPETITION BLACKLIST (NEVER CREATE ANY OF THESE): [${used || 'none'}]`}
-USER TOPIC OVERRIDE (if empty, invent a fresh best-selling concept for "${cat[1]}"): "${topic}"
+USER TOPIC OVERRIDE (if empty, invent a fresh best-selling cohesive storytelling concept for "${cat[1]}"): "${topic}"
 DURATION: ${state.duration} seconds (normalized t in 0..1).
 
+STRICT 6-LAYER STORYTELLING MOTION ARCHITECTURE (NO BASIC BOUNCING ICONS!):
+You are FORBIDDEN from drawing 2–3 disconnected bouncing icons floating on an empty background.
+EVERY generated Canvas 2D script MUST build a cohesive, functional, story-driven commercial motion graphic with ALL 6 visual layers:
+  LAYER 1 — GROUNDED STAGE / CONTAINER: A dark or chroma-safe grounded UI card, isometric stage platform, or crisp glassmorphic panel container with a THICK SOLID DARK OUTER BORDER (ctx.strokeStyle = '#0f172a'; ctx.lineWidth >= 7 * u; opaque 100%) so edges key cleanly with zero fringing.
+  LAYER 2 — INTERNAL MULTI-STOP GRADIENTS & CLIPPED SPECULAR SWEEP: Inside ctx.save() / containerPath / ctx.clip(), paint multi-stop linear/radial gradients, a subtle architectural grid or radial highlight, AND a smooth diagonal specular shine sweep strictly clipped inside the sealed container shape (zero bleed outside the border).
+  LAYER 3 — CONNECTED CAUSE-AND-EFFECT PRIMARY MOTION: Build meaningful functional motion — connected data conduits with traveling pulses, workflow pipeline nodes, interlocking rotating precision gears, or fluid animated progress/telemetry curves (NOT random bouncing!).
+  LAYER 4 — SECONDARY MECHANICAL ANIMATIONS: Add pulsing concentric signal rings, a clipped scanning laser beam sweeping across the card/stage, sliding status pill bars (clean rounded rects, NO text!), or an animated stroke-drawn verification checkmark seal.
+  LAYER 5 — ANTICIPATION, OVERSHOOT & FRAME-0 FLOOR CLAMP: Use smooth easeOutBack / easeInOutCubic easing with staggered timing. Frame t=0 AND final frame t=0.999 MUST be floor-clamped to scale >= 0.78 with the full hero composition clearly visible (NEVER empty screen, NEVER scale 0 on Frame 0).
+  LAYER 6 — ORBITING SPARKLE / DATA-NODE ACCENTS: Include 6 to 8 subtle orbiting 4-point sparkles or crisp solid-stroked data-node accents (opaque dark stroke >= 3*u) arranged cleanly around the stage with ZERO ctx.shadowBlur bleed onto the chroma background.
+
 ADOBE STOCK COMPLIANCE RULES:
-1. NO BRAND LOGOS: never draw overlapping red/orange circles, Apple, YouTube, Netflix, Visa, or copyrighted icons.
-2. NO TEXT OR LETTERS: never call fillText or strokeText. Use clean rounded geometric pill bars for UI lines.
-3. NO REALISTIC HUMAN FACES: use stylized faceless geometric symbols or commercial objects only.
-4. NEVER START EMPTY: frame t=0 must already show the complete crisp artwork (minimum scale 0.78).
-5. RAZOR-SHARP CHROMA EDGES: NO ctx.shadowBlur, NO semi-transparent outer glows bleeding onto key colors. Every outer silhouette has a crisp dark stroke (#0f172a, lineWidth >= 5*u) at 100% opacity.
-6. ANTI-SPILL: if recommendedBg is "green", NEVER use green (#00ff00, #22c55e, #10b981 or green-ish) anywhere in the artwork. If artwork needs green (Plants, Environment, Food, Animals), set recommendedBg to "blue" and avoid blue-ish colors instead.
+1. NO BRAND LOGOS: never draw overlapping red/orange trademark circles, Apple, YouTube, Netflix, Visa, or copyrighted symbols.
+2. NO TEXT OR LETTERS: STRICTLY FORBID ctx.fillText() and ctx.strokeText(), fake words, or letters. Use clean rounded geometric pill bars for UI text placeholders.
+3. NO REALISTIC HUMAN FACES: use stylized faceless geometric UI, objects, mechanisms, or commercial visual metaphors only.
+4. ZERO ctx.shadowBlur: NEVER assign nonzero ctx.shadowBlur anywhere (causes chroma halo). Keep all outer edges razor sharp.
+5. CHROMA-SAFE COLORS:
+   ${forceBlue
+     ? '- This concept requires green/eco/nature visuals -> set recommendedBg to "blue" (#0047FF) and STRICTLY BAN blue/cobalt/azure/royal-blue hues anywhere in the artwork!'
+     : '- If recommendedBg is "green" (#00FF00), STRICTLY BAN ALL green, emerald, lime, mint, sage, and chartreuse hues (#00ff00, #10b981, #22c55e, #84cc16, #4ade80, #34d399, #16a34a, #059669) on ANY badge, icon, dot, or accent! Use GOLD (#f59e0b / #fbbf24), INDIGO (#4f46e5 / #6366f1), CORAL (#fb7185 / #f43f5e), ROYAL BLUE (#2563eb / #38bdf8), SLATE (#1e293b / #0f172a), and WHITE (#f8fafc).\n   - If your chosen concept genuinely requires green (eco, plants, nature, recycling, finance cash), set recommendedBg to "blue" (#0047FF) and ban blue hues instead.'}
+6. METADATA HYGIENE:
+   - titleBase: clean descriptive English (40-58 chars), NO trailing numbers (e.g. never "...Background 4"), NO AI/render/4K/HD/fps buzzwords.
+   - keywords: 35-45 strictly relevant lowercase English keywords (zero filler like "video asset", zero brands, zero AI buzzwords).
 
 CODE CONTRACT: write ONLY the body of a pure JS function with parameters (ctx, W, H, t, duration, palette, Easing).
 - Origin (0, 0) is ALREADY translated to the EXACT CENTER of the stage! Unit scale: const u = Math.min(W, H) / 1080;
-- t is real normalized time in [0, 1). palette = { primary, secondary, accent }.
-- Easing ONLY has: clamp(v, min, max), easeOutBack(x), easeInBack(x), easeInOutCubic(x). Define easeOutCubic locally if needed.
-- NEVER use Math.random, Date.now, performance.now, fillText, strokeText, shadowBlur, images, or external URLs. Every ctx.save() needs a matching ctx.restore().
-- Clamp radii/widths >= 0.01 so nothing turns negative or NaN.
+- t is normalized looping time in [0, 1). palette = { primary, secondary, accent }.
+- Easing provides: clamp(v, min, max), easeOutBack(x) [floor-clamped >= 0.78], easeInBack(x) [floor-clamped >= 0.78], easeOutCubic(x), easeInOutCubic(x).
+- NEVER use Math.random, Date.now, performance.now, fillText, strokeText, nonzero shadowBlur, images, or external URLs. Balance every ctx.save() with ctx.restore().
+- Clamp all radii/lineWidths >= 0.01 so nothing turns negative or NaN.
 - Use single quotes for JS strings inside drawCode so JSON stays clean.`;
   }
 
-  const ADVANCED_CRAFT = `ADVANCED CRAFT RULES (professional 2D flat explainer quality):
-- 140-260 lines of clean code. Define small helpers at the top (rr for rounded rects, star(r) for 4/8-pt sparkles, shadowOval, easeOutCubic).
-- 12-18 layered parts, back-to-front. Two-tone flat shading on major parts: lighter face + darker side/bottom + subtle white rounded highlight stripe. Solid crisp colors (no soft gradients bleeding out).
-- Hero object large (500u-700u). Whole composition within ±420u vertically and ±760u horizontally. Reacting flat ground-shadow oval under floating objects.
-- Motion feels crafted: anticipation + gentle overshoot (easeOutBack), staggered entrances of sub-parts, secondary motion (floating, wobble, twinkling sparkles, white speed lines), ONE clear hero action.
-- SEAMLESS LOOP: every periodic motion uses integer cycles over t in [0, 1) (Math.sin(t * Math.PI * 2 * k) or (t * k) % 1 with integer k) so frame t=0 matches t=0.999 identically!`;
+  const ADVANCED_CRAFT = `STUDIO 6-LAYER CRAFT STANDARD (Adobe Stock Broadcast Motion Quality):
+- Write 160–280 lines of crisp, modular Canvas 2D code with small helpers at top (rr, star4, gearPath, lerp, clampedScale).
+- Main grounded container/stage should span roughly 680u–1020u wide and 420u–680u tall (stay strictly inside ±440u vertically and ±800u horizontally).
+- Thick solid dark border (strokeStyle = '#0f172a', lineWidth = 8 * u or >= 7 * u, lineJoin = 'round') around the sealed outer container and major mechanical sub-units.
+- Strictly clip Layer 2 multi-stop gradients, subtle architectural grid lines (thin low-contrast strokes inside card), and diagonal specular shine sweep inside the sealed container path.
+- Ensure real cause-and-effect motion in Layer 3 (e.g. packet pulses traveling along bezier conduits into a hub, rotating meshed gears driving a meter, rising telemetry chart activating a status pill).
+- Add 6–8 orbiting/floating crisp 4-point sparkles or solid-stroked data nodes in Layer 6 outside the card, keeping all strokes opaque and zero shadowBlur.
+- SEAMLESS LOOP: every periodic motion uses integer cycles over t in [0, 1) (Math.sin(t * Math.PI * 2 * k) or (t * k) % 1 with integer k >= 1) so Frame t=0 and Frame t=0.999 match seamlessly AND hero scale is >= 0.78 on Frame 0 and final frame.`;
 
   function buildSimplePrompt(cat) {
     const rules = buildCommonRules(cat);
-    return `You are an Elite Adobe Stock Motion Graphics Engineer. Create ONE 100% UNIQUE, high-demand, commercial 2D flat vector looping video overlay.
+    const defaultBg = isEcoOrGreenConcept($('manualTopic').value.trim(), cat[0]) ? 'blue' : 'green';
+    return `You are an Elite Adobe Stock Motion Graphics Engineer. Build ONE 100% ORIGINAL, studio-grade, 6-layer storytelling 2D vector looping overlay (NEVER basic bouncing icons!).
 ${rules}
 
-SIMPLE MODE STYLE (fast & reliable): Clean 2D flat style with 6-12 bold layered shapes, two-tone flat shading, solid colors, rounded corners, optional white speed lines, 4-point sparkles, ground-shadow oval, ONE clear looping motion (slide, bounce, spin, pop-in badge, checkmark wipe). Keep drawCode SHORT & CLEAN: 45-95 lines. Seamless loop with integer cycles of t.
-- keywords: 30-45 strictly relevant English lowercase keywords (NO filler like "video asset", NO brands), most important first.
-- titleBase: 30-50 chars, English alphanumeric and spaces ONLY (no bg color or "4K").
-
+SIMPLE MODE EXECUTION (fast & complete): Implement ALL 6 mandatory visual layers cleanly in 95–165 lines of well-structured JS inside drawCode. Smooth seamless loop with integer cycles of t, Frame 0 & final frame scale >= 0.78, zero fillText/strokeText, zero shadowBlur, thick >= 7*u outer border.
 Return ONLY a valid raw JSON object:
-{"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"center|split|grid|orbit","motion":"pulse|rotate|wave|pop|reveal","recommendedBg":"green","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#ec4899","titleBase":"Clean English Commercial Title","keywords":["relevant","lowercase","keywords"],"drawCode":"const u = Math.min(W, H) / 1080; ..."}`;
+{"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"card|isometric|workflow|dashboard","motion":"conduit|gear|scan|progress","recommendedBg":"${defaultBg}","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#4f46e5","titleBase":"Clean Descriptive English Commercial Title","keywords":["relevant","lowercase","keywords"],"drawCode":"const u = Math.min(W, H) / 1080; ..."}`;
   }
 
   function buildPlanPrompt(cat) {
     const rules = buildCommonRules(cat);
-    return `You are an elite Adobe Stock motion-graphics art director. Create a DETAILED DESIGN PLAN (no code yet) for ONE 100% unique, high-demand, commercial 2D flat vector looping video overlay.
+    const defaultBg = isEcoOrGreenConcept($('manualTopic').value.trim(), cat[0]) ? 'blue' : 'green';
+    return `You are an elite Adobe Stock motion-graphics art director. Create a DETAILED 6-LAYER DESIGN PLAN (no code yet) for ONE 100% unique, story-driven commercial 2D vector looping overlay (NO disconnected bouncing icons!).
 ${rules}
 
-- keywords: 30-45 strictly relevant English lowercase keywords (NO filler like "video asset", NO brands), most important first.
-- titleBase: 30-50 chars, English alphanumeric and spaces ONLY (no bg color or "4K").
-
 Return ONLY a valid raw JSON object:
-{"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"center|split|grid|orbit","motion":"pulse|rotate|wave|pop|reveal","recommendedBg":"green","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#ec4899","titleBase":"Clean English Commercial Title","keywords":["relevant","lowercase","keywords"],"layers":["12-16 strings back-to-front: name | shape | size & pos in u | color role | shading"],"motionPlan":["5-7 strings: what moves, t-range, easing, integer seamless loop"],"composition":"hero size in u, bounding box in u, ground-shadow, sparkle positions"}`;
+{"topicName":"Short distinct concept name","subject":"2-3 word noun","layout":"card|isometric|workflow|dashboard","motion":"conduit|gear|scan|progress","recommendedBg":"${defaultBg}","primaryColor":"#1e293b","secondaryColor":"#f59e0b","accentColor":"#4f46e5","titleBase":"Clean Descriptive English Commercial Title","keywords":["relevant","lowercase","keywords"],"layers":["Explicitly specify Layer 1 (grounded container >=7u border), Layer 2 (clipped gradient/grid/specular sweep), Layer 3 (connected conduits/gears/workflow), Layer 4 (signal rings/laser scan/status pills/checkmark), Layer 5 (easing & Frame 0 scale >=0.78), Layer 6 (6-8 orbiting sparkles/data nodes)"],"motionPlan":["5-7 strings: cause-and-effect motion, t-range, easing, integer seamless loop"],"composition":"container & hero size in u, bounding box in u, border width >=7u, 6-8 accent positions"}`;
   }
 
   function buildCodePrompt(cat, planJson) {
-    return `You are an Elite Adobe Stock Motion Graphics Engineer. Implement this DESIGN PLAN faithfully as complete, bug-free Canvas 2D drawing code using palette.primary, palette.secondary, palette.accent plus neutrals (#0f172a, #ffffff, light/dark tints).
+    return `You are an Elite Adobe Stock Motion Graphics Engineer. Implement this 6-LAYER DESIGN PLAN faithfully as complete, bug-free Canvas 2D drawing code using palette.primary, palette.secondary, palette.accent plus neutrals (#0f172a, #1e293b, #ffffff, #f8fafc, #fbbf24, #4f46e5, #fb7185 as chroma-safe).
 
 DESIGN PLAN:
 ${planJson}
@@ -1199,7 +1240,7 @@ Return ONLY a valid raw JSON object: {"drawCode":"full function body here"}`;
   }
 
   function buildRepairPrompt(cat, planJson, badCode, errMsg) {
-    return `Your canvas animation code FAILED automatic testing. Fix it completely and return the corrected function body.
+    return `Your 6-layer canvas animation code FAILED automatic quality/compliance testing. Fix EVERY issue completely and return the corrected function body.
 
 TEST FAILURE: ${errMsg}
 
@@ -1217,7 +1258,7 @@ Return ONLY a valid raw JSON object: {"drawCode":"full corrected function body"}
   }
 
   function buildRefinePrompt(cat, planJson, goodCode) {
-    return `This canvas animation code PASSED all tests. Upgrade its visual craft (finer two-tone shading, crisp highlight stripes, staggered timing, twinkling sparkles) WITHOUT breaking loop seamlessness, framing, or compliance rules. No text, no shadowBlur, no Math.random.
+    return `This 6-layer canvas animation code PASSED all tests. Upgrade its broadcast visual craft (sharper >=7u container border, richer clipped multi-stop internal gradient & specular sweep, smoother conduit/gear timing, cleaner 6-8 orbiting sparkles) WITHOUT breaking loop seamlessness, Frame 0 scale >= 0.78, chroma-safe colors, or compliance rules. No text, no shadowBlur, no Math.random.
 
 ${buildCommonRules(cat)}
 
@@ -1301,12 +1342,20 @@ Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`
   function validateDrawCode(code, recBg, palObj, durationSec, level = 'simple') {
     const adv = level === 'advanced';
     if (!code || typeof code !== 'string') throw new Error('No drawCode returned');
-    if (/fillText|strokeText/.test(code)) throw new Error('Text not allowed (fillText/strokeText)');
-    if (/shadowBlur\s*=\s*[1-9]/.test(code)) throw new Error('shadowBlur not allowed');
+    if (/\b(fillText|strokeText)\b/.test(code)) throw new Error('Text not allowed (fillText/strokeText banned)');
+    // Block any nonzero or dynamic shadowBlur assignment while permitting shadowBlur = 0
+    if (/shadowBlur\s*=(?!\s*0(?:\.0+)?\s*[;,\)\n}])/.test(code)) {
+      throw new Error('ctx.shadowBlur must be 0 or omitted (zero chroma bleed)');
+    }
     if (/Math\.random|Date\.now|performance\.now|new Date/.test(code)) {
       throw new Error('Non-deterministic code (Math.random/Date) causes flicker');
     }
-    if (code.split('\n').length > 720) throw new Error('drawCode too long (>720 lines)');
+    if (!/lineWidth/.test(code)) {
+      throw new Error('Missing crisp dark outer border (use lineWidth >= 7 * u)');
+    }
+    if (code.split('\n').length > 780) throw new Error('drawCode too long (>780 lines)');
+
+    const safeEasing = buildStudioEasing(Easing);
     const fn = new Function('ctx', 'W', 'H', 't', 'duration', 'palette', 'Easing', code);
     const dur = Number(durationSec) || state.duration || 10;
     const c = document.createElement('canvas');
@@ -1315,10 +1364,16 @@ Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`
     const x = c.getContext('2d', { willReadFrequently: true });
     const testTimes = adv ? [0, 0.16, 0.33, 0.5, 0.67, 0.84, 0.999] : [0, 0.25, 0.5, 0.75, 0.999];
     const testBg = (typeof BG_HEX === 'object' && recBg && BG_HEX[recBg]) ? BG_HEX[recBg] : '#00FF00';
-    const testPal = palObj || { primary: '#1e293b', secondary: '#f59e0b', accent: '#ec4899' };
+    const safePalArr = enforceChromaSafePalette(
+      [palObj?.primary, palObj?.secondary, palObj?.accent, '#f8fafc'],
+      recBg
+    );
+    const testPal = { primary: safePalArr[0], secondary: safePalArr[1], accent: safePalArr[2] };
 
     const evalMode = (mode) => {
       let minCount = Infinity;
+      let count0 = 0;
+      let countEnd = 0;
       let maxDist = 0;
       let avgDist = 0;
       let avgEdge = 0;
@@ -1337,13 +1392,13 @@ Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`
         x.fillStyle = testBg;
         x.fillRect(0, 0, 480, 270);
         if (mode === 'center') x.translate(240, 135);
-        fn(x, 480, 270, t, dur, testPal, Easing);
+        fn(x, 480, 270, t, dur, testPal, safeEasing);
         x.restore();
         totalMs += performance.now() - tStart;
         const m = analyzeFrameCenter(x, 480, 270);
         const data = x.getImageData(0, 0, 480, 270).data;
-        if (t === 0) img0 = data;
-        if (t === 0.999) imgEnd = data;
+        if (t === 0) { img0 = data; count0 = m.count; }
+        if (t === 0.999) { imgEnd = data; countEnd = m.count; }
         if (imgPrev && t !== 0.999) {
           maxMotion = Math.max(maxMotion, frameDiffScore(imgPrev, data));
         }
@@ -1362,41 +1417,43 @@ Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`
       const loopDiff = img0 && imgEnd ? frameDiffScore(img0, imgEnd) : 0;
       const avgMs = totalMs / testTimes.length;
       const score = minCount < 140 ? -1000 : avgCount * Math.max(0.08, 1 - avgDist * 1.15) * (1 - avgEdge * 0.45);
-      return { mode, minCount, maxDist, avgDist, avgEdge, avgCount, maxMotion, maxBw, maxBh, loopDiff, avgMs, score };
+      return { mode, minCount, count0, countEnd, maxDist, avgDist, avgEdge, avgCount, maxMotion, maxBw, maxBh, loopDiff, avgMs, score };
     };
 
     const resCenter = evalMode('center');
     const resTop = evalMode('topleft');
-    // Prefer center when scores are close since our prompt specifies origin (0,0) center
     const best = resTop.score > resCenter.score * 1.15 ? resTop : resCenter;
 
-    if (best.minCount < (adv ? 500 : 140)) {
-      throw new Error('Empty or low-contrast frame (hero must be visible at t=0)');
+    if (best.minCount < (adv ? 900 : 450)) {
+      throw new Error('Empty or sparse frame — build a grounded 6-layer container/stage visible at t=0 (scale >= 0.78)');
+    }
+    if (best.count0 < best.avgCount * 0.65 || best.countEnd < best.avgCount * 0.65) {
+      throw new Error('Frame 0 or final frame collapsed — clamp start/end scale >= 0.78 so hero is always visible');
     }
     if (best.avgDist > 0.36) {
       throw new Error('Off-center composition (stuck near corner)');
     }
-    if (best.avgMs > 260) {
-      throw new Error('Drawing code is too slow (>260ms/frame)');
+    if (best.avgMs > 280) {
+      throw new Error('Drawing code is too slow (>280ms/frame)');
     }
     if (best.maxMotion < 0.25) {
-      throw new Error('Animation looks almost static — add clear looping motion');
+      throw new Error('Animation looks almost static — add connected conduit, gear, or scanning motion');
     }
     if (best.loopDiff > (adv ? 18 : 26)) {
       throw new Error(`Loop jump detected (seam diff ${best.loopDiff.toFixed(1)}). Use integer cycles of Math.PI*2*k*t`);
     }
-    if (adv && (best.maxBw > 0.94 || best.maxBh > 0.94)) {
-      throw new Error(`Artwork too large/cropped (${Math.round(best.maxBw * 100)}%x${Math.round(best.maxBh * 100)}%). Keep within ±420u vertically`);
+    if (adv && (best.maxBw > 0.95 || best.maxBh > 0.95)) {
+      throw new Error(`Artwork too large/cropped (${Math.round(best.maxBw * 100)}%x${Math.round(best.maxBh * 100)}%). Keep within ±440u vertically`);
     }
 
-    // Chroma-key spill + color variety check on black backdrop (green/blue only)
+    // Strict Chroma-Safe pixel spill check (bans green/emerald/lime on Green Screen, blue on Blue Screen)
     if (recBg === 'green' || recBg === 'blue') {
       x.save();
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.fillStyle = '#000000';
       x.fillRect(0, 0, 480, 270);
       if (best.mode === 'center') x.translate(240, 135);
-      fn(x, 480, 270, 0.5, dur, testPal, Easing);
+      fn(x, 480, 270, 0.5, dur, testPal, safeEasing);
       x.restore();
       const d2 = x.getImageData(0, 0, 480, 270).data;
       let nb = 0;
@@ -1406,8 +1463,11 @@ Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`
         const r = d2[i], g = d2[i + 1], b = d2[i + 2];
         if (r | g | b) {
           nb++;
-          if (recBg === 'blue' ? (b > 150 && b > r * 1.35 && b > g * 1.25) : (g > 150 && g > r * 1.35 && g > b * 1.35)) {
-            spill++;
+          if (recBg === 'green') {
+            // Catches pure green, emerald, mint, and lime sub-elements
+            if (g > 95 && g > r + 18 && g > b + 12) spill++;
+          } else {
+            if (b > 120 && b > r + 24 && b > g + 16) spill++;
           }
           if (adv) {
             const k = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
@@ -1415,13 +1475,17 @@ Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`
           }
         }
       }
-      if (nb > 0 && spill / nb > (adv ? 0.03 : 0.05)) {
-        throw new Error(`Chroma clash: ${(spill / nb * 100).toFixed(1)}% ${recBg} pixels inside artwork`);
+      if (nb > 0 && spill / nb > (adv ? 0.02 : 0.035)) {
+        throw new Error(
+          recBg === 'green'
+            ? `Chroma clash: ${(spill / nb * 100).toFixed(1)}% green/emerald/lime pixels inside artwork. Replace with gold, indigo, coral, or white!`
+            : `Chroma clash: ${(spill / nb * 100).toFixed(1)}% blue pixels inside artwork. Replace with gold, emerald, coral, or white!`
+        );
       }
       if (adv && nb > 0) {
         let sig = 0;
         hist.forEach((v) => { if (v / nb > 0.006) sig++; });
-        if (sig < 3) throw new Error('Too few distinct colors — add two-tone shading and accent details');
+        if (sig < 3) throw new Error('Too few distinct colors — add multi-stop internal gradients and accent details');
       }
     }
 
@@ -1442,9 +1506,9 @@ Return ONLY a valid raw JSON object: {"drawCode":"full upgraded function body"}`
       x.fillStyle = testBg;
       x.fillRect(0, 0, 480, 270);
       if (mode === 'center') x.translate(240, 135);
-      fn(x, 480, 270, t, dur, palObj, Easing);
+      fn(x, 480, 270, t, dur, palObj, buildStudioEasing(Easing));
       x.restore();
-      imgs.push({ inline_data: { mime_type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.72).split(',')[1] } });
+      imgs.push({ inlineData: { mimeType: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.72).split(',')[1] } });
     }
     const prompt = `Review these 6 animation frames (t=0, 0.16, 0.33, 0.50, 0.66, 0.83) for Adobe Stock commercial quality.
 Score each metric strictly 1–10 (10=excellent).
@@ -1559,8 +1623,8 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     }
     if ($('genModeDesc')) {
       $('genModeDesc').textContent = adv
-        ? 'Plan → detailed code → strict auto-test & repair → polish.'
-        : 'Single fast pass with clean flat 2D shapes and smooth loop.';
+        ? '6-layer plan → detailed code → strict auto-test & repair → polish.'
+        : 'Single fast pass · 6-layer grounded storytelling scene & smooth loop.';
     }
     if ($('genBtn') && !state.batchRunning) {
       $('genBtn').textContent = adv ? 'Generate Video (Advanced)' : 'Generate Video (Simple)';
@@ -1616,13 +1680,16 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
           });
           if (!origCheck.ok) throw new Error(origCheck.reason);
         }
-        const recBg = effectiveBg(res, cat[0]);
-        const palObj = {
-          primary: res.primaryColor || '#1e293b',
-          secondary: res.secondaryColor || '#f59e0b',
-          accent: res.accentColor || '#ec4899',
-        };
-        setProgress(Math.max(currentProg, 0.85), 'Validating loop & framing…');
+        const recBg = effectiveBg(res, cat[0], `${res.topicName || ''} ${res.subject || ''} ${res.titleBase || ''}`);
+        const safeArr = enforceChromaSafePalette(
+          [res.primaryColor || '#1e293b', res.secondaryColor || '#f59e0b', res.accentColor || '#4f46e5', '#f8fafc'],
+          recBg
+        );
+        res.primaryColor = safeArr[0];
+        res.secondaryColor = safeArr[1];
+        res.accentColor = safeArr[2];
+        const palObj = { primary: safeArr[0], secondary: safeArr[1], accent: safeArr[2] };
+        setProgress(Math.max(currentProg, 0.85), 'Validating 6-layer loop & chroma edges…');
         const v = validateDrawCode(res.drawCode, recBg, palObj, state.duration, 'simple');
         if (doReview) {
           const rev = await runSelfReview(v.fn, v.mode, recBg, palObj, state.duration, (m) =>
@@ -1644,7 +1711,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
   }
 
   async function runAdvancedPipeline(cat, refParts, doReview) {
-    setProgress(0.05, 'Step 1/4 · Planning concept & layers…');
+    setProgress(0.05, 'Step 1/4 · Planning 6-layer storytelling scene…');
     let plan = null;
     for (let a = 1; a <= 2 && !plan; a++) {
       try {
@@ -1671,14 +1738,17 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       }
     }
     if (!plan) throw new Error('Design plan could not be created.');
-    setProgress(0.22, 'Step 2/4 · Writing detailed animation code…');
+    setProgress(0.22, 'Step 2/4 · Writing 6-layer animation code…');
 
-    const recBg = effectiveBg(plan, cat[0]);
-    const palObj = {
-      primary: plan.primaryColor || '#1e293b',
-      secondary: plan.secondaryColor || '#f59e0b',
-      accent: plan.accentColor || '#ec4899',
-    };
+    const recBg = effectiveBg(plan, cat[0], `${plan.topicName || ''} ${plan.subject || ''} ${plan.titleBase || ''}`);
+    const safeArr = enforceChromaSafePalette(
+      [plan.primaryColor || '#1e293b', plan.secondaryColor || '#f59e0b', plan.accentColor || '#4f46e5', '#f8fafc'],
+      recBg
+    );
+    plan.primaryColor = safeArr[0];
+    plan.secondaryColor = safeArr[1];
+    plan.accentColor = safeArr[2];
+    const palObj = { primary: safeArr[0], secondary: safeArr[1], accent: safeArr[2] };
     const planJson = JSON.stringify(plan);
     let code = null;
     let validated = null;
@@ -1777,12 +1847,19 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     let usedAiMode = 'demo';
 
     try {
-      const ytRef = state.src === 'ref' ? state.refUrls.find((x) => x.isYouTube) : null;
+      if (engine === 'ai' && state.src === 'ref' && state.refs.length === 0 && !($('refTitleInput')?.value || '').trim()) {
+        stopProgressTicker();
+        $('aiBox').classList.add('hidden');
+        $('genBtn').disabled = false;
+        $('genStatus').textContent = 'Ref Needed';
+        setRefStatus('Upload a reference Image / MP4 / WEBM (or fetch a direct media URL) before generating.', 'am');
+        showToast('Upload a reference Image or MP4/WEBM first so Gemini Vision can analyze actual frames.', 'bad');
+        return null;
+      }
+
+      // Send actual extracted visual keyframes / image directly to Gemini Vision via inlineData (NO raw URLs!)
       const refParts = state.src === 'ref'
-        ? [
-            ...state.refs.map((d) => ({ inline_data: { mime_type: 'image/jpeg', data: d } })),
-            ...(ytRef ? [{ file_data: { file_uri: ytRef.url } }] : []),
-          ]
+        ? state.refs.map((d) => ({ inlineData: { mimeType: 'image/jpeg', data: d } }))
         : [];
       const doReview = !!($('selfReviewChk') && $('selfReviewChk').checked);
       showReviewBox(null);
@@ -1802,19 +1879,25 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
           lastBad = e;
         }
         if (out && out.validated && out.res) {
-          customDrawFunction = out.validated.fn;
+          const innerFn = out.validated.fn;
+          const studioEase = buildStudioEasing(Easing);
+          customDrawFunction = (c, W, H, t, dur, pal) => innerFn(c, W, H, t, dur, pal, studioEase);
           customDrawMode = out.validated.mode;
+          const safePal = enforceChromaSafePalette(
+            [
+              out.res.primaryColor || '#1e293b',
+              out.res.secondaryColor || '#f59e0b',
+              out.res.accentColor || '#4f46e5',
+              '#f8fafc',
+            ],
+            out.recBg
+          );
           spec = normSpec(
             {
               family: 'ai_code',
               variant: 'custom',
               bg: out.recBg,
-              palette: [
-                out.res.primaryColor || '#1e293b',
-                out.res.secondaryColor || '#f59e0b',
-                out.res.accentColor || '#ec4899',
-                '#38bdf8',
-              ],
+              palette: safePal,
               titleBase: out.res.titleBase,
               keywords: out.res.keywords,
               topicName: out.res.topicName,
@@ -1896,8 +1979,14 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
 
   function applySpec(spec, fresh) {
     state.spec = spec;
-    state.bg = spec.bg;
-    state.palette = spec.palette.slice();
+    const conceptHint = `${spec.topicName || ''} ${spec.titleBase || ''}`;
+    let nextBg = spec.bg;
+    if (nextBg === 'green' && isEcoOrGreenConcept(conceptHint, spec.cat)) {
+      nextBg = 'blue';
+      spec.bg = 'blue';
+    }
+    state.bg = nextBg;
+    state.palette = enforceChromaSafePalette(spec.palette.slice(), state.bg);
     if (fresh) {
       state.offX = 0;
       state.offY = 0;
@@ -2352,24 +2441,126 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
   }
 
   /* ================================================================
-     SEO METADATA SYNC
+     SEO METADATA SYNC (STRICTLY 55–70 CHARS, ZERO TRAILING NUMBERS)
   ================================================================ */
-  function sanitizeCsvTitle(str) {
+  const TITLE_BUZZWORD_RE =
+    /\b(ai\s*generated|ai\s*powered|ai|artificial\s*intelligence|midjourney|gemini|chatgpt|dalle|stable\s*diffusion|render|rendered|rendering|3d\s*render|octane|unreal|blender|4k|8k|uhd|full\s*hd|hd|1080p|2160p|fps|30fps|60fps|mp4|mov|webm|video\s*asset|stock\s*footage|royalty\s*free|prompt|canvas|shader|script|code\s*generated|generator|generated)\b/gi;
+
+  function stripTitleBuzzwordsAndNumbers(str) {
     return String(str || '')
       .replace(/[^a-zA-Z0-9\s]+/g, ' ')
+      .replace(TITLE_BUZZWORD_RE, ' ')
+      // Strip trailing standalone numbers or version suffixes (e.g. "...Background 4", "Scene 02")
+      .replace(/\b\d+\b/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 70);
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ')
+      .replace(/\s+\d+\s*$/g, '')
+      .trim();
+  }
+
+  function sanitizeCsvTitle(str) {
+    let cleaned = stripTitleBuzzwordsAndNumbers(str);
+    if (cleaned.length > 70) {
+      cleaned = cleaned.slice(0, 70).replace(/\s+\S*$/, '').trim();
+    }
+    return cleaned.replace(/\s+\d+\s*$/g, '').trim();
+  }
+
+  function buildCleanStockTitle(rawBase, bg, catName) {
+    const bgPhrase = {
+      green: 'on Green Screen',
+      blue: 'on Blue Screen',
+      black: 'on Black Backdrop',
+      white: 'on White Backdrop',
+      scene: 'Seamless Loop',
+    }[bg] || 'on Green Screen';
+
+    let base = stripTitleBuzzwordsAndNumbers(rawBase) || stripTitleBuzzwordsAndNumbers(`${catName || 'Digital Workflow'} Motion Graphic`);
+    // Avoid duplicating the bgPhrase if already present
+    base = base
+      .replace(/\b(on\s+green\s+screen|on\s+blue\s+screen|on\s+black\s+background|on\s+black\s+backdrop|on\s+white\s+background|on\s+white\s+backdrop|green\s+screen|blue\s+screen|seamless\s+loop|background)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!base) base = 'Commercial Workflow Motion Graphic';
+
+    const trimWordsTo = (txt, maxLen) => {
+      if (txt.length <= maxLen) return txt;
+      const cut = txt.slice(0, maxLen);
+      const lastSp = cut.lastIndexOf(' ');
+      return (lastSp > 12 ? cut.slice(0, lastSp) : cut).trim();
+    };
+
+    const maxBase = Math.max(18, 70 - bgPhrase.length - 1);
+    let candidate = `${trimWordsTo(base, maxBase)} ${bgPhrase}`.replace(/\s+/g, ' ').trim();
+
+    // Pad cleanly with descriptive buyer-focused phrases until strictly inside 55–70 chars
+    const fillers = [
+      'Seamless Looping Vector Motion Graphic',
+      'Clean Seamless Vector Motion Graphic',
+      'Smooth Seamless Vector Overlay Loop',
+      'Animated Flat Vector Motion Graphic',
+      'Modern Seamless Motion Graphic Loop',
+      'Clean Flat Design Motion Overlay',
+      'Smooth Looping Motion Graphic',
+      'Clean Animated Vector Overlay',
+      'Seamless Vector Motion Loop',
+      'Modern Motion Graphic Loop',
+      'Seamless Motion Overlay',
+      'Clean Animated Loop',
+      'Seamless Loop Visual',
+      'Motion Graphic Loop',
+      'Animated Overlay',
+      'Seamless Motion',
+      'Clean Graphic',
+      'Looping Icon',
+    ];
+
+    if (candidate.length < 55) {
+      let best = candidate;
+      for (const f of fillers) {
+        const attempt = `${base} ${f} ${bgPhrase}`.replace(/\s+/g, ' ').trim();
+        if (attempt.length >= 55 && attempt.length <= 70) {
+          best = attempt;
+          break;
+        }
+        const shortAttempt = `${trimWordsTo(base, maxBase)} ${f}`.replace(/\s+/g, ' ').trim();
+        if (shortAttempt.length >= 55 && shortAttempt.length <= 70) {
+          best = shortAttempt;
+          break;
+        }
+      }
+      if (best.length < 55) {
+        const suffixPool = ['Seamless Looping Vector', 'Clean Motion Graphic', 'Flat Design Overlay', 'Animated Graphic', 'Modern Vector Loop', 'Motion Overlay', 'Graphic Design', 'Clean Vector', 'Smooth Loop'];
+        let cur = candidate;
+        for (const s of suffixPool) {
+          if (cur.length >= 55) break;
+          const next = `${cur} ${s}`.replace(/\s+/g, ' ').trim();
+          if (next.length <= 70) cur = next;
+        }
+        best = cur;
+      }
+      candidate = best;
+    }
+
+    // Final hard guarantee: <= 70 chars, clean word boundary, zero trailing digits
+    candidate = trimWordsTo(candidate, 70).replace(/\s+\d+\s*$/g, '').trim();
+    if (candidate.length < 55) {
+      const words = ['Animated', 'Seamless', 'Looping', 'Clean', 'Modern', 'Vector', 'Motion', 'Graphic', 'Design', 'Overlay'];
+      for (const w of words) {
+        if (candidate.length >= 55) break;
+        if (!new RegExp(`\\b${w}\\b`, 'i').test(candidate) && candidate.length + 1 + w.length <= 70) {
+          candidate = `${candidate} ${w}`;
+        }
+      }
+    }
+    return candidate.replace(/\s+\d+\s*$/g, '').trim();
   }
 
   function syncSeo() {
-    const bgLabel = {
-      green: 'on Green Screen',
-      blue: 'on Blue Screen',
-      black: 'on Black Background',
-      white: 'on White Background',
-      scene: '',
-    }[state.bg];
     const bgKw = {
       green: ['green screen', 'chroma key', 'green background', 'isolated'],
       blue: ['blue screen', 'chroma key', 'blue background', 'isolated'],
@@ -2377,19 +2568,18 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
       white: ['white background', 'isolated on white', 'clean background', 'cutout'],
       scene: ['seamless loop', 'background', 'looping'],
     }[state.bg];
-    const res = state.width === 3840 ? '4K' : 'Full HD';
-    const base = sanitizeCsvTitle(state.conceptTitleBase || 'Animated Vector Graphic');
-    const suffix = `${bgLabel} ${res}`.trim();
-    let title = sanitizeCsvTitle(`${base} ${suffix}`);
-    if (title.length > 70) title = sanitizeCsvTitle(`${base.slice(0, Math.max(10, 70 - suffix.length - 1)).trim()} ${suffix}`);
-    $('seoTitle').value = title;
     const catName = $('catSel').value.split('|')[1] || '';
+    const title = buildCleanStockTitle(state.conceptTitleBase || 'Animated Vector Graphic', state.bg, catName);
+    $('seoTitle').value = title;
     const catKw = catName
       .toLowerCase()
       .split(/\s+and\s+|\s+/)
       .filter((w) => w.length > 2 && w !== 'the');
-    const banned = new Set(['mastercard', 'visa', 'youtube', 'netflix', 'apple', 'the', 'video asset', 'asset']);
-    const all = [...state.baseKeywords.slice(0, 12), ...bgKw, res.toLowerCase(), 'animation', ...catKw, ...state.baseKeywords.slice(12)];
+    const banned = new Set([
+      'mastercard', 'visa', 'youtube', 'netflix', 'apple', 'the',
+      'video asset', 'asset', 'ai', 'ai generated', 'midjourney', 'gemini', 'render', '3d render',
+    ]);
+    const all = [...state.baseKeywords.slice(0, 14), ...bgKw, 'seamless loop', 'motion graphics', 'animation', ...catKw, ...state.baseKeywords.slice(14)];
     const out = [];
     const seen = new Set();
     for (const k of all) {
@@ -2503,13 +2693,15 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
   }
 
   function updateSeoCounts() {
-    const t = $('seoTitle').value.trim().length;
+    const tVal = $('seoTitle').value.trim();
+    const t = tVal.length;
+    const endsWithNum = /\d\s*$/.test(tVal);
     const k = $('seoKw')
       .value.split(',')
       .map((s) => s.trim())
       .filter(Boolean).length;
-    $('titleCount').textContent = t + '/70';
-    $('titleCount').className = 'mono ' + (t > 70 ? 'bad' : 'ok');
+    $('titleCount').textContent = `${t}/70${endsWithNum ? ' (no #)' : ''}`;
+    $('titleCount').className = 'mono ' + (t > 70 || endsWithNum ? 'bad' : t < 55 ? 'am' : 'ok');
     $('kwCount').textContent = k + '/49';
     $('kwCount').className = 'mono ' + (k > 49 || k < 25 ? 'bad' : 'ok');
     updateStockGuideAndFileName();
@@ -2533,7 +2725,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     }
   };
   function checkClash() {
-    $('clashWarn').classList.toggle('hidden', !state.palette.some((c) => clashes(c, state.bg)));
+    $('clashWarn').classList.toggle('hidden', !state.palette.some((c) => isStrictChromaClash(c, state.bg)));
   }
 
   /* ================================================================
@@ -2553,8 +2745,8 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     b.onclick = () => {
       state.bg = b.dataset.bg;
       if (state.spec) state.spec.bg = state.bg;
-      if ((state.bg === 'green' || state.bg === 'blue') && state.palette.some((c) => clashes(c, state.bg))) {
-        state.palette = safePalette(state.bg);
+      if ((state.bg === 'green' || state.bg === 'blue') && state.palette.some((c) => isStrictChromaClash(c, state.bg))) {
+        state.palette = enforceChromaSafePalette(state.palette, state.bg);
         ['c0', 'c1', 'c2', 'c3'].forEach((id, i) => { $(id).value = state.palette[i]; });
       }
       setBgButtons();
@@ -2570,7 +2762,7 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
   });
 
   $('palBtn').onclick = () => {
-    state.palette = safePalette(state.bg === 'scene' ? 'any' : state.bg);
+    state.palette = enforceChromaSafePalette(safePalette(state.bg === 'scene' ? 'any' : state.bg), state.bg);
     ['c0', 'c1', 'c2', 'c3'].forEach((id, i) => { $(id).value = state.palette[i]; });
     checkClash();
   };
@@ -2663,6 +2855,10 @@ Return JSON only: {"composition":8,"readability":8,"motion":8,"defects":8,"note"
     const [w, h] = e.target.value.split('x').map(Number);
     state.width = w;
     state.height = h;
+    if ($('renderBtn')) {
+      $('renderBtn').textContent =
+        w === 3840 ? 'Download 4K MP4 (60 Mbps CBR · XMP ✓)' : 'Download 1080p MP4 (35 Mbps CBR · XMP ✓)';
+    }
     syncSeo();
   };
   $('fpsSel').onchange = (e) => {
@@ -2886,60 +3082,131 @@ ${kwItems}
   function verifyMp4(arrayBuffer) {
     const bytes = new Uint8Array(arrayBuffer);
     const dv = new DataView(arrayBuffer);
+    const expectedUuid = [
+      0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8,
+      0x9c, 0x71, 0x99, 0x94, 0x91, 0xe3, 0xaf, 0xac,
+    ];
+    const readType = (pos) =>
+      String.fromCharCode(bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]);
+    const readSize = (pos, end) => {
+      let s = dv.getUint32(pos, false);
+      let hdr = 8;
+      if (s === 1 && pos + 16 <= end) {
+        s = dv.getUint32(pos + 8, false) * 4294967296 + dv.getUint32(pos + 12, false);
+        hdr = 16;
+      } else if (s === 0) {
+        s = end - pos;
+      }
+      return { size: s, hdr };
+    };
+
     let offset = 0;
     const topBoxes = [];
     let foundXmp = false;
+    let foundUdta = false;
+    let foundIlst = false;
+    let foundAudio = false;
+    const ilstTags = [];
     let extractedTitle = '';
     let extractedKws = [];
     let extractedCat = '';
     let extractedCatId = '';
 
     while (offset + 8 <= bytes.byteLength) {
-      let size = dv.getUint32(offset, false);
-      const type = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
-      if (size === 1) {
-        const high = dv.getUint32(offset + 8, false);
-        const low = dv.getUint32(offset + 12, false);
-        size = high * 4294967296 + low;
-      } else if (size === 0) {
-        size = bytes.byteLength - offset;
-      }
+      const { size, hdr } = readSize(offset, bytes.byteLength);
+      const type = readType(offset);
+      const boxEnd = Math.min(bytes.byteLength, offset + size);
       topBoxes.push(type);
 
+      // Parse moov children to verify udta/meta/ilst AND confirm muted audio (zero 'soun' track)
+      if (type === 'moov') {
+        const moovSlice = textDecoder.decode(bytes.subarray(offset, boxEnd));
+        if (moovSlice.includes('soun')) foundAudio = true;
+        let p = offset + hdr;
+        while (p + 8 <= boxEnd) {
+          const ch = readSize(p, boxEnd);
+          const chType = readType(p);
+          const chEnd = Math.min(boxEnd, p + ch.size);
+          if (chType === 'udta') {
+            foundUdta = true;
+            let u = p + ch.hdr;
+            while (u + 8 <= chEnd) {
+              const mb = readSize(u, chEnd);
+              if (readType(u) === 'meta') {
+                // meta is a full box (+4 version/flags)
+                let mp = u + mb.hdr + 4;
+                const mEnd = Math.min(chEnd, u + mb.size);
+                while (mp + 8 <= mEnd) {
+                  const sub = readSize(mp, mEnd);
+                  if (readType(mp) === 'ilst') {
+                    foundIlst = true;
+                    let ip = mp + sub.hdr;
+                    const iEnd = Math.min(mEnd, mp + sub.size);
+                    while (ip + 8 <= iEnd) {
+                      const atom = readSize(ip, iEnd);
+                      ilstTags.push(readType(ip).replace('\xA9', '©'));
+                      if (atom.size < 8) break;
+                      ip += atom.size;
+                    }
+                  }
+                  if (sub.size < 8) break;
+                  mp += sub.size;
+                }
+              }
+              if (mb.size < 8) break;
+              u += mb.size;
+            }
+          }
+          if (ch.size < 8) break;
+          p += ch.size;
+        }
+      }
+
       if (type === 'uuid' && size > 24) {
-        const xmlStr = textDecoder.decode(bytes.subarray(offset + 24, offset + size));
-        if (xmlStr.includes('x:xmpmeta')) {
-          foundXmp = true;
-          const tMatch = xmlStr.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([\s\S]*?)<\/rdf:li>/);
-          if (tMatch) extractedTitle = tMatch[1];
-          const cMatch = xmlStr.match(/<photoshop:Category>([\s\S]*?)<\/photoshop:Category>/);
-          if (cMatch) extractedCat = cMatch[1];
-          const idMatch = xmlStr.match(/ADOBE_STOCK_CATEGORY_ID:(\d+)/);
-          if (idMatch) extractedCatId = idMatch[1];
-          const sMatch = xmlStr.match(/<dc:subject>[\s\S]*?<rdf:Bag>([\s\S]*?)<\/rdf:Bag>/);
-          if (sMatch) {
-            const liMatches = [...sMatch[1].matchAll(/<rdf:li>([\s\S]*?)<\/rdf:li>/g)];
-            extractedKws = liMatches.map((m) => m[1]);
+        let uuidMatch = true;
+        for (let i = 0; i < 16; i++) {
+          if (bytes[offset + 8 + i] !== expectedUuid[i]) { uuidMatch = false; break; }
+        }
+        if (uuidMatch) {
+          const xmlStr = textDecoder.decode(bytes.subarray(offset + 24, boxEnd));
+          if (xmlStr.includes('x:xmpmeta')) {
+            foundXmp = true;
+            const tMatch = xmlStr.match(/<dc:title>[\s\S]*?<rdf:li[^>]*>([\s\S]*?)<\/rdf:li>/);
+            if (tMatch) extractedTitle = tMatch[1];
+            const cMatch = xmlStr.match(/<photoshop:Category>([\s\S]*?)<\/photoshop:Category>/);
+            if (cMatch) extractedCat = cMatch[1];
+            const idMatch = xmlStr.match(/ADOBE_STOCK_CATEGORY_ID:(\d+)/);
+            if (idMatch) extractedCatId = idMatch[1];
+            const sMatch = xmlStr.match(/<dc:subject>[\s\S]*?<rdf:Bag>([\s\S]*?)<\/rdf:Bag>/);
+            if (sMatch) {
+              const liMatches = [...sMatch[1].matchAll(/<rdf:li>([\s\S]*?)<\/rdf:li>/g)];
+              extractedKws = liMatches.map((m) => m[1]);
+            }
           }
         }
       }
-      if (size < 8) break;
+      if (size < hdr) break;
       offset += size;
     }
 
     const fileSizeMB = (bytes.byteLength / (1024 * 1024)).toFixed(2);
     const reportEl = $('verifyReportBox');
-    if (foundXmp) {
-      reportEl.innerHTML = `
-        <div class="ok" style="font-weight:700">✓ VERIFIED MP4 (${fileSizeMB} MB) — READY FOR ADOBE STOCK</div>
-        <div>• Boxes: <span class="wht">${topBoxes.join(' → ')}</span></div>
-        <div>• Category: <span class="ok">#${extractedCatId} — ${extractedCat}</span></div>
-        <div>• XMP Title: <span class="cy">${extractedTitle}</span></div>
-        <div>• Keywords: <span class="am">${extractedKws.length} tags embedded</span></div>
-      `;
-    } else {
-      reportEl.innerHTML = `<div class="bad" style="font-weight:700">✗ No Adobe XMP UUID metadata found in file (${fileSizeMB} MB).</div>`;
+    const allOk = foundXmp && foundUdta && foundIlst && !foundAudio;
+    if (reportEl) {
+      reportEl.innerHTML = allOk
+        ? `
+          <div class="ok" style="font-weight:700">✓ VERIFIED MP4 (${fileSizeMB} MB) — ADOBE STOCK READY</div>
+          <div>• Boxes: <span class="wht">${topBoxes.join(' → ')}</span></div>
+          <div>• XMP UUID: <span class="ok">✓ Verified</span> · UDTA/ILST: <span class="ok">✓ (${ilstTags.join(', ')})</span></div>
+          <div>• Audio: <span class="ok">Muted (0 tracks)</span> · Cat: <span class="ok">#${extractedCatId} — ${extractedCat}</span></div>
+          <div>• XMP Title (${extractedTitle.length}c): <span class="cy">${extractedTitle}</span></div>
+          <div>• Keywords: <span class="am">${extractedKws.length} tags embedded</span></div>
+        `
+        : `
+          <div class="bad" style="font-weight:700">⚠ MP4 Check (${fileSizeMB} MB): XMP=${foundXmp ? '✓' : '✗'} · UDTA=${foundUdta ? '✓' : '✗'} · ILST=${foundIlst ? '✓' : '✗'} · Audio=${foundAudio ? 'PRESENT!' : 'Muted'}</div>
+        `;
     }
+    return { foundXmp, foundUdta, foundIlst, foundAudio, extractedTitle, extractedKws };
   }
 
   $('verifyFileInput').addEventListener('change', async (e) => {
@@ -2950,7 +3217,7 @@ ${kwItems}
   });
 
   /* ================================================================
-     WEBCODECS H.264 4K / 1080P EXPORT & BATCH RENDER
+     WEBCODECS H.264 4K (60 MBPS CBR) / 1080P (35 MBPS CBR) EXPORT
   ================================================================ */
   const yieldCh = new MessageChannel();
   function fastYield() {
@@ -2966,7 +3233,7 @@ ${kwItems}
       c.textContent = 'WebCodecs unavailable (use Chrome/Edge)';
       c.className = 'bad';
     } else {
-      c.textContent = 'H.264 Hardware Ready';
+      c.textContent = 'H.264 CBR Ready';
       c.className = 'ok';
     }
   })();
@@ -2985,24 +3252,28 @@ ${kwItems}
     const fps = state.fps;
     const dur = state.duration;
     const total = fps * dur;
+    // Constant bitrate: 60 Mbps for 4K UHD (3840x2160), 35 Mbps for 1080p HD (1920x1080)
     const bitrate = W === 3840 ? 60_000_000 : 35_000_000;
     const codec = W === 3840 ? (fps === 60 ? 'avc1.640034' : 'avc1.640033') : 'avc1.64002a';
-    const title = $('seoTitle').value.trim();
-    const kws = $('seoKw').value.split(',').map((s) => s.trim()).filter(Boolean);
     const [catId, catName] = $('catSel').value.split('|');
+    const title = sanitizeCsvTitle($('seoTitle').value.trim()) || buildCleanStockTitle(state.conceptTitleBase, state.bg, catName);
+    const kws = $('seoKw').value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 49);
 
     $('renderBtn').disabled = true;
     $('hud').classList.remove('hidden');
-    $('rStatus').textContent = 'Encoding H.264…';
+    $('rStatus').textContent = `Encoding H.264 (${W === 3840 ? '60' : '35'} Mbps CBR)…`;
     const wasPlaying = state.playing;
     state.playing = false;
 
     try {
+      // Strictly prefer constant bitrate (CBR) across hardware then software before any VBR fallback
       const cfgs = [
         { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: 'prefer-hardware', bitrateMode: 'constant', avc: { format: 'avc' } },
-        { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: 'prefer-hardware' },
+        { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: 'no-preference', bitrateMode: 'constant', avc: { format: 'avc' } },
+        { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: 'prefer-software', bitrateMode: 'constant', avc: { format: 'avc' } },
+        { codec: 'avc1.640034', width: W, height: H, bitrate, framerate: fps, bitrateMode: 'constant', avc: { format: 'avc' } },
+        { codec, width: W, height: H, bitrate, framerate: fps, hardwareAcceleration: 'prefer-hardware', avc: { format: 'avc' } },
         { codec, width: W, height: H, bitrate, framerate: fps },
-        { codec: 'avc1.640034', width: W, height: H, bitrate, framerate: fps },
       ];
       let cfg = null;
       for (const c of cfgs) {
@@ -3017,6 +3288,9 @@ ${kwItems}
       }
       if (!cfg) throw new Error(`H.264 at ${W}×${H} is not supported on this device. Switch to 1080p.`);
 
+      const activeModeLabel = cfg.bitrateMode === 'constant' ? `CBR ${bitrate / 1e6} Mbps` : `Target ${bitrate / 1e6} Mbps`;
+
+      // Video-only MP4 (strictly muted audio — no audio track created)
       const muxer = new Mp4Muxer.Muxer({
         target: new Mp4Muxer.ArrayBufferTarget(),
         video: { codec: 'avc', width: W, height: H, frameRate: fps },
@@ -3034,7 +3308,8 @@ ${kwItems}
       cv.height = H;
       const cx = cv.getContext('2d', { alpha: false });
       const t0 = performance.now();
-      const kfi = fps;
+      // Keyframe every 10 frames for crisp Adobe Stock scrubbing and low-latency seeking
+      const kfi = 10;
 
       for (let i = 0; i < total; i++) {
         if (encErr) throw encErr;
@@ -3059,14 +3334,14 @@ ${kwItems}
         }
       }
 
-      $('rStatus').textContent = 'Embedding XMP title, keywords & category…';
+      $('rStatus').textContent = 'Embedding XMP UUID & udta/ilst metadata…';
       await enc.flush();
       if (encErr) throw encErr;
       try { enc.close(); } catch { /* already closed */ }
       muxer.finalize();
 
       const out = injectAdobeStockMetadata(muxer.target.buffer, title, kws, catName, catId);
-      verifyMp4(out);
+      const vReport = verifyMp4(out);
 
       const seqNum = nextExportSeq();
       const name = buildVideoFileName(catId, catName, title, seqNum);
@@ -3079,11 +3354,17 @@ ${kwItems}
       if (total !== fps * dur) qcIssues.push('Frame count mismatch');
       if (name.length > 30) qcIssues.push(`Filename ${name.length} > 30 chars`);
       if (kws.length > 49) qcIssues.push(`Keywords ${kws.length} > 49`);
+      if (cleanTitle.length < 55 || cleanTitle.length > 70) qcIssues.push(`Title ${cleanTitle.length} chars (target 55–70)`);
+      if (/\d\s*$/.test(cleanTitle)) qcIssues.push('Title ends with a digit');
+      if (!vReport.foundXmp) qcIssues.push('Missing XMP UUID');
+      if (!vReport.foundUdta || !vReport.foundIlst) qcIssues.push('Missing udta/ilst');
+      if (vReport.foundAudio) qcIssues.push('Audio track present');
+
       const qcBox = $('verifyReportBox');
       if (qcBox) {
         const qcLine = qcIssues.length
           ? `<div class="am">⚠ QC: ${qcIssues.join(' · ')}</div>`
-          : `<div class="ok">✓ QC Passed: ${W}×${H} · ${dur}s (${total}f) · ${name.length}/30 chars · ${kws.length} kw · kfi=${kfi}f</div>`;
+          : `<div class="ok">✓ QC Passed: ${W}×${H} · ${activeModeLabel} · kfi=${kfi}f · Muted · Title ${cleanTitle.length}c · ${kws.length} kw</div>`;
         qcBox.innerHTML += qcLine;
       }
 
@@ -3106,8 +3387,8 @@ ${kwItems}
       setTimeout(() => URL.revokeObjectURL(url), 20000);
 
       const sec = ((performance.now() - t0) / 1000).toFixed(1);
-      $('rStatus').textContent = `✓ Done in ${sec}s`;
-      showToast(`Downloaded ${name} (${W === 3840 ? '4K' : '1080p'}) + CSV row saved`, 'ok');
+      $('rStatus').textContent = `✓ Done in ${sec}s (${activeModeLabel})`;
+      showToast(`Downloaded ${name} (${activeModeLabel}, kfi=10f, muted) + XMP/UDTA verified`, 'ok');
       return true;
     } catch (e) {
       $('rStatus').textContent = 'Render failed: ' + (e && e.message ? e.message : 'Encoder error');

@@ -14,9 +14,15 @@ import {
   type UserProfile,
 } from '../types/klorix';
 
+// Keep authDomain on firebaseapp.com until BOTH:
+// 1) vercel.json /__/auth/* proxy is deployed on Vercel serving stock.klorixtech.com
+// 2) https://stock.klorixtech.com/__/auth/handler is added in Google Cloud OAuth Redirect URIs
+// Then optionally set VITE_FIREBASE_AUTH_DOMAIN=stock.klorixtech.com (or change the fallback below).
+const configuredAuthDomain = (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '').trim();
+
 export const firebaseConfig = {
   apiKey: 'AIzaSyDx8CU7Y_jSeQVuh63d-nKFxPiRngezp2c',
-  authDomain: 'klorix-stock.firebaseapp.com',
+  authDomain: configuredAuthDomain || 'klorix-stock.firebaseapp.com',
   projectId: 'klorix-stock',
   storageBucket: 'klorix-stock.firebasestorage.app',
   messagingSenderId: '1050434972732',

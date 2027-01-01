@@ -104,21 +104,24 @@
           <input id="manualTopic" type="text" placeholder="e.g. glowing cloud security shield, analytics chart..." />
         </div>
 
-        <!-- Reference Upload + URL + Title Note -->
+        <!-- Reference Upload (Image / MP4 / WEBM) + Optional CORS Proxy URL Fetch -->
         <div id="refBox" class="field hidden">
-          <label class="fld">Reference Video / Image Link বা ফাইল</label>
-          <div class="ref-url-row" style="margin-top:0;">
-            <input id="refUrlInput" type="url" placeholder="Paste Adobe Stock / YouTube / MP4 / Image URL" />
-            <button id="refUrlBtn" type="button" class="btn sm cyan-outline">Scan URL</button>
+          <label class="fld">Reference Image or Video (MP4 / WEBM)</label>
+          <div id="refDrop" class="dropzone" style="margin-top:2px;">
+            <div><strong>Drop Image / MP4 / WEBM</strong> or click to upload</div>
+            <div style="font-size:9.5px; color:#64748b; margin-top:2px;">Videos auto-extract 4 evenly spaced keyframes → Gemini Vision</div>
           </div>
-          <input id="refTitleInput" type="text" class="ref-title-input" placeholder="Reference title / style note (auto-filled from Adobe Stock link)" />
-          <div id="refDrop" class="dropzone" style="margin-top:6px;">
-            <div>Drop screenshot / image / MP4 or click to upload</div>
+          <input id="refFile" type="file" accept="image/*,video/mp4,video/webm,video/*" multiple class="hidden" />
+          <div class="ref-url-row" style="margin-top:6px;">
+            <input id="refUrlInput" type="url" placeholder="Direct image / MP4 / WEBM URL" />
+            <button id="refUrlBtn" type="button" class="btn sm cyan-outline">Fetch URL</button>
           </div>
-          <div style="font-size:10px; color:#94a3b8; margin-top:5px; line-height:1.35;">
-            টিপস: Adobe Stock পেজ লিংক থেকে ব্রাউজার শুধু নাম/টপিক পড়তে পারে। হুবহু ওই ভিডিওর স্টাইল ও রঙ আনতে ১টি স্ক্রিনশট (PNG/JPG) বা ছোট MP4 ক্লিপ আপলোড করুন।
+          <input id="refProxyInput" type="url" class="ref-title-input" placeholder="Optional CORS proxy prefix (e.g. https://corsproxy.io/?)" title="Used only when direct URL fetch is blocked by CORS. Leave blank for direct CORS-enabled URLs." />
+          <input id="refTitleInput" type="text" class="ref-title-input" placeholder="Optional layout / motion note (no raw URLs sent to AI)" />
+          <div id="refStatusBox" class="verify-box hidden" style="margin-top:5px;"></div>
+          <div style="font-size:9.5px; color:#94a3b8; margin-top:4px; line-height:1.35;">
+            Actual pixels &amp; 4 extracted video keyframes are sent straight to Gemini Vision — external URLs are never passed as raw text. If a link is blocked by CORS, upload the image/MP4 directly or set a CORS proxy above.
           </div>
-          <input id="refFile" type="file" accept="image/*,video/*" multiple class="hidden" />
           <div id="refUrlList" class="ref-url-list"></div>
           <div id="refThumbs" class="ref-thumbs"></div>
         </div>
@@ -166,7 +169,7 @@
             <button id="genModeSimple" type="button" class="on">Simple (Fast)</button>
             <button id="genModeAdvanced" type="button">Advanced (Best)</button>
           </div>
-          <div id="genModeDesc" class="gen-mode-desc">Single fast pass with clean flat 2D shapes and smooth loop.</div>
+          <div id="genModeDesc" class="gen-mode-desc">Single fast pass · 6-layer grounded storytelling scene &amp; smooth loop.</div>
         </div>
 
         <div class="field preset-field">
@@ -403,7 +406,7 @@
 
         <div class="field">
           <div class="fld-row">
-            <label class="fld" for="seoTitle" style="margin:0;">Adobe Stock Title</label>
+            <label class="fld" for="seoTitle" style="margin:0;">Adobe Stock Title (55–70 chars)</label>
             <span id="titleCount" class="mono ok" style="font-size:10.5px;">0/70</span>
           </div>
           <input id="seoTitle" type="text" />
@@ -421,7 +424,7 @@
         </div>
 
         <button id="renderBtn" type="button" class="btn export-cta full">
-          Download 4K MP4 (XMP Ready)
+          Download 4K MP4 (60 Mbps CBR · XMP ✓)
         </button>
 
         <div class="btn-row-tight">
@@ -482,7 +485,7 @@
                 </label>
               </div>
               <div id="verifyReportBox" class="verify-box">
-                Exports automatically verify embedded Adobe XMP UUID &amp; UDTA metadata here.
+                Exports automatically verify Adobe XMP UUID, udta/ilst metadata, muted audio, CBR bitrate &amp; 10-frame GOP.
               </div>
             </div>
           </div>
