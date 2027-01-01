@@ -23,8 +23,9 @@ import {
   type UserProfile,
 } from './types/klorix';
 
-const PUBLIC_CACHE_KEY = 'klorix_public_config_cache_v1';
+const PUBLIC_CACHE_KEY = 'klorix_public_config_cache_v2';
 const PUBLIC_CACHE_TTL_MS = 15 * 60 * 1000; // 15 min cache dramatically saves Firestore free-tier reads
+const LEGACY_WHATSAPP_DIGITS = new Set(['8801838403958', '01838403958', '1838403958']);
 
 interface ToastItem {
   id: number;
@@ -135,12 +136,14 @@ export default function App() {
           typeof d.whatsappEnabled === 'boolean'
             ? d.whatsappEnabled
             : DEFAULT_SITE_CONTENT.whatsappEnabled,
-        whatsappNumber:
-          typeof d.whatsappNumber === 'string' &&
-          d.whatsappNumber.trim() &&
-          !/x/i.test(d.whatsappNumber)
-            ? d.whatsappNumber.trim()
-            : DEFAULT_SITE_CONTENT.whatsappNumber,
+        whatsappNumber: (() => {
+          const rawWa = typeof d.whatsappNumber === 'string' ? d.whatsappNumber.trim() : '';
+          const waDigits = rawWa.replace(/[^0-9]/g, '');
+          if (!rawWa || /x/i.test(rawWa) || LEGACY_WHATSAPP_DIGITS.has(waDigits)) {
+            return DEFAULT_SITE_CONTENT.whatsappNumber;
+          }
+          return rawWa;
+        })(),
         whatsappLabel:
           typeof d.whatsappLabel === 'string' && d.whatsappLabel.trim()
             ? d.whatsappLabel.trim()
